@@ -17,7 +17,7 @@ panel_angle <- function(layout, param) {
 test_that("facet_wrap_views() gives each panel its own view", {
       l <- built(sphere_plot() + facet_wrap_views(~yaw))
       expect_equal(nrow(l$layout), 4)
-      expect_equal(panel_angle(l, "yaw"), c(0, 90, 180, 270))
+      expect_equal(panel_angle(l, "yaw"), c(-30, 60, 150, 240))
       # Angles not in the formula are held at the coord's values.
       expect_true(all(panel_angle(l, "roll") == -60))
       expect_true(all(panel_angle(l, "pitch") == 0))
@@ -33,7 +33,7 @@ test_that("each panel's view matches its layout values", {
 
 test_that("each angle has a default range", {
       spec <- new_view_spec(view_angle_names, list(), 4)
-      expect_equal(spec$values$yaw, c(0, 90, 180, 270))
+      expect_equal(spec$values$yaw, c(-30, 60, 150, 240))
       expect_equal(spec$values$light_azimuth, c(0, 90, 180, 270))
       expect_equal(spec$values$roll, c(-90, -60, -30, 0))
       expect_equal(spec$values$pitch, c(-45, -15, 15, 45))
@@ -69,7 +69,7 @@ test_that("a grid puts the left side of the formula in rows and the right in col
       expect_true(all(tapply(roll, lay$ROW, function(x) length(unique(x))) == 1))
       expect_true(all(tapply(yaw, lay$COL, function(x) length(unique(x))) == 1))
       expect_equal(as.vector(tapply(roll, lay$ROW, unique)), c(-90, -45, 0))
-      expect_equal(as.vector(tapply(yaw, lay$COL, unique)), c(0, 90, 180, 270))
+      expect_equal(as.vector(tapply(yaw, lay$COL, unique)), c(-30, 60, 150, 240))
 })
 
 test_that("a side of a grid formula can be empty", {
@@ -107,13 +107,13 @@ test_that("strips name each angle and its value by default", {
       b <- ggplot_build(p)
       labels <- b$layout$facet$format_strip_labels(b$layout$layout,
                                                    b$layout$facet_params)
-      expect_equal(unname(unlist(labels$facets)), c("yaw: 0", "yaw: 90", "yaw: 180", "yaw: 270"))
+      expect_equal(unname(unlist(labels$facets)), c("yaw: -30", "yaw: 60", "yaw: 150", "yaw: 240"))
 
       p <- sphere_plot() + facet_wrap_views(~yaw, labeller = "label_value")
       b <- ggplot_build(p)
       labels <- b$layout$facet$format_strip_labels(b$layout$layout,
                                                    b$layout$facet_params)
-      expect_equal(unname(unlist(labels$facets)), c("0", "90", "180", "270"))
+      expect_equal(unname(unlist(labels$facets)), c("-30", "60", "150", "240"))
 })
 
 test_that("every panel gets all of the data", {
@@ -137,7 +137,7 @@ test_that("every panel shares one frame: every view's frame, together", {
 
       p <- sphere_plot()
       shared <- built(p + facet_wrap_views(~yaw, n = 2))$panel_params[[1]]$plot_bounds
-      own <- lapply(c(0, 180), function(y) {
+      own <- lapply(c(-30, 150), function(y) {
             built(ggplot(sphere_points, aes(x, y, z)) + geom_hull_3d() +
                         coord_3d(yaw = y))$panel_params[[1]]$plot_bounds
       })

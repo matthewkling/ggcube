@@ -128,10 +128,9 @@ test_that("fixed frames are not fitted, and keep a wide margin", {
 
 # --- View facets ---------------------------------------------------------------
 
-# Views a quarter turn apart that are not square to the cube, whose titles
-# run along their edges.
-mtcars_views <- mtcars_3d + coord_3d() +
-      facet_wrap_views(~yaw, yaw = c(-30, 330), n = 4, nrow = 2)
+# The default views, a quarter turn apart and not square to the cube, so
+# their titles run along their edges.
+mtcars_views <- mtcars_3d + coord_3d() + facet_wrap_views(~yaw, nrow = 2)
 
 # The viewport each panel's contents are fitted into, as drawn on a `width` by
 # `height` inch device: one row per panel, in points, NULL rows for panels

@@ -88,14 +88,16 @@ Each angle named in the formula is sampled at \code{n} evenly spaced values
 across a range. The range can be set with the argument of the same name,
 such as \code{yaw = c(-90, 90)}; otherwise a default range is used:
 \itemize{
-\item \code{yaw} and \code{light_azimuth}: a full turn, \code{c(0, 360)}.
+\item \code{yaw}: a full turn, \code{c(-30, 330)}, starting from the default view
+of \code{\link[=coord_3d]{coord_3d()}}, so that no view looks squarely at a side of the cube.
+\item \code{light_azimuth}: a full turn, \code{c(0, 360)}.
 \item \code{roll}: \code{c(-90, 0)}, from a side view to looking straight down.
 \item \code{pitch}: \code{c(-45, 45)}.
 \item \code{light_elevation}: \code{c(0, 90)}, from the horizon to overhead.
 }
 A range that returns to its starting view, such as a full turn, drops its
-duplicate endpoint, so four views of \code{yaw = c(0, 360)} are at 0, 90, 180,
-and 270 degrees.
+duplicate endpoint, so four views of the default \code{yaw} range are at -30, 60,
+150, and 240 degrees.
 
 Angles not named in the formula can be fixed for every panel with a single
 value, such as \code{roll = -20}; otherwise they are held at the values set in
