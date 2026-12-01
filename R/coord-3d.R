@@ -232,8 +232,9 @@ coord_3d <- function(pitch = 0, roll = -60, yaw = -30,
 
       # `...` carries only internal params; anything else is a user error
       dots <- list(...)
-      warn_unknown_dots(dots, "coord_3d", internal = "fixed_bounds")
+      warn_unknown_dots(dots, "coord_3d", internal = c("fixed_bounds", "frame_fit"))
       fixed_bounds <- dots$fixed_bounds
+      frame_fit <- dots$frame_fit
 
       if (!is.null(direction)) {
             if (!missing(pitch) || !missing(roll) || !missing(yaw)) {
@@ -281,13 +282,15 @@ coord_3d <- function(pitch = 0, roll = -60, yaw = -30,
                        light = light,
                        light_explicit = !inherits(light, "waiver"),
                        title_position = title_position,
-                       fixed_bounds = fixed_bounds
+                       fixed_bounds = fixed_bounds,
+                       frame_fit = frame_fit
       )
 
-      # Axis furniture is fitted inside the panel when drawn, except in fixed
-      # frames (animation frames), which share one framing across views and
-      # so still need a wide margin for labels to spill into.
-      if (is.null(fixed_bounds)) return(list(coord))
+      # Axis furniture is fitted inside the panel when drawn. Animation frames
+      # are fitted all together beforehand and given the result as
+      # `frame_fit`; a fixed frame without one still needs a wide margin for
+      # labels to spill into.
+      if (is.null(fixed_bounds) || !is.null(frame_fit)) return(list(coord))
       list(coord, theme(plot.margin = margin(20, 20, 20, 20, "pt")))
 }
 
@@ -498,6 +501,7 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                    plot_bounds = c(0, 1, 0, 1),  # [xmin, xmax, ymin, ymax]
 
                    fixed_bounds = NULL, # set by animate_3d() to lock bounds
+                   frame_fit = NULL, # set by animate_3d(): the fit shared by every frame
 
                    setup_panel_params = function(self, scale_x, scale_y, params = list()) {
 
@@ -601,6 +605,7 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                          # furniture lies beyond them and is fitted in at
                          # draw time, when its size in the panel is known.
                          panel_params$frame_fixed <- !is.null(self$fixed_bounds)
+                         panel_params$frame_fit <- self$frame_fit
                          if (length(visible_faces) > 0) {
                                all_faces <- c("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")
                                full_grid <- make_scale_grid(all_faces, panel_params$scale_info,
@@ -848,12 +853,16 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                    # contents so they are scaled at draw time to keep axis
                    # furniture inside the panel. Panels sharing one framing (view
                    # facets) are fitted together, so they keep sharing it.
-                   # Animation frames are left as framed, since each is drawn on
-                   # its own, so that every frame shares one scale.
+                   # Animation frames, drawn one at a time, are given the fit
+                   # found for all of them beforehand (see compute_frame_fit());
+                   # a fixed frame without one is left as framed.
                    draw_panel = function(self, panel, params, theme) {
                          panel <- group_scene_layers(panel)
                          drawn <- ggproto_parent(CoordCartesian, self)$draw_panel(panel, params, theme)
-                         if (isTRUE(params$frame_fixed) && is.null(params$fit_group)) return(drawn)
+                         if (isTRUE(params$frame_fixed) && is.null(params$fit_group) &&
+                             is.null(params$frame_fit)) {
+                               return(drawn)
+                         }
 
                          furniture <- find_axis_furniture(drawn)
                          if (is.null(furniture)) return(drawn)
@@ -861,7 +870,8 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                          fit <- panel_fit_grob(drawn$children, furniture,
                                                plot_bounds = params$fit_bounds,
                                                group = params$fit_group,
-                                               id = params$fit_id)
+                                               id = params$fit_id,
+                                               fixed = params$frame_fit)
                          grid::setChildren(drawn, grid::gList(fit))
                    },
 

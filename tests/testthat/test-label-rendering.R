@@ -365,3 +365,67 @@ test_that("unrotated text is upright unless the theme sets an angle", {
       expect_equal(unrotated_angle(set, "y", TRUE), 45)
       expect_equal(unrotated_angle(set, "x", FALSE), 30)
 })
+
+# --- Title placement ----------------------------------------------------------
+
+# Where each axis title is anchored relative to its axis edge, laid out for a
+# `size_pt` square panel: how far it sits along the edge from the edge's
+# midpoint, and how far out from it, in points, with the edge's length.
+title_offsets_pt <- function(p, size_pt = 288) {
+      fit <- find_grobs(ggplotGrob(p), "ggcube_panel_fit")[[1]]
+      furniture <- fit$furniture
+      elements <- furniture_elements(furniture, size_pt, size_pt)
+      ctx <- make_device_context(furniture$panel_params$plot_bounds, size_pt, size_pt)
+
+      out <- list()
+      for (axis in names(furniture$plan$axes)) {
+            selection <- furniture$plan$axes[[axis]]$selection
+            name <- furniture$panel_params$scale_info[[axis]]$name
+            title <- Filter(function(g) identical(g$label, name), elements$titles)
+            if (is.null(selection) || length(title) != 1) next
+
+            p1 <- plot_to_pt(selection$edge_p1_2d$x, selection$edge_p1_2d$y, ctx)
+            p2 <- plot_to_pt(selection$edge_p2_2d$x, selection$edge_p2_2d$y, ctx)
+            along <- c(p2$x - p1$x, p2$y - p1$y)
+            length <- sqrt(sum(along^2))
+            mid <- c(p1$x + p2$x, p1$y + p2$y) / 2
+            anchor <- c(as.numeric(title[[1]]$x) * size_pt, as.numeric(title[[1]]$y) * size_pt)
+            shift <- anchor - mid
+            out[[axis]] <- c(along = abs(sum(shift * along)) / length,
+                             out = abs(sum(shift * c(-along[2], along[1]))) / length,
+                             edge = length)
+      }
+      out
+}
+
+test_that("a title moves straight out from the middle of its axis, even when the labelled face is slanted", {
+      grDevices::pdf(NULL, width = 6, height = 6)
+      on.exit(grDevices::dev.off())
+
+      p <- ggplot(mtcars, aes(mpg, wt, qsec)) + geom_point_3d() +
+            labs(x = "Miles per gallon", y = "Weight (1000 lbs)", z = "Quarter mile (s)")
+      for (yaw in c(0, 90, -30)) {
+            offsets <- title_offsets_pt(p + coord_3d(yaw = yaw))
+            expect_true("z" %in% names(offsets))
+            for (axis in names(offsets)) {
+                  o <- offsets[[axis]]
+                  # Centered on its edge, not slid along it or snapped to a break
+                  expect_lt(o[["along"]], 1,
+                            label = sprintf("yaw %g, %s title shift along its edge (pt)", yaw, axis))
+            }
+      }
+})
+
+test_that("square-on views keep their cube near full size", {
+      fit_scale <- function(p) {
+            fit <- find_grobs(ggplotGrob(p), "ggcube_panel_fit")[[1]]
+            fit_panel_contents(fit$furniture, 288, 288, fit$plot_bounds)$scale
+      }
+      grDevices::pdf(NULL, width = 6, height = 6)
+      on.exit(grDevices::dev.off())
+
+      p <- ggplot(mtcars, aes(mpg, wt, qsec)) + geom_point_3d() +
+            labs(x = "Miles per gallon", y = "Weight (1000 lbs)", z = "Quarter mile (s)")
+      expect_gt(fit_scale(p + coord_3d(yaw = 0)), 0.7)
+      expect_gt(fit_scale(p + coord_3d(yaw = 90)), 0.7)
+})

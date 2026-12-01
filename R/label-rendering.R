@@ -1212,11 +1212,24 @@ create_axis_title <- function(axis, edge_gridlines, theme_elements, offsets,
       # label_reach already accounts for the ticks, since label clearance is
       # measured from the tick tip. When labels are not drawn, the caller
       # passes the tick reach through in its place.
+      #
+      # Labels follow their gridlines out from the edge, but a title only has
+      # to clear them, so it moves straight out, along the edge's normal, from
+      # the middle of the edge, as in ggplot2. Following the center gridline
+      # instead would carry it along the axis too, and far out, when the
+      # labelled face is seen at a slant; and starting from that gridline
+      # would leave it off center, by up to half a break.
       margin <- max(label_reach, 0) + offsets$title_margin
-      offset <- place_axis_text(direction, normal, margin, corners)
+      offset <- place_axis_text(normal, normal, margin, corners)
 
-      position_npc <- pt_to_npc(base_pos$x + direction[1] * offset,
-                                base_pos$y + direction[2] * offset,
+      if (!is.null(axis_selection)) {
+            p1 <- plot_to_pt(axis_selection$edge_p1_2d$x, axis_selection$edge_p1_2d$y, ctx)
+            p2 <- plot_to_pt(axis_selection$edge_p2_2d$x, axis_selection$edge_p2_2d$y, ctx)
+            base_pos <- list(x = (p1$x + p2$x) / 2, y = (p1$y + p2$y) / 2)
+      }
+
+      position_npc <- pt_to_npc(base_pos$x + normal[1] * offset,
+                                base_pos$y + normal[2] * offset,
                                 ctx)
       if (is.null(position_npc)) {
             return(list())
@@ -1731,9 +1744,11 @@ find_axis_furniture <- function(grob) {
 # after fitting keeps its meaning.
 #
 # Panels that share one framing, as in a view facet, share a fit group (see
-# new_fit_group()) and are fitted together, panel `id` among them.
+# new_fit_group()) and are fitted together, panel `id` among them. A panel
+# fitted beforehand, as an animation frame is, is given that fit as `fixed`:
+# its scale, and its position as fractions of the panel's width and height.
 panel_fit_grob <- function(children, furniture, plot_bounds = NULL,
-                           group = NULL, id = NULL) {
+                           group = NULL, id = NULL, fixed = NULL) {
       if (!is.null(group)) group$furniture[[as.character(id)]] <- furniture
       grid::gTree(
             children = children,
@@ -1741,6 +1756,7 @@ panel_fit_grob <- function(children, furniture, plot_bounds = NULL,
             plot_bounds = plot_bounds,
             group = group,
             id = id,
+            fixed = fixed,
             name = "panel.fit.3d",
             cl = "ggcube_panel_fit"
       )
@@ -1790,7 +1806,10 @@ makeContext.ggcube_panel_fit <- function(x) {
       height_pt <- grid::convertHeight(grid::unit(1, "npc"), "pt", valueOnly = TRUE)
 
       fit <- tryCatch(suppressWarnings({
-            if (is.null(x$group)) {
+            if (!is.null(x$fixed)) {
+                  list(scale = x$fixed$scale, x = x$fixed$x * width_pt,
+                       y = x$fixed$y * height_pt)
+            } else if (is.null(x$group)) {
                   if (!is.null(x$furniture$cache)) x$furniture$cache$entries <- NULL
                   fit_panel_contents(x$furniture, width_pt, height_pt, x$plot_bounds)
             } else {

@@ -258,6 +258,15 @@ render_3d_frames <- function(plot, coord, param_seqs, width, height, res,
       plot <- prepared$plot
       frame_lights <- prepared$frame_lights
 
+      # --- One fit for every frame ---
+      # Frames are drawn one at a time, so the scale that keeps axis labels
+      # inside the panel is found for all of them here, at the output size,
+      # and every frame is drawn at it. It rides along with the static coord
+      # params, which reach every frame, in parallel workers too.
+      static_params$frame_fit <- compute_frame_fit(plot, param_seqs, static_params,
+                                                   global_bounds, width, height,
+                                                   res, device)
+
       # --- Render frames ---
       if (cores > 1) {
             render_frames_parallel(plot, param_seqs, static_params, global_bounds,
@@ -665,9 +674,10 @@ apply_pause_and_rewind <- function(param_seqs, start_pause, end_pause, rewind) {
 
 #' Compute global plot bounds across all animation frames
 #'
-#' Projects the 8 cube corners at every unique rotation in the animation,
-#' takes the union envelope, and adds padding. This gives a fixed viewport
-#' that prevents the plot from rescaling as the rotation changes.
+#' Projects the 8 cube corners at every unique rotation in the animation and
+#' takes the union envelope. This gives a fixed viewport that prevents the
+#' plot from rescaling as the rotation changes; room for axis labels is made
+#' when the frames are drawn (see compute_frame_fit()).
 #' @keywords internal
 #' @noRd
 compute_global_bounds <- function(param_seqs, static_params, effective_ratios) {
@@ -704,22 +714,15 @@ compute_global_bounds <- function(param_seqs, static_params, effective_ratios) {
             all_y <- c(all_y, projected$y)
       }
 
-      # Compute bounds with generous padding (15%) to accommodate labels
-      x_range <- range(all_x)
-      y_range <- range(all_y)
-      x_pad <- diff(x_range) * 0.15
-      y_pad <- diff(y_range) * 0.15
-
-      c(x_range[1] - x_pad, x_range[2] + x_pad,
-        y_range[1] - y_pad, y_range[2] + y_pad)
+      c(range(all_x), range(all_y))
 }
 
 
 #' Compute a fixed viewport shared by a set of frames
 #'
 #' Builds the plot once to get its effective axis ratios (which account for
-#' both `ratio` and any data-dependent scaling), takes the union of the cube's
-#' projections across every frame's rotation, and applies the coord's zoom.
+#' both `ratio` and any data-dependent scaling) and takes the union of the
+#' cube's projections across every frame's rotation.
 #' @param plot A ggplot object using [coord_3d()].
 #' @param static_params Output of extract_static_coord_params().
 #' @param param_seqs Per-frame parameters with \code{pitch}, \code{roll},
@@ -737,22 +740,118 @@ compute_frame_bounds <- function(plot, static_params, param_seqs) {
             static_params$ratio
       }
 
-      global_bounds <- compute_global_bounds(param_seqs, static_params,
-                                             effective_ratios)
+      # Zoom is left to each frame's coord, which applies it to these bounds
+      # as it does to a plot's own.
+      compute_global_bounds(param_seqs, static_params, effective_ratios)
+}
 
-      zoom <- static_params$zoom %||% 1
-      if (zoom != 1) {
-            x_center <- mean(global_bounds[1:2])
-            y_center <- mean(global_bounds[3:4])
-            x_half <- diff(global_bounds[1:2]) / 2 / zoom
-            y_half <- diff(global_bounds[3:4]) / 2 / zoom
-            global_bounds <- c(
-                  x_center - x_half, x_center + x_half,
-                  y_center - y_half, y_center + y_half
-            )
+
+#' Find one fit of the axis furniture shared by every animation frame
+#'
+#' A standalone plot shrinks its cube at draw time just enough to keep its
+#' axis labels and titles inside the panel. Frames are drawn one at a time,
+#' so fitting each frame on its own would make the cube grow and shrink as it
+#' turns. Instead, the fit is found here once for all of them, in the way the
+#' panels of a view facet are fitted together: the axis furniture of a sample
+#' of the frames' rotations is laid out at the output size, and the largest
+#' scale at which all of it fits is used for every frame.
+#'
+#' Up to `max_samples` rotations are sampled, evenly through the animation.
+#' The furniture's reach changes smoothly as the view turns, so a sample finds
+#' nearly the same fit as every frame would, at a fraction of the cost.
+#' A view facet sets each panel's angles itself and fits its panels together
+#' as it draws each frame, so frames of a view-faceted plot are left to it.
+#' @return The fit, as `list(scale, x, y)` with the position as fractions of
+#'   the panel's width and height, or `NULL` if there is no axis furniture or
+#'   the plot uses a view facet.
+#' @keywords internal
+#' @noRd
+compute_frame_fit <- function(plot, param_seqs, static_params, global_bounds,
+                              width, height, res, device, max_samples = 12) {
+      if (inherits(plot$facet, c("FacetWrapViews", "FacetGridViews"))) return(NULL)
+
+      rotations <- unique(param_seqs[c("pitch", "roll", "yaw")])
+      n <- nrow(rotations)
+      sampled <- rotations[unique(round(seq(1, n, length.out = min(n, max_samples)))), ,
+                           drop = FALSE]
+      message(sprintf("Fitting axis labels across %d %s...", nrow(sampled),
+                      if (nrow(sampled) == 1) "view" else "views"))
+
+      # Text is measured, and the panel sized, on the device frames are drawn to
+      device_fun <- switch(device,
+                           png = grDevices::png,
+                           ragg_png = {
+                                 if (!requireNamespace("ragg", quietly = TRUE)) {
+                                       stop("The ragg package is required for device = 'ragg_png'.",
+                                            call. = FALSE)
+                                 }
+                                 ragg::agg_png
+                           },
+                           stop("Unsupported device: ", device, call. = FALSE))
+      file <- tempfile(fileext = ".png")
+      device_fun(filename = file, width = width, height = height, res = res)
+      on.exit({
+            grDevices::dev.off()
+            unlink(file)
+      }, add = TRUE)
+
+      first <- build_frame_plot(plot, param_seqs, static_params, global_bounds, 1)
+      built <- ggplot_build(first)
+      panel <- frame_panel_size_pt(ggplot_gtable(built))
+      if (is.null(panel)) return(NULL)
+
+      # find_build_plot() resolves each view's z scale and axis titles from
+      # this, as it does during a build.
+      plot <- built$plot
+      theme <- built$plot$theme
+      coord <- built$layout$coord
+      source_scales <- built$layout$panel_params[[1]]$source_scales
+      coord_params <- coord$setup_params(NULL)
+
+      # setup_panel_params() blanks the names of the scales it's given, and
+      # clone() drops a scale's trained range, so each call gets fresh copies.
+      fresh <- function(scale) {
+            copy <- scale$clone()
+            copy$range <- scale$range
+            copy
       }
 
-      global_bounds
+      fit_bounds <- NULL
+      furniture <- lapply(seq_len(nrow(sampled)), function(i) {
+            view <- ggproto(NULL, coord, pitch = sampled$pitch[i],
+                            roll = sampled$roll[i], yaw = sampled$yaw[i])
+            params <- view$setup_panel_params(fresh(source_scales$x),
+                                              fresh(source_scales$y), coord_params)
+            fit_bounds <<- params$fit_bounds
+            find_axis_furniture(view$render_bg(params, theme))
+      })
+      furniture <- Filter(Negate(is.null), furniture)
+      if (length(furniture) == 0) return(NULL)
+
+      fit <- fit_panel_contents(furniture, panel[1], panel[2], fit_bounds)
+      list(scale = fit$scale, x = fit$x / panel[1], y = fit$y / panel[2])
+}
+
+
+#' The size of a plot's panel, in points, as laid out on the current device
+#'
+#' Draws the plot's gtable with its panels left empty, and measures the
+#' panel's viewport.
+#' @return `c(width, height)`, or `NULL` if the plot has no panel.
+#' @keywords internal
+#' @noRd
+frame_panel_size_pt <- function(gt) {
+      panels <- which(grepl("^panel", gt$layout$name))
+      if (length(panels) == 0) return(NULL)
+      for (i in panels) gt$grobs[[i]] <- grid::nullGrob()
+
+      grid::grid.newpage()
+      grid::grid.draw(gt)
+      l <- gt$layout[panels[1], ]
+      grid::seekViewport(sprintf("%s.%d-%d-%d-%d", l$name, l$t, l$l, l$b, l$r))
+      on.exit(grid::upViewport(0), add = TRUE)
+      c(grid::convertWidth(grid::unit(1, "npc"), "pt", valueOnly = TRUE),
+        grid::convertHeight(grid::unit(1, "npc"), "pt", valueOnly = TRUE))
 }
 
 

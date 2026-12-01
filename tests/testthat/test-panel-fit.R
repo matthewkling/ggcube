@@ -9,8 +9,13 @@ mtcars_3d <- ggplot(mtcars, aes(mpg, wt, qsec)) +
 # `width` by `height` inch device: the largest overshoot past any side of the
 # panel, negative when the title is inside it. Measured with grid's own
 # geometry, by sampling the boundary of each rotated title.
-title_overshoot_pt <- function(p, width, height) {
-      grDevices::pdf(NULL, width = width, height = height)
+title_overshoot_pt <- function(p, width, height, device = NULL) {
+      if (is.null(device)) {
+            grDevices::pdf(NULL, width = width, height = height)
+      } else {
+            device(tempfile(fileext = ".png"), width = width, height = height,
+                   units = "in", res = 96)
+      }
       on.exit(grDevices::dev.off())
       grid::grid.newpage()
       print(p, newpage = FALSE)
@@ -193,4 +198,75 @@ test_that("view facets leave the plot margin to the theme", {
 test_that("coord_3d() leaves the plot margin to the theme", {
       expect_length(coord_3d(), 1)
       expect_null((mtcars_3d + coord_3d())$theme$plot.margin)
+})
+
+# --- Animation frames ----------------------------------------------------------
+
+frame_setup <- function(p, yaw, zoom = 1) {
+      p <- p + coord_3d(zoom = zoom)
+      seqs <- data.frame(pitch = 0, roll = -60, yaw = yaw)
+      static <- extract_static_coord_params(p$coordinates)
+      list(plot = p, seqs = seqs, static = static,
+           bounds = compute_frame_bounds(p, static, seqs))
+}
+
+test_that("an animation's shared frame is its views' cube outline, unpadded", {
+      f <- frame_setup(mtcars_3d, yaw = -30)
+      corners <- expand.grid(x = c(-0.5, 0.5), y = c(-0.5, 0.5), z = c(-0.5, 0.5))
+      built <- ggplot_build(f$plot)$layout$panel_params[[1]]
+      corners <- as.data.frame(sweep(as.matrix(corners), 2, built$effective_ratios, `*`))
+      projected <- transform_3d_standard(corners, built$proj)
+      expect_equal(f$bounds, c(range(projected$x), range(projected$y)))
+})
+
+test_that("animation frames are zoomed once", {
+      plain <- frame_setup(mtcars_3d, yaw = -30)
+      zoomed <- frame_setup(mtcars_3d, yaw = -30, zoom = 1.5)
+      frame <- build_frame_plot(zoomed$plot, zoomed$seqs, zoomed$static, zoomed$bounds, 1)
+      drawn <- ggplot_build(frame)$layout$panel_params[[1]]$plot_bounds
+      expect_equal(diff(drawn[1:2]), diff(plain$bounds[1:2]) / 1.5)
+})
+
+test_that("every animation frame is drawn at one shared fit, inside the panel", {
+      skip_if_not_installed("ragg")
+      f <- frame_setup(mtcars_3d, yaw = seq(0, 315, by = 45))
+      fit <- suppressMessages(compute_frame_fit(f$plot, f$seqs, f$static, f$bounds,
+                                                480, 480, 96, "ragg_png"))
+      expect_lt(fit$scale, 1)
+      expect_gte(fit$scale, 0.5)
+      expect_true(all(c(fit$x, fit$y) >= 0 & c(fit$x, fit$y) <= 1))
+
+      f$static$frame_fit <- fit
+      for (i in seq_len(nrow(f$seqs))) {
+            frame <- build_frame_plot(f$plot, f$seqs, f$static, f$bounds, i)
+            grobs <- find_grobs(ggplotGrob(frame), "ggcube_panel_fit")
+            expect_length(grobs, 1)
+            expect_identical(grobs[[1]]$fixed, fit)
+
+            overshoot <- title_overshoot_pt(frame, 5, 5, device = ragg::agg_png)
+            expect_true(all(overshoot <= 1),
+                        info = sprintf("yaw %g: %s", f$seqs$yaw[i],
+                                       paste(round(overshoot, 1), collapse = ", ")))
+      }
+})
+
+test_that("a frame given a shared fit doesn't widen the plot margin", {
+      expect_length(coord_3d(fixed_bounds = c(-1, 1, -1, 1),
+                             frame_fit = list(scale = 0.8, x = 0.1, y = 0.1)), 1)
+})
+
+test_that("frames of a view-faceted plot are fitted by the facet", {
+      p <- mtcars_3d + coord_3d() + facet_wrap_views(~yaw, n = 2)
+      seqs <- data.frame(pitch = 0, roll = c(-70, -50), yaw = -30)
+      static <- extract_static_coord_params(p$coordinates)
+      bounds <- compute_frame_bounds(p, static, seqs)
+      expect_null(compute_frame_fit(p, seqs, static, bounds, 640, 360, 96, "png"))
+
+      frame <- build_frame_plot(p, seqs, static, bounds, 1)
+      fits <- find_grobs(ggplotGrob(frame), "ggcube_panel_fit")
+      expect_length(fits, 2)
+      for (f in fits) {
+            expect_null(f$fixed)
+            expect_false(is.null(f$group))
+      }
 })
