@@ -502,16 +502,18 @@ New options:
   applies on top of this fitted framing.
   [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md)
   no longer sets a 20pt `plot.margin` to leave room for overflowing
-  text, so plots use their theme’s margin. Animations from
-  [`animate_3d()`](https://matthewkling.github.io/ggcube/reference/animate_3d.md)
-  and
-  [`orbit_3d()`](https://matthewkling.github.io/ggcube/reference/orbit_3d.md),
-  and
+  text, so plots use their theme’s margin. The panels of
   [`facet_wrap_views()`](https://matthewkling.github.io/ggcube/reference/facet_wrap_views.md)
   and
-  [`facet_grid_views()`](https://matthewkling.github.io/ggcube/reference/facet_wrap_views.md),
-  keep one framing across frames or views, so they are not fitted, and
-  keep the wider margin.
+  [`facet_grid_views()`](https://matthewkling.github.io/ggcube/reference/facet_wrap_views.md)
+  are fitted together, so they keep one shared scale and position while
+  their labels fit inside them; their shared frame is no longer padded,
+  and they too use the theme’s margin. Animations from
+  [`animate_3d()`](https://matthewkling.github.io/ggcube/reference/animate_3d.md)
+  and
+  [`orbit_3d()`](https://matthewkling.github.io/ggcube/reference/orbit_3d.md)
+  keep one framing across frames, which are drawn separately, so they
+  are not fitted, and keep the wider margin.
 
 - Fixed a bug where
   [`geom_text_3d()`](https://matthewkling.github.io/ggcube/reference/geom_text_3d.md)
