@@ -139,6 +139,7 @@ test_that("glints move colors toward the tone's full highlight", {
 })
 
 test_that("plots with specular lighting draw glints", {
+      skip_if_not_installed("rmarchingcubes")
       plain <- drawn_fills(sphere_plot(fill = "#9e2602") + light(direction = direction(270, 60)))
       glossy <- drawn_fills(sphere_plot(fill = "#9e2602") + light(specular = 1, specular_size = 30))
       expect_equal(length(glossy), length(plain))
@@ -147,6 +148,7 @@ test_that("plots with specular lighting draw glints", {
 })
 
 test_that("specular lighting without glints leaves plots unchanged", {
+      skip_if_not_installed("rmarchingcubes")
       b <- ggplot_build(sphere_plot(fill = "#9e2602") + light())
       expect_false(".specular" %in% names(b$data[[1]]))
       expect_identical(drawn_fills(sphere_plot(fill = "#9e2602") + light()),

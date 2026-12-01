@@ -846,18 +846,22 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                    # Merges each run of consecutive ggcube layers into one scene,
                    # depth-sorted together when drawn, and wraps the panel's
                    # contents so they are scaled at draw time to keep axis
-                   # furniture inside the panel. Fixed frames are left as
-                   # framed, so that every frame or view shares one scale.
+                   # furniture inside the panel. Panels sharing one framing (view
+                   # facets) are fitted together, so they keep sharing it.
+                   # Animation frames are left as framed, since each is drawn on
+                   # its own, so that every frame shares one scale.
                    draw_panel = function(self, panel, params, theme) {
                          panel <- group_scene_layers(panel)
                          drawn <- ggproto_parent(CoordCartesian, self)$draw_panel(panel, params, theme)
-                         if (isTRUE(params$frame_fixed)) return(drawn)
+                         if (isTRUE(params$frame_fixed) && is.null(params$fit_group)) return(drawn)
 
                          furniture <- find_axis_furniture(drawn)
                          if (is.null(furniture)) return(drawn)
 
                          fit <- panel_fit_grob(drawn$children, furniture,
-                                               plot_bounds = params$fit_bounds)
+                                               plot_bounds = params$fit_bounds,
+                                               group = params$fit_group,
+                                               id = params$fit_id)
                          grid::setChildren(drawn, grid::gList(fit))
                    },
 

@@ -1615,6 +1615,11 @@ axis_furniture_extent <- function(furniture, width_pt, height_pt, plot_bounds = 
 # Scale and position for a panel's contents so that the cube and its axis
 # furniture fit inside a panel `width_pt` by `height_pt`.
 #
+# `furniture` is one axis furniture grob, or a list of them to fit together,
+# as for the panels of a view facet, which share one framing: the union of
+# their extents is fitted, so that every panel gets the same scale and
+# position.
+#
 # The contents are scaled by `scale` and their lower-left corner placed at
 # (`x`, `y`) points from the panel's. A scale of 1 means everything fits as
 # is. Furniture too large for the panel at any scale, as when the text is
@@ -1637,13 +1642,14 @@ fit_panel_contents <- function(furniture, width_pt, height_pt, plot_bounds = NUL
           width_pt <= 0 || height_pt <= 0) {
             return(unchanged)
       }
+      if (inherits(furniture, "grob")) furniture <- list(furniture)
 
       # The contents' own extent, with the furniture, relative to their corner
       extent_at <- function(scale) {
             w <- scale * width_pt
             h <- scale * height_pt
-            union_extents(list(c(0, w, 0, h),
-                               axis_furniture_extent(furniture, w, h, plot_bounds)))
+            union_extents(c(list(c(0, w, 0, h)),
+                            lapply(furniture, axis_furniture_extent, w, h, plot_bounds)))
       }
       # Points by which the extent overflows the panel, in its worse direction
       overflow <- function(e) {
@@ -1723,14 +1729,53 @@ find_axis_furniture <- function(grob) {
 # cube and `furniture` inside the panel. `plot_bounds` frames the cube for
 # fitting purposes; contents are then drawn as given, so a `zoom` applied
 # after fitting keeps its meaning.
-panel_fit_grob <- function(children, furniture, plot_bounds = NULL) {
+#
+# Panels that share one framing, as in a view facet, share a fit group (see
+# new_fit_group()) and are fitted together, panel `id` among them.
+panel_fit_grob <- function(children, furniture, plot_bounds = NULL,
+                           group = NULL, id = NULL) {
+      if (!is.null(group)) group$furniture[[as.character(id)]] <- furniture
       grid::gTree(
             children = children,
             furniture = furniture,
             plot_bounds = plot_bounds,
+            group = group,
+            id = id,
             name = "panel.fit.3d",
             cl = "ggcube_panel_fit"
       )
+}
+
+# Shared state for panels fitted together: each panel's furniture, registered
+# by panel_fit_grob() as the panels are built, and the fit last found for
+# them. All panels are built before any is drawn, so the first panel drawn
+# finds every panel's furniture.
+new_fit_group <- function() {
+      group <- new.env(parent = emptyenv())
+      group$furniture <- list()
+      group$fit <- NULL
+      group
+}
+
+# The fit for a panel of a fit group. It is found once per draw, by the first
+# panel drawn, and reused by the others. A panel drawn a second time since then
+# marks a new draw, in which text metrics may differ with the device, so the
+# fit is found afresh.
+group_fit <- function(group, id, width_pt, height_pt, plot_bounds) {
+      fit <- group$fit
+      id <- as.character(id)
+      stale <- is.null(fit) || id %in% fit$used ||
+            abs(fit$width - width_pt) > 1e-6 || abs(fit$height - height_pt) > 1e-6
+      if (!stale) {
+            group$fit$used <- c(fit$used, id)
+            return(fit$fit)
+      }
+
+      furniture <- group$furniture[order(as.numeric(names(group$furniture)))]
+      for (f in furniture) if (!is.null(f$cache)) f$cache$entries <- NULL
+      found <- fit_panel_contents(furniture, width_pt, height_pt, plot_bounds)
+      group$fit <- list(fit = found, width = width_pt, height = height_pt, used = id)
+      found
 }
 
 #' Fit a 3D panel's contents inside the panel at draw time
@@ -1744,11 +1789,14 @@ makeContext.ggcube_panel_fit <- function(x) {
       width_pt <- grid::convertWidth(grid::unit(1, "npc"), "pt", valueOnly = TRUE)
       height_pt <- grid::convertHeight(grid::unit(1, "npc"), "pt", valueOnly = TRUE)
 
-      if (!is.null(x$furniture$cache)) x$furniture$cache$entries <- NULL
-      fit <- tryCatch(
-            suppressWarnings(fit_panel_contents(x$furniture, width_pt, height_pt,
-                                                x$plot_bounds)),
-            error = function(e) NULL)
+      fit <- tryCatch(suppressWarnings({
+            if (is.null(x$group)) {
+                  if (!is.null(x$furniture$cache)) x$furniture$cache$entries <- NULL
+                  fit_panel_contents(x$furniture, width_pt, height_pt, x$plot_bounds)
+            } else {
+                  group_fit(x$group, x$id, width_pt, height_pt, x$plot_bounds)
+            }
+      }), error = function(e) NULL)
       if (is.null(fit) || fit$scale >= 1) return(x)
 
       x$vp <- grid::viewport(

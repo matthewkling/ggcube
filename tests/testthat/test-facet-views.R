@@ -130,30 +130,19 @@ test_that("view facets widen the default panel spacing", {
 
 # --- Framing ---------------------------------------------------------------
 
-test_that("every panel shares one padded frame", {
+test_that("every panel shares one frame: every view's frame, together", {
       l <- built(sphere_plot() + facet_grid_views(roll ~ yaw, n = c(2, 3)))
       bounds <- lapply(l$panel_params, `[[`, "plot_bounds")
       for (b in bounds[-1]) expect_equal(b, bounds[[1]])
 
-      # The shared frame contains a single view's own frame, padded.
-      single <- built(sphere_plot())$panel_params[[1]]$plot_bounds
-      expect_true(diff(bounds[[1]][1:2]) > diff(single[1:2]))
-      expect_true(diff(bounds[[1]][3:4]) > diff(single[3:4]))
-})
-
-test_that("the shared frame is every view's frame, together, padded by 15%", {
       p <- sphere_plot()
-      l <- built(p + facet_wrap_views(~yaw, n = 2))
-      shared <- l$panel_params[[1]]$plot_bounds
-
+      shared <- built(p + facet_wrap_views(~yaw, n = 2))$panel_params[[1]]$plot_bounds
       own <- lapply(c(0, 180), function(y) {
             built(ggplot(sphere_points, aes(x, y, z)) + geom_hull_3d() +
                         coord_3d(yaw = y))$panel_params[[1]]$plot_bounds
       })
       b <- do.call(rbind, own)
-      union <- c(min(b[, 1]), max(b[, 2]), min(b[, 3]), max(b[, 4]))
-      pad <- c(diff(union[1:2]), diff(union[3:4])) * 0.15
-      expect_equal(shared, union + c(-pad[1], pad[1], -pad[2], pad[2]))
+      expect_equal(shared, c(min(b[, 1]), max(b[, 2]), min(b[, 3]), max(b[, 4])))
 })
 
 test_that("panels use the plot's trained x and y scales", {

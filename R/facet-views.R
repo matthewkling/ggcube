@@ -349,11 +349,10 @@ mark_view_layout <- function(layout) {
       layout
 }
 
-# Panels share one framing, which the draw-time fit would break, so axis
-# labels spill beyond them and need room between and around them.
+# Axis labels are fitted inside the panels, but cubes in neighboring panels
+# need a little more room between them than flat panels do.
 view_facet_theme <- function() {
-      theme(panel.spacing = grid::unit(20, "pt"),
-            plot.margin = margin(20, 20, 20, 20, "pt"))
+      theme(panel.spacing = grid::unit(20, "pt"))
 }
 
 
@@ -374,7 +373,9 @@ view_map_data <- function(data, layout) {
 }
 
 # Rebuild each panel's params from its own view: once to find each view's
-# bounds, then again with every panel in one shared frame.
+# bounds, then again with every panel in one shared frame. The panels are
+# fitted together when drawn, so axis labels fit inside them while they keep
+# one scale.
 view_setup_panel_params <- function(self, panel_params, coord) {
       spec <- self$params$view_spec
       layout <- self$compute_layout(list(), self$params)
@@ -426,15 +427,11 @@ view_setup_panel_params <- function(self, panel_params, coord) {
       b <- do.call(rbind, lapply(first, `[[`, "plot_bounds"))
       shared <- c(min(b[, 1]), max(b[, 2]), min(b[, 3]), max(b[, 4]))
 
-      # Pad the shared frame so axis labels have room inside the panel, since
-      # shared frames skip the draw-time fit that makes room for them in a
-      # standalone plot. animate_3d() and orbit_3d() pad their shared frames by
-      # the same proportion.
-      pad <- c(diff(shared[1:2]), diff(shared[3:4])) * view_frame_padding
-      shared <- shared + c(-pad[1], pad[1], -pad[2], pad[2])
-
-      lapply(seq_len(n_panels), build, fixed_bounds = shared,
-             zoom = coord$zoom %||% 1)
+      group <- new_fit_group()
+      lapply(seq_len(n_panels), function(i) {
+            pp <- build(i, fixed_bounds = shared, zoom = coord$zoom %||% 1)
+            pp$fit_group <- group
+            pp$fit_id <- i
+            pp
+      })
 }
-
-view_frame_padding <- 0.15

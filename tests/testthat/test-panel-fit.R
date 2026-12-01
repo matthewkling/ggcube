@@ -24,7 +24,7 @@ title_overshoot_pt <- function(p, width, height) {
       for (k in hits) {
             parts <- strsplit(listing$vpPath[k], "::")[[1]]
             parts <- parts[parts != "ROOT"]
-            panel <- utils::tail(grep("^panel\\.", parts), 1)
+            panel <- utils::tail(grep("^panel[-.]", parts), 1)
 
             grid::downViewport(do.call(grid::vpPath, as.list(parts[seq_len(panel)])))
             lower <- grid::deviceLoc(grid::unit(0, "npc"), grid::unit(0, "npc"))
@@ -120,14 +120,75 @@ test_that("zoom applies on top of the fitted framing", {
       expect_gt(diff(bounds(fits[[3]])[1:2]), diff(bounds(fits[[1]])[1:2]))
 })
 
-test_that("fixed frames and view facets are not fitted, and keep a wide margin", {
+test_that("fixed frames are not fitted, and keep a wide margin", {
       fixed <- coord_3d(fixed_bounds = c(-1, 1, -1, 1))
       expect_length(find_grobs(ggplotGrob(mtcars_3d + fixed), "ggcube_panel_fit"), 0)
       expect_equal(fixed[[2]]$plot.margin, margin(20, 20, 20, 20, "pt"))
+})
 
-      faceted <- mtcars_3d + coord_3d() + facet_wrap_views(~yaw)
-      expect_length(find_grobs(ggplotGrob(faceted), "ggcube_panel_fit"), 0)
-      expect_equal(faceted$theme$plot.margin, margin(20, 20, 20, 20, "pt"))
+# --- View facets ---------------------------------------------------------------
+
+# Views a quarter turn apart that are not square to the cube, whose titles
+# run along their edges.
+mtcars_views <- mtcars_3d + coord_3d() +
+      facet_wrap_views(~yaw, yaw = c(-30, 330), n = 4, nrow = 2)
+
+# The viewport each panel's contents are fitted into, as drawn on a `width` by
+# `height` inch device: one row per panel, in points, NULL rows for panels
+# drawn as framed.
+fit_viewports <- function(p, width, height) {
+      grDevices::pdf(NULL, width = width, height = height)
+      on.exit(grDevices::dev.off())
+      grid::grid.newpage()
+      print(p, newpage = FALSE)
+      grid::grid.force()
+
+      listing <- grid::grid.ls(grobs = TRUE, print = FALSE)
+      hits <- which(listing$name == "panel.fit.3d")
+      rows <- lapply(hits, function(k) {
+            path <- c(strsplit(listing$gPath[k], "::")[[1]], listing$name[k])
+            vp <- grid::grid.get(do.call(grid::gPath, as.list(path)))$vp
+            if (is.null(vp)) return(NULL)
+            vapply(list(vp$x, vp$y, vp$width, vp$height),
+                   function(u) grid::convertWidth(u, "pt", valueOnly = TRUE), numeric(1))
+      })
+      do.call(rbind, rows)
+}
+
+test_that("view facet panels are fitted together, in one shared placement", {
+      fits <- find_grobs(ggplotGrob(mtcars_views), "ggcube_panel_fit")
+      expect_length(fits, 4)
+      for (f in fits[-1]) expect_identical(f$group, fits[[1]]$group)
+      expect_setequal(names(fits[[1]]$group$furniture), as.character(1:4))
+
+      placed <- fit_viewports(mtcars_views, 6, 6)
+      expect_equal(nrow(placed), 4)
+      for (i in 2:4) expect_equal(placed[i, ], placed[1, ])
+})
+
+test_that("axis titles stay inside the panels of a view facet", {
+      overshoot <- title_overshoot_pt(mtcars_views, 7, 7)
+      expect_length(overshoot, 12)
+      expect_true(all(overshoot <= 1), info = paste(round(overshoot, 1), collapse = ", "))
+})
+
+test_that("drawing a view facet again gives the same fit", {
+      g <- ggplotGrob(mtcars_views)
+      draw_fits <- function() {
+            grDevices::pdf(NULL, width = 6, height = 6)
+            on.exit(grDevices::dev.off())
+            grid::grid.newpage()
+            grid::grid.draw(g)
+            fit <- find_grobs(g, "ggcube_panel_fit")[[1]]$group$fit
+            fit$fit
+      }
+      first <- draw_fits()
+      expect_lt(first$scale, 1)
+      expect_equal(draw_fits(), first)
+})
+
+test_that("view facets leave the plot margin to the theme", {
+      expect_null(mtcars_views$theme$plot.margin)
 })
 
 test_that("coord_3d() leaves the plot margin to the theme", {
