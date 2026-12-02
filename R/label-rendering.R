@@ -368,6 +368,70 @@ edge_normal <- function(axis_angle, direction) {
       n
 }
 
+# The geometry an axis title needs to lie on the plane of its face, in
+# points: the projected middle of the axis, and where lines on that plane
+# running along the axis (`along`) and across it (`across`) meet on screen.
+#
+# Lines parallel in the cube project to lines through a common vanishing
+# point. Each is found as the intersection of the face's two edges in that
+# direction, in homogeneous coordinates: c(x, y, w) is the point (x/w, y/w),
+# and w = 0 means the lines stay parallel on screen, as they do under
+# orthographic projection, with (x, y) their shared direction.
+title_face_frame <- function(selection, axis, proj, effective_ratios, ctx) {
+      face <- selection$face
+      fixed <- selection$edge$fixed_coords
+      if (is.null(face) || is.null(fixed)) return(NULL)
+
+      face_axis <- substr(face, 1, 1)
+      across_axis <- setdiff(c("x", "y", "z"), c(axis, face_axis))
+      if (length(across_axis) != 1 || !face_axis %in% names(fixed)) return(NULL)
+
+      project <- function(along, across) {
+            p <- c(x = 0, y = 0, z = 0)
+            p[face_axis] <- fixed[[face_axis]]
+            p[axis] <- along
+            p[across_axis] <- across
+            p <- as.data.frame(as.list(p * effective_ratios))
+            projected <- transform_3d_standard(p, proj)
+            pt <- plot_to_pt(projected$x, projected$y, ctx)
+            c(pt$x, pt$y, 1)
+      }
+      cross <- function(a, b) {
+            c(a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1])
+      }
+      line <- function(a, b) {
+            l <- cross(a, b)
+            l / sqrt(l[1]^2 + l[2]^2)
+      }
+      meet <- function(l1, l2) {
+            v <- cross(l1, l2)
+            if (!all(is.finite(v))) return(NULL)
+            v
+      }
+
+      corners <- list(lo_lo = project(-0.5, -0.5), lo_hi = project(-0.5, 0.5),
+                      hi_lo = project(0.5, -0.5), hi_hi = project(0.5, 0.5))
+      along <- meet(line(corners$lo_lo, corners$hi_lo), line(corners$lo_hi, corners$hi_hi))
+      across <- meet(line(corners$lo_lo, corners$lo_hi), line(corners$hi_lo, corners$hi_hi))
+      if (is.null(along) || is.null(across)) return(NULL)
+
+      mid <- project(0, fixed[[across_axis]])
+      list(mid = mid[1:2], along = along, across = across)
+}
+
+# Unit direction at `point` of the line through it and the homogeneous
+# `vanishing` point, oriented to agree with `reference`. Falls back to
+# `reference` when the point sits on the vanishing point itself.
+vanishing_direction <- function(vanishing, point, reference) {
+      reference <- reference / sqrt(sum(reference^2))
+      d <- vanishing[1:2] - point * vanishing[3]
+      length <- sqrt(sum(d^2))
+      if (!is.finite(length) || length < 1e-9) return(reference)
+      d <- d / length
+      if (sum(d * reference) < 0) d <- -d
+      d
+}
+
 # Distance to travel along `direction` so that every corner of the text box
 # clears the axis edge by `margin`.
 #
@@ -819,8 +883,12 @@ create_axis_ticks <- function(axis, standard_gridlines, theme_elements,
 collapsed_axis_ray <- function(axis_selection, panel_params, ctx) {
       if (is.null(axis_selection$edge_p1_2d)) return(NULL)
 
-      corner_pt <- plot_to_pt(axis_selection$edge_p1_2d$x,
-                              axis_selection$edge_p1_2d$y, ctx)
+      # The end nearer the viewer, as for an interior edge; a collapsed axis's
+      # ends coincide
+      near <- axis_selection$edge_p1_2d
+      far <- axis_selection$edge_p2_2d
+      if (!is.null(far) && isTRUE(far$depth < near$depth)) near <- far
+      corner_pt <- plot_to_pt(near$x, near$y, ctx)
 
       cube_center_2d <- transform_3d_standard(data.frame(x = 0, y = 0, z = 0),
                                               panel_params$proj)
@@ -831,8 +899,12 @@ collapsed_axis_ray <- function(axis_selection, panel_params, ctx) {
       ray_length <- sqrt(ray_x^2 + ray_y^2)
       if (!is.finite(ray_length) || ray_length == 0) return(NULL)
 
+      depth_scale <- near$depth_scale %||% 1
+      if (length(depth_scale) != 1 || !is.finite(depth_scale) || depth_scale <= 0) depth_scale <- 1
+
       list(origin_x = corner_pt$x, origin_y = corner_pt$y,
-           dx = ray_x / ray_length, dy = ray_y / ray_length)
+           dx = ray_x / ray_length, dy = ray_y / ray_length,
+           depth_scale = depth_scale)
 }
 
 # What a collapsed axis can say about itself: the extent it spans.
@@ -866,118 +938,7 @@ collapsed_range_label <- function(info, budget_pt, fontsize, family, face) {
       paste0("[", length(labels), " levels]")
 }
 
-# Build the range text for one collapsed axis.
-#
-# Sits on the ray where the suppressed break labels would have gone, aligned
-# with the stub. Reports the offsets the title needs to sit clear of it.
-create_collapsed_axis_text <- function(axis, theme_elements, panel_params, ctx,
-                                       axis_selection, rotate_labels, tick_reach,
-                                       offsets) {
 
-      empty <- list(labels = list(), along_ray = 0, perpendicular = 0)
-
-      ray <- collapsed_axis_ray(axis_selection, panel_params, ctx)
-      if (is.null(ray)) return(empty)
-
-      fontsize <- resolve_fontsize(theme_elements$axis_text$size, 8.5)
-      family <- theme_elements$axis_text$family %||% ""
-      face <- theme_elements$axis_text$face %||% "plain"
-
-      # The text runs diagonally out of a corner, so the space before it
-      # reaches the edge of the canvas is longer than either margin alone.
-      # A quarter of the panel diagonal is a conservative share of it.
-      budget_pt <- 0.25 * sqrt(ctx$panel_width_pt^2 + ctx$panel_height_pt^2)
-
-      text <- collapsed_range_label(panel_params$scale_info[[axis]], budget_pt,
-                                    fontsize, family, face)
-      if (is.null(text) || !nzchar(text)) return(empty)
-
-      along_ray <- max(tick_reach, 0) + offsets$text_offset
-      anchor_x <- ray$origin_x + ray$dx * along_ray
-      anchor_y <- ray$origin_y + ray$dy * along_ray
-
-      position_npc <- pt_to_npc(anchor_x, anchor_y, ctx)
-      if (is.null(position_npc)) return(empty)
-
-      chosen <- theme_elements$text_justification
-
-      if (rotate_labels) {
-            angle_degrees <- readable_angle_degrees(atan2(ray$dy, ray$dx) * 180 / pi)
-            angle_rad <- angle_degrees * pi / 180
-            outward <- ray$dx * cos(angle_rad) + ray$dy * sin(angle_rad)
-            hjust <- chosen$hjust %||% (if (outward > 0) 0 else 1)
-            vjust <- chosen$vjust %||% 0.5
-      } else {
-            angle_degrees <- theme_elements$text_angle %||% 0
-            hjust <- theme_elements$axis_text$hjust %||% 0.5
-            vjust <- theme_elements$axis_text$vjust %||% 0.5
-      }
-
-      box <- measure_text_box(text, fontsize, family, face)
-
-      grob <- create_text_grob(text, position_npc$x, position_npc$y,
-                               list(angle = angle_degrees, hjust = hjust, vjust = vjust),
-                               theme_elements, is_title = FALSE, fontsize = fontsize)
-
-      list(labels = if (is.null(grob)) list() else list(grob),
-           along_ray = along_ray,
-           perpendicular = box$height)
-}
-
-# Build the tick for one collapsed axis.
-#
-# A collapsed axis has no usable free axis: the directions available in cube
-# space either run along the sightline, where the tick projects to nothing, or
-# duplicate a neighbouring axis's ticks, which makes the mark look like it
-# belongs to that axis instead. The stub is therefore built in device space,
-# pointing out of the corner along the same ray as the title, so the two read
-# as one piece of furniture belonging to neither live axis. The coincident
-# ticks collapse to the single mark they would have painted anyway.
-create_collapsed_axis_tick <- function(axis, theme_elements, panel_params, ctx,
-                                       axis_selection) {
-
-      empty <- list(ticks = list(), tick_reach = 0)
-
-      element <- theme_elements$axis_ticks
-      draw <- !is.null(element) && !inherits(element, "element_blank")
-
-      length_pt <- theme_elements$tick_length %||% 0
-      if (!is.finite(length_pt) || length_pt <= 0) return(empty)
-
-      ray <- collapsed_axis_ray(axis_selection, panel_params, ctx)
-      if (is.null(ray)) return(empty)
-
-      # Drawn at the requested length rather than foreshortened: there is no
-      # cube-space direction left to foreshorten. Depth scaling is likewise
-      # dropped, since the whole axis sits at a single depth.
-      start_npc <- pt_to_npc(ray$origin_x, ray$origin_y, ctx)
-      end_npc <- pt_to_npc(ray$origin_x + ray$dx * length_pt,
-                           ray$origin_y + ray$dy * length_pt, ctx)
-      if (is.null(start_npc) || is.null(end_npc)) return(empty)
-
-      if (!draw) return(list(ticks = list(), tick_reach = length_pt))
-
-      base_lwd <- (element$linewidth %||% 0.5) * .pt
-
-      tick_grob <- tryCatch({
-            grid::segmentsGrob(
-                  x0 = start_npc$x, y0 = start_npc$y,
-                  x1 = end_npc$x, y1 = end_npc$y,
-                  default.units = "npc",
-                  gp = grid::gpar(
-                        col = element$colour %||% "grey20",
-                        lwd = safe_lwd(base_lwd, base_lwd),
-                        lty = element$linetype %||% 1,
-                        lineend = element$lineend %||% "butt"
-                  ),
-                  name = paste0("axis.ticks.", axis, ".3d")
-            )
-      }, error = function(e) NULL)
-
-      if (is.null(tick_grob)) return(list(ticks = list(), tick_reach = length_pt))
-
-      list(ticks = list(tick_grob), tick_reach = length_pt)
-}
 
 
 # Label and title construction ---------------------------------------------
@@ -1060,11 +1021,14 @@ create_axis_labels <- function(axis, edge_gridlines, theme_elements, offsets,
 
 # Build the title for one axis. `edge_gridlines` must already be in device
 # points. `label_reach` is how far the axis labels extend from the edge.
+# `face`, from title_face_frame(), places the title on the plane of the
+# labelled face rather than off the cube, beyond `labels`, the label grobs on
+# its side of the edge; `corner` places it at a corner.
 create_axis_title <- function(axis, edge_gridlines, theme_elements, offsets,
                               panel_params, rotate_labels, ctx, chosen_edge,
-                              axis_uses_start, on_hull = TRUE, axis_selection = NULL,
-                              title_position = "auto", label_reach = 0,
-                              collapsed = FALSE, collapsed_offsets = NULL) {
+                              axis_uses_start, outward = TRUE, axis_selection = NULL,
+                              label_reach = 0, corner = NULL, face = NULL,
+                              labels = NULL) {
 
       axis_name <- panel_params$scale_info[[axis]]$name
 
@@ -1086,94 +1050,52 @@ create_axis_title <- function(axis, edge_gridlines, theme_elements, offsets,
       title_family <- theme_elements$axis_title$family %||% ""
       title_face <- theme_elements$axis_title$face %||% "plain"
 
-      # A collapsed axis has no edge to run a title along and no meaningful
-      # centre, so it takes the same corner placement as an interior edge: the
-      # title sits just outside the point the axis projects to. An explicit
-      # `title_position = "center"` still wins, as it does elsewhere.
-      if ((collapsed || !on_hull) && title_position != "center" && !is.null(axis_selection)) {
-            # Place title at the near (peripheral) end of the axis edge
-            p1_depth <- axis_selection$edge_p1_2d$depth
-            p2_depth <- axis_selection$edge_p2_2d$depth
-            if (p1_depth <= p2_depth) {
-                  title_pos <- axis_selection$edge_p1_2d
+      # At the axis's corner (see corner_frame()), stacked with the range text
+      # when there is one, or just outside the corner tick.
+      if (!is.null(corner)) {
+            frame <- corner$frame
+            if (is.null(frame)) return(list())
+            text <- corner$text
+
+            beside <- corner$mode == "corner" && !is.null(text) &&
+                  text$mode == "corner" && isTRUE(rotate_labels)
+            if (beside) {
+                  # A second line parallel to the range, beside it
+                  a <- text$angle * pi / 180
+                  perpendicular <- text$height + offsets$title_margin
+                  x <- frame$origin_x + frame$dx * text$along - sin(a) * perpendicular
+                  y <- frame$origin_y + frame$dy * text$along + cos(a) * perpendicular
             } else {
-                  title_pos <- axis_selection$edge_p2_2d
+                  out <- (if (!is.null(text)) text$reach else max(corner$tick_reach, 0)) +
+                        offsets$title_margin
+                  x <- frame$origin_x + frame$dx * out
+                  y <- frame$origin_y + frame$dy * out
             }
-
-            title_pos_pt <- plot_to_pt(title_pos$x, title_pos$y, ctx)
-
-            cube_center_2d <- transform_3d_standard(data.frame(x = 0, y = 0, z = 0),
-                                                    panel_params$proj)
-            cube_center_pt <- plot_to_pt(cube_center_2d$x, cube_center_2d$y, ctx)
-
-            offset_dx <- title_pos_pt$x - cube_center_pt$x
-            offset_dy <- title_pos_pt$y - cube_center_pt$y
-            offset_len <- sqrt(offset_dx^2 + offset_dy^2)
-            if (offset_len > 0) {
-                  offset_dx <- offset_dx / offset_len
-                  offset_dy <- offset_dy / offset_len
-            }
-
-            # A collapsed axis's stub runs along this same ray, so the title
-            # has to clear it; an interior edge's title is spaced from the edge
-            # itself, as before. When range text is present the title stacks
-            # above it instead, offset perpendicular in the text's own frame so
-            # the two lines stay parallel.
-            perpendicular_x <- 0
-            perpendicular_y <- 0
-
-            if (collapsed && !is.null(collapsed_offsets)) {
-                  title_offset <- collapsed_offsets$along_ray
-                  text_angle_rad <- readable_angle_degrees(
-                        atan2(offset_dy, offset_dx) * 180 / pi) * pi / 180
-                  perpendicular <- collapsed_offsets$perpendicular + offsets$title_margin
-                  perpendicular_x <- -sin(text_angle_rad) * perpendicular
-                  perpendicular_y <- cos(text_angle_rad) * perpendicular
-            } else if (collapsed) {
-                  title_offset <- max(label_reach, 0) + offsets$title_margin
-            } else {
-                  title_offset <- offsets$title_margin
-            }
-
-            final_x <- title_pos_pt$x + offset_dx * title_offset + perpendicular_x
-            final_y <- title_pos_pt$y + offset_dy * title_offset + perpendicular_y
-
-            position_npc <- pt_to_npc(final_x, final_y, ctx)
+            position_npc <- pt_to_npc(x, y, ctx)
             if (is.null(position_npc)) return(list())
 
-            if (collapsed) {
-                  # The edge endpoints coincide, so their difference carries no
-                  # angle. Aligning with the outward ray instead gives the title
-                  # its own orientation, distinguishing it from the titles of
-                  # the two axes that still have length.
-                  axis_angle <- atan2(offset_dy, offset_dx)
+            if (corner$mode == "outline" && isTRUE(rotate_labels)) {
+                  layout <- corner_text_layout(frame, "outline")
+                  rotation_info <- list(angle = layout$angle, hjust = 0.5, vjust = layout$vjust)
             } else {
-                  edge_p1_pt <- plot_to_pt(axis_selection$edge_p1_2d$x,
-                                           axis_selection$edge_p1_2d$y, ctx)
-                  edge_p2_pt <- plot_to_pt(axis_selection$edge_p2_2d$x,
-                                           axis_selection$edge_p2_2d$y, ctx)
-                  axis_angle <- atan2(edge_p2_pt$y - edge_p1_pt$y,
-                                      edge_p2_pt$x - edge_p1_pt$x)
-            }
+                  rotation_info <- calculate_text_rotation_and_justification(
+                        edge_gridlines[edge_gridlines$group == edge_gridlines$group[1], ],
+                        rotate_labels, theme_elements, is_title = TRUE,
+                        axis_angle = atan2(frame$uy, frame$ux))
 
-            rotation_info <- calculate_text_rotation_and_justification(
-                  edge_gridlines[edge_gridlines$group == edge_gridlines$group[1], ],
-                  rotate_labels, theme_elements, is_title = TRUE, axis_angle = axis_angle
-            )
-
-            # hjust: anchor text so it extends away from the plot
-            if (!isTRUE(rotation_info$hjust_chosen)) {
-                  angle_rad <- rotation_info$angle * pi / 180
-                  text_dir <- c(cos(angle_rad), sin(angle_rad))
-                  dot <- offset_dx * text_dir[1] + offset_dy * text_dir[2]
-                  rotation_info$hjust <- if (dot > 0) 0 else 1
+                  # hjust: anchor text so it extends away from the plot
+                  if (!isTRUE(rotation_info$hjust_chosen)) {
+                        angle_rad <- rotation_info$angle * pi / 180
+                        text_dir <- c(cos(angle_rad), sin(angle_rad))
+                        rotation_info$hjust <- if (sum(c(frame$ux, frame$uy) * text_dir) > 0) 0 else 1
+                  }
             }
 
             title_grob <- create_text_grob(axis_name, position_npc$x, position_npc$y,
                                            rotation_info, theme_elements,
                                            is_title = TRUE, fontsize = title_fontsize)
-            if (!is.null(title_grob)) return(list(title_grob))
-            return(list())
+            if (is.null(title_grob)) return(list())
+            return(list(mark_corner_grob(title_grob, axis, frame)))
       }
 
       # Find the gridline closest to the center of the axis range
@@ -1196,7 +1118,7 @@ create_axis_title <- function(axis, edge_gridlines, theme_elements, offsets,
       if (is.null(offset_dir)) return(list())
 
       direction <- c(offset_dir$dx, offset_dir$dy)
-      if (!on_hull) direction <- -direction
+      if (!outward) direction <- -direction
       normal <- edge_normal(axis_angle, direction)
 
       rotation_info <- calculate_text_rotation_and_justification(
@@ -1204,33 +1126,63 @@ create_axis_title <- function(axis, edge_gridlines, theme_elements, offsets,
             is_title = TRUE, axis_angle = axis_angle)
 
       box <- measure_text_box(axis_name, title_fontsize, title_family, title_face)
-      corners <- text_box_corner_offsets(box$width, box$height,
-                                         rotation_info$angle,
-                                         rotation_info$hjust,
-                                         rotation_info$vjust)
+      box_corners <- function(rotation_info) {
+            text_box_corner_offsets(box$width, box$height, rotation_info$angle,
+                                    rotation_info$hjust, rotation_info$vjust)
+      }
 
       # label_reach already accounts for the ticks, since label clearance is
       # measured from the tick tip. When labels are not drawn, the caller
       # passes the tick reach through in its place.
-      #
-      # Labels follow their gridlines out from the edge, but a title only has
-      # to clear them, so it moves straight out, along the edge's normal, from
-      # the middle of the edge, as in ggplot2. Following the center gridline
-      # instead would carry it along the axis too, and far out, when the
-      # labelled face is seen at a slant; and starting from that gridline
-      # would leave it off center, by up to half a break.
       margin <- max(label_reach, 0) + offsets$title_margin
-      offset <- place_axis_text(normal, normal, margin, corners)
 
-      if (!is.null(axis_selection)) {
-            p1 <- plot_to_pt(axis_selection$edge_p1_2d$x, axis_selection$edge_p1_2d$y, ctx)
-            p2 <- plot_to_pt(axis_selection$edge_p2_2d$x, axis_selection$edge_p2_2d$y, ctx)
-            base_pos <- list(x = (p1$x + p2$x) / 2, y = (p1$y + p2$y) / 2)
+      if (!is.null(face)) {
+            # On a face, the title moves out from the middle of the axis
+            # along the gridline through it, as each label moves along its
+            # own, so it lands beyond them rather than off to one side, and
+            # runs parallel to the axis where it lands, which under
+            # perspective is not parallel to the edge. Turned that way, it
+            # needn't clear the whole band the labels might fill, only the
+            # labels themselves; see title_offset_past_labels().
+            push <- vanishing_direction(face$across, face$mid, direction)
+            label_boxes <- Filter(Negate(is.null), lapply(labels, text_grob_polygon_pt, ctx = ctx))
+            place <- function(rotation_info) {
+                  corners <- box_corners(rotation_info)
+                  offset <- if (length(label_boxes) == 0) {
+                        place_axis_text(push, normal, margin, corners)
+                  } else {
+                        title_offset_past_labels(face$mid, corners, push, normal, label_boxes,
+                                                 offsets$title_margin)
+                  }
+                  face$mid + push * offset
+            }
+            reference <- if (is.finite(axis_angle)) c(cos(axis_angle), sin(axis_angle)) else c(-push[2], push[1])
+            position <- place(rotation_info)
+            for (i in 1:3) {
+                  along <- vanishing_direction(face$along, position, reference)
+                  rotation_info <- calculate_text_rotation_and_justification(
+                        center_gridline, rotate_labels, theme_elements,
+                        is_title = TRUE, axis_angle = atan2(along[2], along[1]))
+                  position <- place(rotation_info)
+            }
+      } else {
+            # Off the cube, a title only has to clear the labels, so it moves
+            # straight out, along the edge's normal, from the middle of the
+            # edge, as in ggplot2. Following the center gridline instead would
+            # carry it along the axis too, and far out, when the labelled face
+            # is seen at a slant; and starting from that gridline would leave
+            # it off center, by up to half a break.
+            offset <- place_axis_text(normal, normal, margin, box_corners(rotation_info))
+
+            if (!is.null(axis_selection)) {
+                  p1 <- plot_to_pt(axis_selection$edge_p1_2d$x, axis_selection$edge_p1_2d$y, ctx)
+                  p2 <- plot_to_pt(axis_selection$edge_p2_2d$x, axis_selection$edge_p2_2d$y, ctx)
+                  base_pos <- list(x = (p1$x + p2$x) / 2, y = (p1$y + p2$y) / 2)
+            }
+            position <- c(base_pos$x, base_pos$y) + normal * offset
       }
 
-      position_npc <- pt_to_npc(base_pos$x + normal[1] * offset,
-                                base_pos$y + normal[2] * offset,
-                                ctx)
+      position_npc <- pt_to_npc(position[1], position[2], ctx)
       if (is.null(position_npc)) {
             return(list())
       }
@@ -1334,6 +1286,7 @@ render_axis_text <- function(self, panel_params, theme, panel_width_pt, panel_he
                   # rendered panels, not the full cube silhouette.
                   on_hull <- axis_selection$on_panel_hull %||% TRUE
                   label_reach <- 0
+                  edge_labels <- NULL
                   tick_reach <- 0
 
                   axis_uses_start <- determine_endpoint_preference_by_boundary(chosen_edge, edge_gridlines)
@@ -1346,12 +1299,37 @@ render_axis_text <- function(self, panel_params, theme, panel_width_pt, panel_he
                   axis_collapsed <- axis_is_collapsed(axis_selection, ctx)
                   if (axis_collapsed) axis_angle <- NA_real_
 
+                  # Where the text and title go: along the edge, outward, for an
+                  # axis on the cube's outline; as `internal_labels` says for
+                  # one inside it or collapsed.
+                  placement <- internal_axis_placement(self$internal_labels,
+                                                       internal = axis_collapsed || !on_hull,
+                                                       collapsed = axis_collapsed)
+                  text_at_corner <- placement$text %in% c("corner", "outline")
+                  title_at_corner <- placement$title %in% c("corner", "outline")
+                  text_outward <- placement$text %in% c("edge", "outward")
+                  title_outward <- placement$title %in% c("edge", "outward")
+                  frame <- if (text_at_corner || title_at_corner) {
+                        corner_frame(axis_selection, panel_params, ctx, axis_collapsed)
+                  }
+
+                  # Text set outward from an internal axis is drawn behind the
+                  # panels, as if printed on the cube's faces
+                  behind <- function(grobs, flag) {
+                        if (!flag) return(grobs)
+                        lapply(grobs, function(g) {
+                              if (!is.null(g)) g$behind <- TRUE
+                              g
+                        })
+                  }
+                  text_behind <- placement$text == "outward"
+
                   # A collapsed axis projects to a point, so has no line to draw
                   if (should_render_axis_line && !axis_collapsed) {
-                        all_lines <- c(all_lines, list(create_axis_line(
+                        all_lines <- c(all_lines, behind(list(create_axis_line(
                               axis, axis_selection, theme_elements_axis$axis_line,
                               panel_params, ctx, effective_ratios,
-                              depth_strength(self, "border"))))
+                              depth_strength(self, "border"))), text_behind))
                   }
 
                   # Per-axis blanking. The global flags above only see the
@@ -1360,14 +1338,14 @@ render_axis_text <- function(self, panel_params, theme, panel_width_pt, panel_he
                   # otherwise render at every inherited default.
                   draw_text <- should_render_axis_text && !isTRUE(theme_elements_axis$text_blank)
                   draw_title <- should_render_axis_title && !isTRUE(theme_elements_axis$title_blank)
-                  collapsed_offsets <- NULL
+                  corner_text <- NULL
 
                   # Ticks first: label clearance is measured from the tick tip,
                   # and the drawn extent is only known once projected.
-                  if (axis_collapsed) {
-                        tick_result <- create_collapsed_axis_tick(
-                              axis, theme_elements_axis, panel_params, ctx,
-                              axis_selection)
+                  if (text_at_corner) {
+                        tick_result <- create_corner_axis_tick(
+                              axis, theme_elements_axis, ctx, frame,
+                              depth_strength(self, "ticks"))
 
                         tick_reach <- tick_result$tick_reach
                         if (should_render_axis_ticks) {
@@ -1382,47 +1360,69 @@ render_axis_text <- function(self, panel_params, theme, panel_width_pt, panel_he
                               tick_result <- create_axis_ticks(
                                     axis, standard_gridlines, theme_elements_axis,
                                     panel_params, ctx, chosen_edge, chosen_face,
-                                    effective_ratios, axis_angle, on_hull,
+                                    effective_ratios, axis_angle, text_outward,
                                     depth_strength(self, "ticks"))
 
                               tick_reach <- tick_result$tick_reach
                               if (should_render_axis_ticks) {
-                                    all_ticks <- c(all_ticks, tick_result$ticks)
+                                    all_ticks <- c(all_ticks, behind(tick_result$ticks, text_behind))
                               }
                         }
                   }
 
-                  if (draw_text && axis_collapsed) {
-                        text_result <- create_collapsed_axis_text(
-                              axis, theme_elements_axis, panel_params, ctx,
-                              axis_selection, self$rotate_labels, tick_reach, offsets)
+                  if (draw_text && text_at_corner) {
+                        corner_text <- create_corner_axis_text(
+                              axis, theme_elements_axis, panel_params, ctx, frame,
+                              placement$text, self$rotate_labels, tick_reach, offsets,
+                              depth_strength(self, "text"))
 
-                        all_labels <- c(all_labels, text_result$labels)
-                        label_reach <- max(tick_reach, 0)
-                        if (length(text_result$labels) > 0) collapsed_offsets <- text_result
+                        all_labels <- c(all_labels, corner_text$labels)
+                        if (length(corner_text$labels) == 0) corner_text <- NULL
                   } else if (draw_text) {
                         label_result <- create_axis_labels(axis, edge_gridlines, theme_elements_axis,
                                                            offsets, panel_params, self$rotate_labels,
                                                            ctx, chosen_edge, axis_uses_start,
-                                                           axis_angle, on_hull, tick_reach,
+                                                           axis_angle, text_outward, tick_reach,
                                                            depth_strength(self, "text"))
-                        all_labels <- c(all_labels, label_result$labels)
+                        all_labels <- c(all_labels, behind(label_result$labels, text_behind))
                         label_reach <- label_result$label_reach
+                        edge_labels <- label_result$labels
                   } else {
                         label_reach <- max(tick_reach, 0)
                   }
 
                   if (draw_title) {
+                        corner <- NULL
+                        if (title_at_corner) {
+                              corner <- list(frame = frame, mode = placement$title,
+                                             text = corner_text,
+                                             tick_reach = if (text_at_corner) tick_reach else 0)
+                        }
+                        # A title along the edge clears the text only when it
+                        # is on the same side of it
+                        reach <- if (!text_at_corner && title_outward == text_outward) label_reach else 0
+                        # An internal axis's title lies on the plane of its
+                        # face, as its labels do
+                        face <- if (!on_hull && !title_at_corner) {
+                              title_face_frame(axis_selection, axis, panel_params$proj,
+                                               effective_ratios, ctx)
+                        }
                         title_result <- create_axis_title(axis, edge_gridlines, theme_elements_axis,
                                                           offsets, panel_params, self$rotate_labels,
                                                           ctx, chosen_edge, axis_uses_start,
-                                                          on_hull, axis_selection,
-                                                          self$title_position %||% "auto",
-                                                          label_reach, axis_collapsed,
-                                                          collapsed_offsets)
-                        all_titles <- c(all_titles, title_result)
+                                                          title_outward, axis_selection,
+                                                          label_reach = reach, corner = corner,
+                                                          face = face, labels = if (reach > 0) edge_labels)
+                        all_titles <- c(all_titles,
+                                        behind(title_result, placement$title == "outward"))
                   }
             }
+
+            # Labels at a corner share it with the ends of the other axes, so
+            # they step out along the corner's ray until clear of them
+            resolved <- resolve_corner_collisions(all_labels, all_titles, ctx)
+            all_labels <- resolved$labels
+            all_titles <- resolved$titles
 
             return(list(labels = all_labels, titles = all_titles, ticks = all_ticks,
                         lines = all_lines))
@@ -1445,6 +1445,7 @@ axis_furniture_grob <- function(self, panel_params, theme, show_text, show_title
             plan = tryCatch(axis_furniture_plan(self, panel_params, theme),
                             error = function(e) NULL),
             cache = new.env(parent = emptyenv()),
+            behind = FALSE,
             show_text = show_text,
             show_title = show_title,
             show_ticks = show_ticks,
@@ -1452,6 +1453,15 @@ axis_furniture_grob <- function(self, panel_params, theme, show_text, show_title
             name = name,
             cl = "ggcube_axis_furniture"
       )
+}
+
+# The part of a panel's axis furniture drawn behind its panels: the text an
+# internal axis sets "outward" (see `internal_labels` in coord_3d()). It shares
+# the furniture's layout, which is computed once for both.
+axis_furniture_behind <- function(furniture, name = "axis.furniture.behind.3d") {
+      furniture$behind <- TRUE
+      furniture$name <- name
+      furniture
 }
 
 # The furniture's elements laid out for a panel of the given size, with the
@@ -1495,8 +1505,18 @@ makeContent.ggcube_axis_furniture <- function(x) {
 
             elements <- furniture_elements(x, panel_width_pt, panel_height_pt)
             # Layouts are reused only within a draw: text metrics depend on
-            # the device, which the next draw may not share.
-            if (!is.null(x$cache)) x$cache$entries <- NULL
+            # the device, which the next draw may not share. The part drawn
+            # behind the panels comes first, and leaves the layout for the rest.
+            if (!is.null(x$cache) && !isTRUE(x$behind)) x$cache$entries <- NULL
+
+            # Each part draws only its own share of the furniture
+            behind <- isTRUE(x$behind)
+            mine <- function(grobs) {
+                  grobs <- grobs[!vapply(grobs, is.null, logical(1))]
+                  grobs[vapply(grobs, function(g) isTRUE(g$behind) == behind, logical(1))]
+            }
+            elements[c("lines", "ticks", "labels", "titles")] <-
+                  lapply(elements[c("lines", "ticks", "labels", "titles")], mine)
 
             kids <- list()
 
@@ -1825,4 +1845,364 @@ makeContext.ggcube_panel_fit <- function(x) {
             just = c(0, 0)
       )
       x
+}
+
+
+# Internal axes -------------------------------------------------------------
+
+# Where an axis's text and title go. An axis on the cube's outline is labelled
+# along its edge ("edge"); an internal one, inside the outline or collapsed to
+# a point, as `internal_labels` says. A collapsed axis has no length to run
+# along, so it takes its corner in place of "inward" or "outward".
+internal_axis_placement <- function(internal_labels, internal, collapsed) {
+      if (!internal) return(list(text = "edge", title = "edge"))
+      placement <- internal_labels %||% list(text = "inward", title = "corner")
+      if (collapsed) {
+            placement <- lapply(placement, function(p) {
+                  if (p %in% c("inward", "outward")) "corner" else p
+            })
+      }
+      placement
+}
+
+# The corner an internal axis is labelled at: the end of its edge nearest the
+# viewer (`origin_x`, `origin_y`, in points), the unit ray out from the cube's
+# center through it (`dx`, `dy`), and the axis's own direction there, turned
+# to point out of the cube (`ux`, `uy`). A collapsed axis has no direction of
+# its own, so it takes the ray's.
+corner_frame <- function(axis_selection, panel_params, ctx, collapsed) {
+      ray <- collapsed_axis_ray(axis_selection, panel_params, ctx)
+      if (is.null(ray)) return(NULL)
+
+      u <- c(ray$dx, ray$dy)
+      if (!collapsed && !is.null(axis_selection$edge_p2_2d)) {
+            p1 <- plot_to_pt(axis_selection$edge_p1_2d$x, axis_selection$edge_p1_2d$y, ctx)
+            p2 <- plot_to_pt(axis_selection$edge_p2_2d$x, axis_selection$edge_p2_2d$y, ctx)
+            edge <- c(p2$x - p1$x, p2$y - p1$y)
+            length <- sqrt(sum(edge^2))
+            if (is.finite(length) && length > 0) {
+                  edge <- edge / length
+                  u <- if (sum(edge * u) < 0) -edge else edge
+            }
+      }
+      c(ray, list(ux = u[1], uy = u[2]))
+}
+
+# Orientation of rotated text at a corner. "corner" runs in the axis's
+# direction, justified to extend out of the cube; "outline" runs across the
+# ray, along the cube's outline, justified to sit on the ray's outward side.
+corner_text_layout <- function(frame, mode) {
+      if (mode == "outline") {
+            angle <- readable_angle_degrees(atan2(frame$dy, frame$dx) * 180 / pi + 90)
+            a <- angle * pi / 180
+            up <- c(-sin(a), cos(a))
+            return(list(angle = angle, hjust = 0.5,
+                        vjust = if (sum(up * c(frame$dx, frame$dy)) >= 0) 0 else 1))
+      }
+      angle <- readable_angle_degrees(atan2(frame$uy, frame$ux) * 180 / pi)
+      a <- angle * pi / 180
+      list(angle = angle, vjust = 0.5,
+           hjust = if (sum(c(cos(a), sin(a)) * c(frame$ux, frame$uy)) > 0) 0 else 1)
+}
+
+# A single tick at the corner, pointing out along the ray. Drawn at the
+# requested length rather than foreshortened, since it stands for the whole
+# axis rather than a position along it, but scaled by the corner's depth, as
+# the ticks along an edge are scaled by theirs.
+create_corner_axis_tick <- function(axis, theme_elements, ctx, frame,
+                                    depth_strength = 1) {
+
+      empty <- list(ticks = list(), tick_reach = 0)
+      if (is.null(frame)) return(empty)
+
+      element <- theme_elements$axis_ticks
+      draw <- !is.null(element) && !inherits(element, "element_blank")
+
+      length_pt <- theme_elements$tick_length %||% 0
+      if (!is.finite(length_pt) || length_pt <= 0) return(empty)
+
+      start_npc <- pt_to_npc(frame$origin_x, frame$origin_y, ctx)
+      end_npc <- pt_to_npc(frame$origin_x + frame$dx * length_pt,
+                           frame$origin_y + frame$dy * length_pt, ctx)
+      if (is.null(start_npc) || is.null(end_npc)) return(empty)
+
+      if (!draw) return(list(ticks = list(), tick_reach = length_pt))
+
+      base_lwd <- (element$linewidth %||% 0.5) * .pt
+
+      tick_grob <- tryCatch({
+            grid::segmentsGrob(
+                  x0 = start_npc$x, y0 = start_npc$y,
+                  x1 = end_npc$x, y1 = end_npc$y,
+                  default.units = "npc",
+                  gp = grid::gpar(
+                        col = element$colour %||% "grey20",
+                        lwd = safe_lwd(base_lwd * apply_depth_strength(frame$depth_scale %||% 1,
+                                                                       depth_strength),
+                                       base_lwd),
+                        lty = element$linetype %||% 1,
+                        lineend = element$lineend %||% "butt"
+                  ),
+                  name = paste0("axis.ticks.", axis, ".3d")
+            )
+      }, error = function(e) NULL)
+
+      if (is.null(tick_grob)) return(list(ticks = list(), tick_reach = length_pt))
+
+      list(ticks = list(tick_grob), tick_reach = length_pt)
+}
+
+# The axis's range, as one label at the corner, beyond its tick. Returns the
+# label with what a title stacked with it needs: where it starts along the ray
+# (`along`), its height, its angle, and how far out along the ray it reaches.
+create_corner_axis_text <- function(axis, theme_elements, panel_params, ctx, frame,
+                                    mode, rotate_labels, tick_reach, offsets,
+                                    depth_strength = 1) {
+
+      empty <- list(labels = list())
+      if (is.null(frame)) return(empty)
+
+      # Sized by the corner's depth, as the labels it stands in for are by
+      # theirs, so it matches the labels around it
+      fontsize <- resolve_fontsize(theme_elements$axis_text$size, 8.5) *
+            apply_depth_strength(frame$depth_scale %||% 1, depth_strength)
+      if (!is.finite(fontsize) || fontsize <= 0) {
+            fontsize <- resolve_fontsize(theme_elements$axis_text$size, 8.5)
+      }
+      family <- theme_elements$axis_text$family %||% ""
+      face <- theme_elements$axis_text$face %||% "plain"
+
+      # The text runs out of a corner, so the space before it reaches the edge
+      # of the canvas is longer than either margin alone. A quarter of the
+      # panel diagonal is a conservative share of it.
+      budget_pt <- 0.25 * sqrt(ctx$panel_width_pt^2 + ctx$panel_height_pt^2)
+
+      text <- collapsed_range_label(panel_params$scale_info[[axis]], budget_pt,
+                                    fontsize, family, face)
+      if (is.null(text) || !nzchar(text)) return(empty)
+
+      along <- max(tick_reach, 0) + offsets$text_offset
+      anchor_x <- frame$origin_x + frame$dx * along
+      anchor_y <- frame$origin_y + frame$dy * along
+
+      position_npc <- pt_to_npc(anchor_x, anchor_y, ctx)
+      if (is.null(position_npc)) return(empty)
+
+      chosen <- theme_elements$text_justification
+      if (isTRUE(rotate_labels)) {
+            layout <- corner_text_layout(frame, mode)
+            angle_degrees <- layout$angle
+            hjust <- chosen$hjust %||% layout$hjust
+            vjust <- chosen$vjust %||% layout$vjust
+      } else {
+            angle_degrees <- theme_elements$text_angle %||% 0
+            hjust <- theme_elements$axis_text$hjust %||% 0.5
+            vjust <- theme_elements$axis_text$vjust %||% 0.5
+      }
+
+      box <- measure_text_box(text, fontsize, family, face)
+      corners <- text_box_corner_offsets(box$width, box$height, angle_degrees, hjust, vjust)
+
+      grob <- create_text_grob(text, position_npc$x, position_npc$y,
+                               list(angle = angle_degrees, hjust = hjust, vjust = vjust),
+                               theme_elements, is_title = FALSE, fontsize = fontsize)
+      if (is.null(grob)) return(empty)
+
+      list(labels = list(mark_corner_grob(grob, axis, frame)),
+           mode = mode, along = along, height = box$height, angle = angle_degrees,
+           reach = along + max(corners[, 1] * frame$dx + corners[, 2] * frame$dy))
+}
+
+# Tags a label placed at an axis's corner, so that it can be stepped out along
+# the corner's ray if it lands on other text (see resolve_corner_collisions()).
+mark_corner_grob <- function(grob, axis, frame) {
+      grob$corner_axis <- axis
+      grob$corner_ray <- c(frame$dx, frame$dy)
+      grob
+}
+
+# The corners of a text grob's rotated box, in points from the panel's
+# lower-left corner, as a 4 x 2 matrix; NULL for anything else.
+text_grob_polygon_pt <- function(grob, ctx) {
+      if (!inherits(grob, "text")) return(NULL)
+      x <- npc_values(grob$x)
+      y <- npc_values(grob$y)
+      if (length(x) != 1 || length(y) != 1) return(NULL)
+
+      upright <- grid::textGrob(label = grob$label, gp = grob$gp)
+      width <- grid::convertWidth(grid::grobWidth(upright), "pt", valueOnly = TRUE)
+      height <- grid::convertHeight(grid::grobHeight(upright), "pt", valueOnly = TRUE)
+      corners <- text_box_corner_offsets(width, height, grob$rot,
+                                         grid::resolveHJust(grob$just, grob$hjust),
+                                         grid::resolveVJust(grob$just, grob$vjust))
+      # In order around the box, rather than the grid order they come in
+      corners <- corners[c(1, 2, 4, 3), ]
+      cbind(x * ctx$panel_width_pt + corners[, 1],
+            y * ctx$panel_height_pt + corners[, 2])
+}
+
+# Whether two convex polygons (n x 2 matrices of corners, in order) overlap,
+# by the separating axis test.
+polygons_overlap <- function(a, b) {
+      for (poly in list(a, b)) {
+            n <- nrow(poly)
+            for (i in seq_len(n)) {
+                  edge <- poly[if (i == n) 1 else i + 1, ] - poly[i, ]
+                  normal <- c(-edge[2], edge[1])
+                  pa <- a %*% normal
+                  pb <- b %*% normal
+                  if (max(pa) < min(pb) || max(pb) < min(pa)) return(FALSE)
+            }
+      }
+      TRUE
+}
+
+# The range of t over which convex polygon `a`, moved by t * `motion`,
+# overlaps convex polygon `b`, as c(from, to), or NULL if it never does. On
+# each separating axis the projections overlap over an interval of t; the
+# polygons overlap where every axis does.
+overlap_interval <- function(a, b, motion) {
+      from <- -Inf
+      to <- Inf
+      for (poly in list(a, b)) {
+            n <- nrow(poly)
+            for (i in seq_len(n)) {
+                  edge <- poly[if (i == n) 1 else i + 1, ] - poly[i, ]
+                  normal <- c(-edge[2], edge[1])
+                  pa <- range(a %*% normal)
+                  pb <- range(b %*% normal)
+                  speed <- sum(motion * normal)
+                  if (abs(speed) < 1e-12) {
+                        if (pa[2] < pb[1] || pb[2] < pa[1]) return(NULL)
+                        next
+                  }
+                  bounds <- sort(c((pb[1] - pa[2]) / speed, (pb[2] - pa[1]) / speed))
+                  from <- max(from, bounds[1])
+                  to <- min(to, bounds[2])
+                  if (from > to) return(NULL)
+            }
+      }
+      c(from, to)
+}
+
+# Shortest distance between two convex polygons (n x 2 matrices of corners,
+# in order): zero when they overlap, otherwise the least distance from a
+# corner of one to a side of the other.
+polygon_distance <- function(a, b) {
+      if (polygons_overlap(a, b)) return(0)
+      to_side <- function(p, s1, s2) {
+            side <- s2 - s1
+            t <- max(0, min(1, sum((p - s1) * side) / sum(side^2)))
+            sqrt(sum((p - s1 - t * side)^2))
+      }
+      d <- Inf
+      for (pair in list(list(a, b), list(b, a))) {
+            corners <- pair[[1]]
+            poly <- pair[[2]]
+            n <- nrow(poly)
+            for (i in seq_len(nrow(corners))) for (j in seq_len(n)) {
+                  d <- min(d, to_side(corners[i, ], poly[j, ], poly[if (j == n) 1 else j + 1, ]))
+            }
+      }
+      d
+}
+
+# How far a title anchored at `anchor` on an axis edge travels along `push`
+# to sit beyond `label_boxes` (polygons in points). `corners` are its box's
+# corner offsets from the anchor, from text_box_corner_offsets().
+#
+# A title running parallel to its labels sits `margin` past them all. One
+# that doesn't, as on a face seen in perspective, would sit `margin` past the
+# nearest and farther from the rest, so it moves in until its average gap to
+# the labels it passes is `margin` instead, but no nearer to any of them, or
+# to the edge, than `min_gap`.
+title_offset_past_labels <- function(anchor, corners, push, normal, label_boxes,
+                                     margin, min_gap = 2) {
+      title_box <- sweep(corners[c(1, 2, 4, 3), , drop = FALSE], 2, anchor, `+`)
+
+      clear_by <- function(gap) {
+            offset <- place_axis_text(push, normal, gap, corners)
+            padded <- pad_rectangle(title_box, gap)
+            for (label_box in label_boxes) {
+                  hit <- overlap_interval(padded, label_box, push)
+                  if (!is.null(hit) && hit[2] > offset) offset <- hit[2]
+            }
+            offset
+      }
+      near <- clear_by(min(min_gap, margin))
+      far <- clear_by(margin)
+
+      passed <- Filter(function(b) !is.null(overlap_interval(title_box, b, push)), label_boxes)
+      if (length(passed) == 0 || far <= near) return(far)
+      mean_gap <- function(offset) {
+            moved <- sweep(title_box, 2, push * offset, `+`)
+            mean(vapply(passed, polygon_distance, numeric(1), b = moved))
+      }
+      if (mean_gap(near) >= margin) return(near)
+
+      # The average gap grows as the title moves out, so bisect for it
+      for (i in 1:20) {
+            mid <- (near + far) / 2
+            if (mean_gap(mid) < margin) near <- mid else far <- mid
+      }
+      far
+}
+
+# A rectangle (4 x 2 matrix of corners, in order) grown by `pad` on every side.
+pad_rectangle <- function(corners, pad) {
+      if (pad == 0) return(corners)
+      center <- colMeans(corners)
+      out <- corners
+      for (axis in list(corners[2, ] - corners[1, ], corners[4, ] - corners[1, ])) {
+            length <- sqrt(sum(axis^2))
+            if (!is.finite(length) || length == 0) next
+            axis <- axis / length
+            side <- sign(sweep(corners, 2, center) %*% axis)
+            out <- out + pad * side %*% t(axis)
+      }
+      out
+}
+
+# Labels placed at an axis's corner share the corner with the ends of the
+# other two axes. Each axis's corner labels step out together along their ray,
+# `step_pt` at a time, until they are `gap_pt` clear of every other label and
+# title, or have moved `max_pt`.
+resolve_corner_collisions <- function(labels, titles, ctx, step_pt = 1, gap_pt = 2,
+                                      max_pt = 60) {
+      grobs <- c(labels, titles)
+      axes <- vapply(grobs, function(g) g$corner_axis %||% NA_character_, character(1))
+      if (all(is.na(axes))) return(list(labels = labels, titles = titles))
+
+      polygons <- lapply(grobs, text_grob_polygon_pt, ctx = ctx)
+      for (axis in unique(axes[!is.na(axes)])) {
+            mine <- which(axes %in% axis & !vapply(polygons, is.null, logical(1)))
+            others <- which(!(axes %in% axis) & !vapply(polygons, is.null, logical(1)))
+            if (length(mine) == 0 || length(others) == 0) next
+
+            ray <- grobs[[mine[1]]]$corner_ray
+            hits <- function(shift) {
+                  for (i in mine) {
+                        moved <- sweep(pad_rectangle(polygons[[i]], gap_pt), 2, ray * shift, `+`)
+                        for (j in others) {
+                              if (polygons_overlap(moved, polygons[[j]])) return(TRUE)
+                        }
+                  }
+                  FALSE
+            }
+
+            shift <- 0
+            while (hits(shift) && shift < max_pt) shift <- shift + step_pt
+            if (shift == 0) next
+
+            for (i in mine) {
+                  grobs[[i]]$x <- grid::unit(as.numeric(grobs[[i]]$x) +
+                                                   ray[1] * shift / ctx$panel_width_pt, "npc")
+                  grobs[[i]]$y <- grid::unit(as.numeric(grobs[[i]]$y) +
+                                                   ray[2] * shift / ctx$panel_height_pt, "npc")
+                  polygons[[i]] <- sweep(polygons[[i]], 2, ray * shift, `+`)
+            }
+      }
+
+      n <- length(labels)
+      list(labels = grobs[seq_len(n)], titles = grobs[n + seq_along(titles)])
 }

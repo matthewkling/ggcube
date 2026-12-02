@@ -335,6 +335,33 @@ render_cube <- function(self, panel_params, theme, layer = "background"){
                               background = panel_params$visible_faces_bg,
                               foreground = panel_params$visible_faces_fg)
 
+      # Axis furniture is drawn after the panels, except for any internal axis
+      # text set "outward", which is drawn before them, as if on the faces.
+      furniture <- NULL
+      if (layer == "background") {
+            # Check if we should render axis text/titles based on theme
+            should_render_axis_text <- theme_elements$show_axis_text %||% !inherits(calc_element("axis.text", theme), "element_blank")
+            should_render_axis_title <- theme_elements$show_axis_title %||% !inherits(calc_element("axis.title", theme), "element_blank")
+            should_render_axis_ticks <- theme_elements$show_axis_ticks %||% !inherits(calc_element("axis.ticks", theme), "element_blank")
+            should_render_axis_line <- any_axis_line(theme)
+
+            if (should_render_axis_text || should_render_axis_title ||
+                should_render_axis_ticks || should_render_axis_line) {
+                  furniture <- axis_furniture_grob(
+                        self, panel_params, theme,
+                        show_text = should_render_axis_text,
+                        show_title = should_render_axis_title,
+                        show_ticks = should_render_axis_ticks,
+                        show_lines = should_render_axis_line,
+                        name = paste0("axis.furniture.", layer, ".3d")
+                  )
+                  if ("outward" %in% unlist(self$internal_labels)) {
+                        bg <- grid::grobTree(bg, axis_furniture_behind(furniture),
+                                             name = paste0("panel.", layer, ".with.axis.text.behind"))
+                  }
+            }
+      }
+
       # 1. Render panels
       if (show_panels && !is.null(visible_faces)) {
             tryCatch({
@@ -463,27 +490,10 @@ render_cube <- function(self, panel_params, theme, layer = "background"){
       }
 
 
-      # 4. Render axis text and titles
-      if(layer == "background"){
-            # Check if we should render axis text/titles based on theme
-            should_render_axis_text <- theme_elements$show_axis_text %||% !inherits(calc_element("axis.text", theme), "element_blank")
-            should_render_axis_title <- theme_elements$show_axis_title %||% !inherits(calc_element("axis.title", theme), "element_blank")
-            should_render_axis_ticks <- theme_elements$show_axis_ticks %||% !inherits(calc_element("axis.ticks", theme), "element_blank")
-            should_render_axis_line <- any_axis_line(theme)
-
-            if (should_render_axis_text || should_render_axis_title ||
-                should_render_axis_ticks || should_render_axis_line) {
-                  furniture <- axis_furniture_grob(
-                        self, panel_params, theme,
-                        show_text = should_render_axis_text,
-                        show_title = should_render_axis_title,
-                        show_ticks = should_render_axis_ticks,
-                        show_lines = should_render_axis_line,
-                        name = paste0("axis.furniture.", layer, ".3d")
-                  )
-                  bg <- grid::grobTree(bg, furniture,
-                                       name = paste0("panel.", layer, ".with.axis.text"))
-            }
+      # 4. Render axis text and titles (built before the panels, above)
+      if (!is.null(furniture)) {
+            bg <- grid::grobTree(bg, furniture,
+                                 name = paste0("panel.", layer, ".with.axis.text"))
       }
 
       return(bg)

@@ -58,14 +58,39 @@
 #'       "xmin", "xmax", "ymin", "ymax", "zmin", "zmax".
 #'   }
 #'   See [cube_theming] for details on axis label styling.
-#' @param title_position Character string controlling axis title placement. Currently only
-#'    affects titles for internal axes (not on the plot periphery); titles for axes on the
-#'    plot periphery are always centered along the axis edge.
+#' @param internal_labels Placement of the text and title of an internal axis:
+#'   one that runs inside the cube's outline rather than along it, as when the
+#'   cube is seen from directly above, or that points straight at the viewer so
+#'   that it projects to a single point (a collapsed axis). Axes along the
+#'   outline are labelled as usual. Each of the text (tick labels, with their
+#'   ticks) and the title takes one of:
 #'   \itemize{
-#'     \item \code{"auto"} (default): Internal axis titles are placed at the near
-#'       end of the axis, outside the plot area.
-#'     \item \code{"center"}: Internal axis titles are centered along the axis edge.
+#'     \item \code{"corner"}: at the corner of the cube where the axis ends
+#'       nearest the viewer, outside the plot, running in the axis's direction.
+#'       Text is summarized as the axis's range, such as \code{[12, 44]},
+#'       marked by a single tick.
+#'     \item \code{"outline"}: at the same corner, running along the cube's
+#'       outline instead. Text is summarized as the range, as for \code{"corner"}.
+#'       Text along the outline reaches least far out of the cube, leaving the
+#'       most room for it.
+#'     \item \code{"inward"}: along the axis, on the side of it facing into the
+#'       face it labels, over the cube, drawn in front of the panels and behind
+#'       the data.
+#'     \item \code{"outward"}: along the axis, on its other side, drawn behind
+#'       the panels, as if printed on the cube's faces, so that the panels hide
+#'       it wherever they cover it.
 #'   }
+#'   Give one value for both, or a named vector to set them separately. The
+#'   default, \code{c(text = "inward", title = "corner")}, puts break labels along
+#'   the axis and the title at its corner. A collapsed axis has no length to
+#'   run along, so it takes \code{"corner"} in place of \code{"inward"} and
+#'   \code{"outward"}. With \code{rotate_labels = FALSE}, text at a corner is
+#'   upright, so \code{"corner"} and \code{"outline"} differ only in how a title
+#'   is stacked with the range.
+#' @param title_position `r lifecycle::badge("deprecated")` Use
+#'   \code{internal_labels} instead: \code{"auto"} is
+#'   \code{internal_labels = c(title = "corner")} and \code{"center"} is
+#'   \code{internal_labels = c(title = "inward")}.
 #' @param rotate_labels Logical indicating whether axis labels (text and titles) should automatically
 #'   rotate to align with the projected axis directions. When \code{FALSE}, text is
 #'   upright unless the theme sets an angle, e.g. \code{axis.title.y = element_text(angle = 45)}.
@@ -221,7 +246,8 @@ coord_3d <- function(pitch = 0, roll = -60, yaw = -30,
                      expand = TRUE, clip = "off",
                      panels = "background",
                      xlabels = "auto", ylabels = "auto", zlabels = "auto",
-                     title_position = c("auto", "center"),
+                     internal_labels = c(text = "inward", title = "corner"),
+                     title_position = deprecated(),
                      rotate_labels = TRUE,
                      scales = "free",
                      scale_depth = TRUE,
@@ -264,7 +290,17 @@ coord_3d <- function(pitch = 0, roll = -60, yaw = -30,
             warning("Although `dist` values less than 1 are allowed, they often produce nonsensical plots.")
       }
 
-      title_position <- match.arg(title_position)
+      if (lifecycle::is_present(title_position)) {
+            lifecycle::deprecate_soft("0.4.0", "coord_3d(title_position)",
+                                      "coord_3d(internal_labels)")
+            if (!missing(internal_labels)) {
+                  stop("`title_position` and `internal_labels` can't both be set; ",
+                       "use `internal_labels` alone.", call. = FALSE)
+            }
+            title_position <- match.arg(title_position, c("auto", "center"))
+            internal_labels <- c(title = if (title_position == "center") "inward" else "corner")
+      }
+      internal_labels <- resolve_internal_labels(internal_labels)
 
       scale_depth <- resolve_scale_depth(scale_depth)
 
@@ -281,7 +317,7 @@ coord_3d <- function(pitch = 0, roll = -60, yaw = -30,
                        xlabels = xlabels, ylabels = ylabels, zlabels = zlabels,
                        light = light,
                        light_explicit = !inherits(light, "waiver"),
-                       title_position = title_position,
+                       internal_labels = internal_labels,
                        fixed_bounds = fixed_bounds,
                        frame_fit = frame_fit
       )
@@ -499,6 +535,8 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                    light_explicit = FALSE,
 
                    plot_bounds = c(0, 1, 0, 1),  # [xmin, xmax, ymin, ymax]
+
+                   internal_labels = list(text = "inward", title = "corner"),
 
                    fixed_bounds = NULL, # set by animate_3d() to lock bounds
                    frame_fit = NULL, # set by animate_3d(): the fit shared by every frame
@@ -1492,4 +1530,42 @@ process_backfaces <- function(data) {
       }
 
       return(select(data, -.backface))
+}
+
+
+#' Resolve `internal_labels` into text and title placements
+#'
+#' @param x One placement for both, or a vector named `text` and/or `title`.
+#'   Unnamed parts keep their default.
+#' @return `list(text, title)`.
+#' @keywords internal
+#' @noRd
+resolve_internal_labels <- function(x) {
+      choices <- c("corner", "outline", "inward", "outward")
+      out <- list(text = "inward", title = "corner")
+      x <- unlist(x)
+      if (!is.character(x) || length(x) == 0 || anyNA(x)) {
+            stop("`internal_labels` must be one of ",
+                 paste0('"', choices, '"', collapse = ", "),
+                 ", or a vector of them named `text` and `title`.", call. = FALSE)
+      }
+      bad <- setdiff(x, choices)
+      if (length(bad) > 0) {
+            stop("`internal_labels` must be one of ",
+                 paste0('"', choices, '"', collapse = ", "), ", not ",
+                 paste0('"', bad, '"', collapse = ", "), ".", call. = FALSE)
+      }
+      if (is.null(names(x))) {
+            if (length(x) != 1) {
+                  stop("`internal_labels` takes one placement for both text and ",
+                       "title, or a vector named `text` and `title`.", call. = FALSE)
+            }
+            return(list(text = x, title = x))
+      }
+      unknown <- setdiff(names(x), c("text", "title"))
+      if (length(unknown) > 0 || anyDuplicated(names(x))) {
+            stop("`internal_labels` can only be named `text` and `title`.", call. = FALSE)
+      }
+      out[names(x)] <- as.list(x)
+      out
 }

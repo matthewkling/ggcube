@@ -17,7 +17,8 @@ coord_3d(
   xlabels = "auto",
   ylabels = "auto",
   zlabels = "auto",
-  title_position = c("auto", "center"),
+  internal_labels = c(text = "inward", title = "corner"),
+  title_position = deprecated(),
   rotate_labels = TRUE,
   scales = "free",
   scale_depth = TRUE,
@@ -86,14 +87,40 @@ identifies which edge of this face gets labelled. Available face names are:
 }
 See \link{cube_theming} for details on axis label styling.}
 
-\item{title_position}{Character string controlling axis title placement. Currently only
-affects titles for internal axes (not on the plot periphery); titles for axes on the
-plot periphery are always centered along the axis edge.
+\item{internal_labels}{Placement of the text and title of an internal axis:
+one that runs inside the cube's outline rather than along it, as when the
+cube is seen from directly above, or that points straight at the viewer so
+that it projects to a single point (a collapsed axis). Axes along the
+outline are labelled as usual. Each of the text (tick labels, with their
+ticks) and the title takes one of:
 \itemize{
-\item \code{"auto"} (default): Internal axis titles are placed at the near
-end of the axis, outside the plot area.
-\item \code{"center"}: Internal axis titles are centered along the axis edge.
-}}
+\item \code{"corner"}: at the corner of the cube where the axis ends
+nearest the viewer, outside the plot, running in the axis's direction.
+Text is summarized as the axis's range, such as \code{[12, 44]},
+marked by a single tick.
+\item \code{"outline"}: at the same corner, running along the cube's
+outline instead. Text is summarized as the range, as for \code{"corner"}.
+Text along the outline reaches least far out of the cube, leaving the
+most room for it.
+\item \code{"inward"}: along the axis, on the side of it facing into the
+face it labels, over the cube, drawn in front of the panels and behind
+the data.
+\item \code{"outward"}: along the axis, on its other side, drawn behind
+the panels, as if printed on the cube's faces, so that the panels hide
+it wherever they cover it.
+}
+Give one value for both, or a named vector to set them separately. The
+default, \code{c(text = "inward", title = "corner")}, puts break labels along
+the axis and the title at its corner. A collapsed axis has no length to
+run along, so it takes \code{"corner"} in place of \code{"inward"} and
+\code{"outward"}. With \code{rotate_labels = FALSE}, text at a corner is
+upright, so \code{"corner"} and \code{"outline"} differ only in how a title
+is stacked with the range.}
+
+\item{title_position}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Use
+\code{internal_labels} instead: \code{"auto"} is
+\code{internal_labels = c(title = "corner")} and \code{"center"} is
+\code{internal_labels = c(title = "inward")}.}
 
 \item{rotate_labels}{Logical indicating whether axis labels (text and titles) should automatically
 rotate to align with the projected axis directions. When \code{FALSE}, text is
