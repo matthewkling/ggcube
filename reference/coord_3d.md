@@ -21,7 +21,8 @@ coord_3d(
   xlabels = "auto",
   ylabels = "auto",
   zlabels = "auto",
-  title_position = c("auto", "center"),
+  internal_labels = c(text = "inward", title = "corner"),
+  title_position = deprecated(),
   rotate_labels = TRUE,
   scales = "free",
   scale_depth = TRUE,
@@ -125,17 +126,46 @@ coord_3d(
   [cube_theming](https://matthewkling.github.io/ggcube/reference/cube_theming.md)
   for details on axis label styling.
 
+- internal_labels:
+
+  Placement of the text and title of an internal axis: one that runs
+  inside the cube's outline rather than along it, as when the cube is
+  seen from directly above, or that points straight at the viewer so
+  that it projects to a single point (a collapsed axis). Axes along the
+  outline are labelled as usual. Each of the text (tick labels, with
+  their ticks) and the title takes one of:
+
+  - `"corner"`: at the corner of the cube where the axis ends nearest
+    the viewer, outside the plot, running in the axis's direction. Text
+    is summarized as the axis's range, such as `[12, 44]`, marked by a
+    single tick.
+
+  - `"outline"`: at the same corner, running along the cube's outline
+    instead. Text is summarized as the range, as for `"corner"`. Text
+    along the outline reaches least far out of the cube, leaving the
+    most room for it.
+
+  - `"inward"`: along the axis, on the side of it facing into the face
+    it labels, over the cube, drawn in front of the panels and behind
+    the data.
+
+  - `"outward"`: along the axis, on its other side, drawn behind the
+    panels, as if printed on the cube's faces, so that the panels hide
+    it wherever they cover it.
+
+  Give one value for both, or a named vector to set them separately. The
+  default, `c(text = "inward", title = "corner")`, puts break labels
+  along the axis and the title at its corner. A collapsed axis has no
+  length to run along, so it takes `"corner"` in place of `"inward"` and
+  `"outward"`. With `rotate_labels = FALSE`, text at a corner is
+  upright, so `"corner"` and `"outline"` differ only in how a title is
+  stacked with the range.
+
 - title_position:
 
-  Character string controlling axis title placement. Currently only
-  affects titles for internal axes (not on the plot periphery); titles
-  for axes on the plot periphery are always centered along the axis
-  edge.
-
-  - `"auto"` (default): Internal axis titles are placed at the near end
-    of the axis, outside the plot area.
-
-  - `"center"`: Internal axis titles are centered along the axis edge.
+  **\[deprecated\]** Use `internal_labels` instead: `"auto"` is
+  `internal_labels = c(title = "corner")` and `"center"` is
+  `internal_labels = c(title = "inward")`.
 
 - rotate_labels:
 

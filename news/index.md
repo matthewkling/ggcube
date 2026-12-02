@@ -518,12 +518,34 @@ New options:
   longer padded either, so labels no longer spill past the edges of some
   frames.
 
+- New `coord_3d(internal_labels)` places the text and title of internal
+  axes: those that run inside the cube’s outline, as the z axis does
+  when the cube is seen from directly above, or that point at the
+  viewer. Each of text and title can go at the axis’s corner, running in
+  the axis’s direction (`"corner"`) or along the cube’s outline
+  (`"outline"`), with the breaks summarized as the axis’s range; or
+  along the axis, over the cube (`"inward"`) or behind its panels
+  (`"outward"`)
+  ([\#22](https://github.com/matthewkling/ggcube/issues/22)). The
+  default, `c(text = "inward", title = "corner")`, keeps the earlier
+  layout. `"outline"` reaches least far out of the cube, so it leaves
+  the cube the most room. `title_position` is deprecated in favor of
+  `internal_labels`.
+
+- Text at an axis’s corner now steps out from the corner, clear of the
+  other axes’ labels, where it used to overlap them.
+
 - Axis titles in
   [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md)
   now sit straight out from the middle of their axis, as in ggplot2.
   They used to follow the direction of the axis’s gridlines, which in
   views looking squarely at a side of the cube carried them far out and
-  along the axis, often past the edge of the plot.
+  along the axis, often past the edge of the plot. The titles of
+  internal axes set along the axis (`internal_labels` `"inward"` or
+  `"outward"`) instead lie on the plane of their face, as their labels
+  do: out from the middle of the axis along the face’s gridline, just
+  clear of the labels, and running parallel to the axis where they land,
+  which under perspective is not parallel to the edge.
 
 - [`animate_3d()`](https://matthewkling.github.io/ggcube/reference/animate_3d.md)
   and

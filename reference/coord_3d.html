@@ -69,7 +69,8 @@ aspect ratios, panel selection, axis label placement, and lighting.</p>
 <span>  xlabels <span class="op">=</span> <span class="st">"auto"</span>,</span>
 <span>  ylabels <span class="op">=</span> <span class="st">"auto"</span>,</span>
 <span>  zlabels <span class="op">=</span> <span class="st">"auto"</span>,</span>
-<span>  title_position <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"center"</span><span class="op">)</span>,</span>
+<span>  internal_labels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>text <span class="op">=</span> <span class="st">"inward"</span>, title <span class="op">=</span> <span class="st">"corner"</span><span class="op">)</span>,</span>
+<span>  title_position <span class="op">=</span> <span class="fu">deprecated</span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  rotate_labels <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  scales <span class="op">=</span> <span class="st">"free"</span>,</span>
 <span>  scale_depth <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -152,13 +153,40 @@ identifies which edge of this face gets labelled. Available face names are:
 </ul><p>See <a href="cube_theming.html">cube_theming</a> for details on axis label styling.</p></dd>
 
 
+<dt id="arg-internal-labels">internal_labels<a class="anchor" aria-label="anchor" href="#arg-internal-labels"></a></dt>
+<dd><p>Placement of the text and title of an internal axis:
+one that runs inside the cube's outline rather than along it, as when the
+cube is seen from directly above, or that points straight at the viewer so
+that it projects to a single point (a collapsed axis). Axes along the
+outline are labelled as usual. Each of the text (tick labels, with their
+ticks) and the title takes one of:</p><ul><li><p><code>"corner"</code>: at the corner of the cube where the axis ends
+nearest the viewer, outside the plot, running in the axis's direction.
+Text is summarized as the axis's range, such as <code>[12, 44]</code>,
+marked by a single tick.</p></li>
+<li><p><code>"outline"</code>: at the same corner, running along the cube's
+outline instead. Text is summarized as the range, as for <code>"corner"</code>.
+Text along the outline reaches least far out of the cube, leaving the
+most room for it.</p></li>
+<li><p><code>"inward"</code>: along the axis, on the side of it facing into the
+face it labels, over the cube, drawn in front of the panels and behind
+the data.</p></li>
+<li><p><code>"outward"</code>: along the axis, on its other side, drawn behind
+the panels, as if printed on the cube's faces, so that the panels hide
+it wherever they cover it.</p></li>
+</ul><p>Give one value for both, or a named vector to set them separately. The
+default, <code>c(text = "inward", title = "corner")</code>, puts break labels along
+the axis and the title at its corner. A collapsed axis has no length to
+run along, so it takes <code>"corner"</code> in place of <code>"inward"</code> and
+<code>"outward"</code>. With <code>rotate_labels = FALSE</code>, text at a corner is
+upright, so <code>"corner"</code> and <code>"outline"</code> differ only in how a title
+is stacked with the range.</p></dd>
+
+
 <dt id="arg-title-position">title_position<a class="anchor" aria-label="anchor" href="#arg-title-position"></a></dt>
-<dd><p>Character string controlling axis title placement. Currently only
-affects titles for internal axes (not on the plot periphery); titles for axes on the
-plot periphery are always centered along the axis edge.</p><ul><li><p><code>"auto"</code> (default): Internal axis titles are placed at the near
-end of the axis, outside the plot area.</p></li>
-<li><p><code>"center"</code>: Internal axis titles are centered along the axis edge.</p></li>
-</ul></dd>
+<dd><p><a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a> Use
+<code>internal_labels</code> instead: <code>"auto"</code> is
+<code>internal_labels = c(title = "corner")</code> and <code>"center"</code> is
+<code>internal_labels = c(title = "inward")</code>.</p></dd>
 
 
 <dt id="arg-rotate-labels">rotate_labels<a class="anchor" aria-label="anchor" href="#arg-rotate-labels"></a></dt>

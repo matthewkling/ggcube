@@ -291,9 +291,25 @@ uses the angle specified in theme settings instead:
 
 ![](coord_3d_files/figure-html/labels_rotate-1.png)
 
-The `title_position` parameter affects axis titles that fall on internal
-(non-peripheral) edges. `"auto"` places them at the near end of the axis
-outside the plot area, while `"center"` centers them along the edge.
+The `internal_labels` parameter places the text and title of internal
+axes: those that run inside the cube’s outline, as the z axis does when
+the cube is seen from directly above, or that point straight at the
+viewer. `"corner"` and `"outline"` put them at the corner where the axis
+ends nearest the viewer, with the axis’s breaks summarized as its range,
+running either in the axis’s direction or along the cube’s outline;
+`"inward"` and `"outward"` set break labels along the axis, over the
+cube or behind its panels. Text and title can be placed separately, as
+in the default, `c(text = "inward", title = "corner")`:
+
+``` r
+
+p_top <- p + theme(axis.text = element_text())
+(p_top + coord_3d(roll = 0) + ggtitle("default")) +
+  (p_top + coord_3d(roll = 0, internal_labels = "outline") + ggtitle('"outline"')) +
+  plot_layout(ncol = 2)
+```
+
+![](coord_3d_files/figure-html/labels_internal-1.png)
 
 ## Theming the 3D cube
 
