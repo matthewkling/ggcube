@@ -435,9 +435,15 @@ split_interpenetrating_segments <- function(data, proj, plot_bounds) {
       new_rows$.new_vertex <- as.vector(rbind(t0 > 0, t1 < 1))
       new_rows$group <- paste0(data$group[start_idx], "__split", piece_k)[row_piece]
       # Which pieces hold the original segment's ends, so that arrowheads are
-      # drawn only there (see render_segments())
-      new_rows$.seg_first <- (piece_k == 1)[row_piece]
-      new_rows$.seg_last <- (piece_k == piece_n)[row_piece]
+      # drawn only there (see render_segments()). A segment already flagged
+      # (e.g. an interior segment of a path) passes on only the ends it holds.
+      holds <- function(col) {
+            if (!col %in% names(data)) return(rep(TRUE, length(start_idx)))
+            v <- data[[col]][start_idx]
+            is.na(v) | v
+      }
+      new_rows$.seg_first <- ((piece_k == 1) & holds(".seg_first"))[row_piece]
+      new_rows$.seg_last <- ((piece_k == piece_n) & holds(".seg_last"))[row_piece]
       if ("segment_id" %in% names(data)) {
             # Pieces of a numbered segment share its number, offset by piece
             sid <- data$segment_id[start_idx][row_piece]
@@ -451,8 +457,8 @@ split_interpenetrating_segments <- function(data, proj, plot_bounds) {
       rownames(new_rows) <- NULL
 
       kept <- data[-rows_to_drop, , drop = FALSE]
-      kept$.seg_first <- rep(NA, nrow(kept))
-      kept$.seg_last <- rep(NA, nrow(kept))
+      if (!".seg_first" %in% names(kept)) kept$.seg_first <- rep(NA, nrow(kept))
+      if (!".seg_last" %in% names(kept)) kept$.seg_last <- rep(NA, nrow(kept))
       rbind(kept, new_rows)
 }
 

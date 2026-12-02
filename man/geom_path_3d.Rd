@@ -72,7 +72,8 @@ scene instead of being depth-sorted with it, so other geometry never
 hides or cuts it, e.g. to keep labels legible. The layers drawn on top
 are depth-sorted among themselves. Default \code{FALSE}.}
 
-\item{arrow}{Specification for arrow heads, created by \code{\link[=arrow]{arrow()}}.}
+\item{arrow}{Specification for arrow heads, created by \code{\link[=arrow]{arrow()}}. Arrowheads
+are drawn at the ends of each path, not at its interior vertices.}
 
 \item{arrow.fill}{Fill colour for closed arrowheads. Defaults to the
 path colour.}

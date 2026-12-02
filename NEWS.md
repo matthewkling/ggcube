@@ -95,6 +95,7 @@ New options:
 
 * Fixed a bug where `geom_text_3d()` (billboard method) could draw labels at each other's depth-scaled sizes under perspective projection.
 * `geom_segment_3d()` and `geom_path_3d()` gain an `arrow.fill` argument. Closed arrowheads are now filled with the line colour by default, as in ggplot2; previously they were drawn hollow.
+* Fixed `geom_path_3d()` drawing arrowheads at every vertex of a path. They are now drawn only at the path's ends, as in ggplot2, including where depth sorting splits the path's segments.
 * Points, segments, and text lying in the plane of a planar polygon (e.g. a line drawn along a plane) are now always drawn on top of it. Previously, especially under perspective projection, they were often hidden behind it.
 * Depth sorting now treats the reference lines of point layers as segments rather than degenerate polygons.
 * `coord_3d()` now draws axis lines from the `axis.line` theme elements, plus a new `axis.line.z`. Each line runs along the cube edge carrying its axis's ticks and labels, so it appears only alongside rendered panels. Axis lines are blank in most complete themes, but plots using `theme_classic()` now show them. Lines run toward increasing data values, so arrows set with `element_line(arrow = )` point up each axis. They are depth-scaled with the cube edges, under the `"border"` key of `coord_3d(scale_depth = )`.

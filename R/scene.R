@@ -110,7 +110,7 @@ makeContent.ggcube_scene <- function(x) {
 # carried through sorting by row reference
 .sort_columns <- c("x", "y", "z", "depth", "depth_scale", "depth_3d", "group", ".prim",
                    ".x3d", ".y3d", ".z3d", "point_type", "segment_id",
-                   ".subgroup", "subgroup")
+                   ".subgroup", "subgroup", ".seg_first", ".seg_last")
 
 #' Sort, style, and render the layers of a scene
 #'

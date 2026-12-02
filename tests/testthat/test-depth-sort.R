@@ -308,6 +308,45 @@ test_that("per-piece arrow runs preserve drawing order", {
 })
 
 
+test_that("split segments pass on only the ends they already hold", {
+      # An interior segment of a path holds neither end; a final one only its last
+      hit <- c(0.1, -0.2, 0.42 * -0.2)
+      a <- hit - 0.15 * c(0.3, 0.2, 0.9)
+      b <- hit + 0.25 * c(0.3, 0.2, 0.9)
+      for (flags in list(c(FALSE, FALSE), c(FALSE, TRUE))) {
+            d <- rbind(scene_rows(tilted_plane, "plane", "polygon", proj_p),
+                       scene_rows(rbind(a, b), "seg", "segment", proj_p))
+            d$.seg_first <- ifelse(d$.prim == "segment", flags[1], NA)
+            d$.seg_last <- ifelse(d$.prim == "segment", flags[2], NA)
+            out <- ggcube:::split_interpenetrating_segments(d, proj_p, pb)
+            starts <- out[out$.prim == "segment" & out$point_type == "start", ]
+            starts <- starts[order(starts$group), ]
+            expect_equal(nrow(starts), 2)
+            expect_equal(starts$.seg_first, c(FALSE, FALSE))
+            expect_equal(starts$.seg_last, c(FALSE, flags[2]))
+      }
+})
+
+
+test_that("a path's arrowheads are drawn only at its ends", {
+      n_heads <- function(p) {
+            segs <- find_grobs(drawn_grob(p), "segments")
+            a <- Filter(function(s) !is.null(s$arrow), segs)
+            sum(vapply(a, function(s) length(s$x0) * (1 + (s$arrow$ends == 3)), numeric(1)))
+      }
+      d <- data.frame(x = 1:5, y = c(1, 3, 2, 4, 3), z = 1:5)
+      p <- ggplot(d, aes(x, y, z)) + geom_path_3d(arrow = grid::arrow(ends = "both")) + coord_3d()
+      expect_equal(n_heads(p), 2)
+      # Planes splitting an end segment and an interior segment add no arrowheads
+      expect_equal(n_heads(p + annotate_3d("plane", zintercept = c(1.5, 2.5))), 2)
+
+      # Each path of a grouped layer gets its own
+      d2 <- rbind(transform(d, g = "a"), transform(d, y = y + 2, g = "b"))
+      p2 <- ggplot(d2, aes(x, y, z, group = g)) + geom_path_3d(arrow = grid::arrow()) + coord_3d()
+      expect_equal(n_heads(p2), 2)
+})
+
+
 test_that("pairwise sorting types untyped groups by vertex count", {
       # Point layers assign primitive types only when rendering, so their
       # groups reach the sort untyped, alongside other layers' typed rows

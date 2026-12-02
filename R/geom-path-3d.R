@@ -19,7 +19,8 @@
 #' @inheritParams depth_params
 #' @inheritParams on_top_param
 #' @inheritParams annotate_params
-#' @param arrow Specification for arrow heads, created by [arrow()].
+#' @param arrow Specification for arrow heads, created by [arrow()]. Arrowheads
+#'   are drawn at the ends of each path, not at its interior vertices.
 #' @param arrow.fill Fill colour for closed arrowheads. Defaults to the
 #'   path colour.
 #' @param lineend Line end style, one of "round", "butt", "square".
@@ -199,6 +200,12 @@ StatPath3D <- ggproto("StatPath3D", Stat,
                             }
 
                             segments <- average_aesthetics(segments)
+
+                            # Only the first and last segments hold the path's
+                            # ends, so arrowheads are drawn there rather than at
+                            # every vertex (see render_segments())
+                            segments$.seg_first <- seq_len(n_segments) == 1
+                            segments$.seg_last <- seq_len(n_segments) == n_segments
 
                             return(segments)
                       }
