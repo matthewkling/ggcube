@@ -40,9 +40,10 @@ p <- ggplot() +
   coord_3d()
 
 animate_3d(p, yaw = c(0, 360))
+#> Fitting axis labels across 12 views...
 #> Rendering 100 frames...
 #> Assembling animation...
 anim_save_3d(filename = file.path(tempdir(), "my_animation.gif"))
-#> Animation saved to /tmp/RtmpX2XxRg/my_animation.gif
+#> Animation saved to /tmp/RtmpZ0Zs0d/my_animation.gif
 # }
 ```

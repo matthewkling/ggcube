@@ -512,8 +512,24 @@ New options:
   [`animate_3d()`](https://matthewkling.github.io/ggcube/reference/animate_3d.md)
   and
   [`orbit_3d()`](https://matthewkling.github.io/ggcube/reference/orbit_3d.md)
-  keep one framing across frames, which are drawn separately, so they
-  are not fitted, and keep the wider margin.
+  are fitted too: a sample of their frames’ views is fitted together
+  before rendering, and every frame is drawn at that one scale, so the
+  cube doesn’t grow and shrink as it turns. Their shared frame is no
+  longer padded either, so labels no longer spill past the edges of some
+  frames.
+
+- Axis titles in
+  [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md)
+  now sit straight out from the middle of their axis, as in ggplot2.
+  They used to follow the direction of the axis’s gridlines, which in
+  views looking squarely at a side of the cube carried them far out and
+  along the axis, often past the edge of the plot.
+
+- [`animate_3d()`](https://matthewkling.github.io/ggcube/reference/animate_3d.md)
+  and
+  [`orbit_3d()`](https://matthewkling.github.io/ggcube/reference/orbit_3d.md)
+  applied `coord_3d(zoom)` twice, so `zoom = 1.5` gave frames zoomed
+  2.25 times; frames are now zoomed as much as a still plot.
 
 - Fixed a bug where
   [`geom_text_3d()`](https://matthewkling.github.io/ggcube/reference/geom_text_3d.md)
