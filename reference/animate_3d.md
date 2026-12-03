@@ -165,7 +165,7 @@ for a static figure showing several views side by side.
 ## Examples
 
 ``` r
-# \donttest{
+if (FALSE) { # interactive() && requireNamespace("gifski", quietly = TRUE)
 # Plot to animate. Note `anchor = "camera"` keeps light source from rotating.
 p <- ggplot() +
   geom_function_3d(
@@ -177,32 +177,18 @@ p <- ggplot() +
   theme_void()
 
 # Simple turntable rotation
-# (using small `nframes` to minimize runtime)
-animate_3d(p, yaw = c(-30, 330), nframes = 12)
-#> Fitting axis labels across 12 views...
-#> Rendering 12 frames...
-#> Assembling animation...
+animate_3d(p, yaw = c(-30, 330), nframes = 36)
 
 # Multi-segment orbit with pitch change
 animate_3d(p, yaw = c(0, 720), roll = c(-90, 0, -90),
-           nframes = 12, fps = 15)
-#> Fitting axis labels across 12 views...
-#> Rendering 12 frames...
-#> Assembling animation...
+           nframes = 36, fps = 15)
 
 # Sweep the light while the camera holds still
 animate_3d(p, light_azimuth = c(0, 360), light_elevation = 30,
-           nframes = 12)
-#> Fitting axis labels across 1 view...
-#> Rendering 12 frames...
-#> Assembling animation...
+           nframes = 36)
 
 # Save to file (writes to a temporary path; specify your own to keep it)
-anim <- animate_3d(p, yaw = c(0, 360), nframes = 12)
-#> Fitting axis labels across 12 views...
-#> Rendering 12 frames...
-#> Assembling animation...
+anim <- animate_3d(p, yaw = c(0, 360), nframes = 36)
 anim_save_3d(anim, file.path(tempdir(), "rotating_surface.gif"))
-#> Animation saved to /tmp/Rtmpd4972L/rotating_surface.gif
-# }
+}
 ```
