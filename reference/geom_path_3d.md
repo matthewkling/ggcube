@@ -102,7 +102,8 @@ stat_path_3d(
 - arrow:
 
   Specification for arrow heads, created by
-  [`arrow()`](https://rdrr.io/r/grid/arrow.html).
+  [`arrow()`](https://rdrr.io/r/grid/arrow.html). Arrowheads are drawn
+  at the ends of each path, not at its interior vertices.
 
 - arrow.fill:
 

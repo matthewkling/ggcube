@@ -565,6 +565,12 @@ New options:
   the line colour by default, as in ggplot2; previously they were drawn
   hollow.
 
+- Fixed
+  [`geom_path_3d()`](https://matthewkling.github.io/ggcube/reference/geom_path_3d.md)
+  drawing arrowheads at every vertex of a path. They are now drawn only
+  at the path’s ends, as in ggplot2, including where depth sorting
+  splits the path’s segments.
+
 - Points, segments, and text lying in the plane of a planar polygon
   (e.g. a line drawn along a plane) are now always drawn on top of it.
   Previously, especially under perspective projection, they were often
