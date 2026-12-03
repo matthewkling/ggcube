@@ -791,8 +791,19 @@ compute_light_in_coord <- function(data, standardized_coords, scale_ranges, scal
       camera_directional <- light$anchor == "camera" && !is.null(proj) && is.null(light$position)
 
       # Filter to polygon groups only — points and segments don't have
-      # meaningful surface normals and should not receive lighting
+      # meaningful surface normals and should not receive lighting, except for
+      # segments lying on a surface (contour lines), which carry its normals
       has_prim <- ".prim" %in% names(data)
+      on_surface <- if (has_prim && "normal_x" %in% names(data)) {
+            data$.prim %in% "segment" & !is.na(data$normal_x)
+      } else {
+            rep(FALSE, nrow(data))
+      }
+      # Copies flattened onto a cube face by position_on_face() no longer lie
+      # on the surface, so they aren't lit
+      if ("project_to_face" %in% names(data)) {
+            on_surface <- on_surface & (is.na(data$project_to_face) | data$project_to_face == "3D")
+      }
 
       # Two-sided polygons (planes) are sheets, lit from whichever side faces
       # the viewer
@@ -814,7 +825,7 @@ compute_light_in_coord <- function(data, standardized_coords, scale_ranges, scal
       }
 
       if (has_prim) {
-            poly_mask <- is.na(data$.prim) | data$.prim == "polygon"
+            poly_mask <- is.na(data$.prim) | data$.prim == "polygon" | on_surface
       } else {
             # Count vertices per group to identify polygons (3+ vertices)
             grp_sizes <- ave(seq_len(nrow(data)), data$group, FUN = length)
@@ -872,13 +883,29 @@ compute_light_in_coord <- function(data, standardized_coords, scale_ranges, scal
             if (camera_directional) normals <- rotate_normals_to_camera(normals, proj)
       }
 
-      # Compute face centers from standardized coordinates
+      # Compute face centers from standardized coordinates. Segments on a
+      # surface are lit from the center of the tile they lie on.
       face_centers <- calculate_face_centers(poly_data)
+      if (any(on_surface) && ".tile_x" %in% names(faces)) {
+            tile <- !is.na(faces$.tile_x)
+            centers <- scale_to_standard(data.frame(x = faces$.tile_x[tile], y = faces$.tile_y[tile],
+                                                    z = faces$.tile_z[tile]),
+                                         scale_ranges, scales, ratio)
+            face_centers[tile, ] <- as.matrix(centers[c("x", "y", "z")])
+      }
 
       # Apply lighting models
+      faces_in <- faces
       faces <- apply_surface_light(faces, normals, face_centers, light)
       if (isTRUE(light$specular > 0)) {
             faces$.specular <- compute_specular(normals, face_centers, light, proj, camera_directional)
+      }
+
+      # Segments on a surface have no winding of their own to tell which side
+      # of it faces the viewer, so they take their tile's side, from its normal
+      if (any(on_surface)) {
+            faces$.tile_backface <- tile_backface(faces_in, face_centers, on_surface[poly_mask],
+                                                  poly_data$group, scale_ranges, scales, ratio, proj)
       }
 
       # Remove pre-existing normal columns from data before join to prevent suffixes
@@ -904,6 +931,40 @@ compute_light_in_coord <- function(data, standardized_coords, scale_ranges, scal
 
       non_poly_data <- data[!poly_mask, , drop = FALSE]
       bind_rows(poly_data, non_poly_data)[order(c(which(poly_mask), which(!poly_mask))), ]
+}
+
+
+#' Which side of their surface segments lying on it are seen from
+#'
+#' Surface tiles are wound counter-clockwise seen from the side their upward
+#' normal points to, so a tile is seen from behind (and drawn as a back face)
+#' when the viewer is on the other side of its plane.
+#'
+#' @param faces One row per face, with data-space `normal_x`, `normal_y`,
+#'   `normal_z` for segments on a surface.
+#' @param face_centers Matrix of standardized face centers, one row per face.
+#' @param on_surface,groups Whether each vertex row is a segment on a surface,
+#'   and its group.
+#' @param scale_ranges,scales,ratio,proj As in `compute_light_in_coord()`.
+#' @return Logical per face: `TRUE` for segments on back faces, `FALSE` on
+#'   front faces, `NA` for other faces.
+#' @keywords internal
+#' @noRd
+tile_backface <- function(faces, face_centers, on_surface, groups,
+                          scale_ranges, scales, ratio, proj) {
+      out <- rep(NA, nrow(faces))
+      eye <- eye_in_cube_space(proj)
+      seg <- faces$group %in% groups[on_surface]
+      if (is.null(eye) || !any(seg)) return(out)
+      n <- transform_normals_to_standard(as.matrix(faces[seg, c("normal_x", "normal_y", "normal_z")]),
+                                         scale_ranges, scales, ratio)
+      to_eye <- if (eye$persp) {
+            matrix(eye$v, sum(seg), 3, byrow = TRUE) - face_centers[seg, , drop = FALSE]
+      } else {
+            matrix(eye$v, sum(seg), 3, byrow = TRUE)
+      }
+      out[seg] <- rowSums(n * to_eye) < 0
+      out
 }
 
 

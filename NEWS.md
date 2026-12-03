@@ -57,6 +57,10 @@ Changes to default behaviors, which alter the rendering of most lit plots relati
 * New `geom_isofunction_3d()` and `stat_isofunction_3d()` draw isosurfaces of a function of three variables, such as the implicit surface `f(x, y, z) = 0`.
 * These layers require the rmarchingcubes package. Their surfaces are cut cleanly at scale limits, and can be closed there with flat caps (`cap = TRUE`).
 
+## Contour lines
+
+* `geom_contour_3d()` and `stat_contour_3d()` gain `filled = FALSE`, which draws contour lines lying on a surface instead of filled bands. Lines are cut from the same tiles that `geom_surface_3d()` draws from the same data and `grid`, so a contour line layer drapes over a surface layer. Lines are lit like the tiles they lie on, as if painted on the surface (use `light = "none"` for lines in their exact color; copies on cube faces aren't lit). Lines can also be copied onto the floor with `position_on_face(c("3D", "zmin"))`, and drawn from other surface stats with e.g. `stat_function_3d(geom = "contour_3d", filled = FALSE)`.
+
 ## Scale limits
 
 * Limits on the z scale, e.g. from `zlim()`, now apply before a layer's stat is computed, as ggplot2 applies limits on x and y, so stats that summarize observations use only the data within the limits. The z scale's `oob` function is respected.
@@ -98,7 +102,7 @@ Changes to default behaviors, which alter the rendering of most lit plots relati
 * `animate_3d()` and `orbit_3d()` no longer apply `coord_3d(zoom)` twice.
 * `geom_text_3d()` billboard labels are no longer drawn at each other's depth-scaled sizes under perspective.
 * `geom_path_3d()` now draws arrowheads only at a path's ends, not at every vertex.
-* Points, segments, and text lying in the plane of a polygon are now drawn on top of it rather than hidden behind it.
+* Points, segments, and text lying in the plane of a polygon, or on the edges of a non-planar polygon such as a curved surface tile, are now drawn on top of it rather than hidden behind it. These constraints are now the last to be dropped when depth sorting finds cyclic overlaps, and segments lying along a polygon's edge are now ordered against it. Lines are also ordered against polygons their drawn width reaches over, and a line ending on the edge of a polygon it doesn't otherwise cross is drawn over it, so neighboring polygons no longer cover line ends.
 * Depth sorting now treats the reference lines of point layers as segments rather than degenerate polygons.
 * Depth sorting is more accurate under perspective: polygons are ordered against overlapping elements from their exact 3D geometry, segments passing through polygons are split at the exact crossing point, and segments are always ordered against the polygons they overlap.
 * When depth sorting finds cyclic overlaps, it now drops only constraints that are part of a cycle, and no longer gives a spurious warning for single-element layers.

@@ -12,9 +12,12 @@ geom_contour_3d(
   position = "identity",
   ...,
   annotate = deprecated(),
+  filled = TRUE,
   bins = 20,
   binwidth = NULL,
   breaks = NULL,
+  method = NULL,
+  grid = NULL,
   cull_backfaces = FALSE,
   sort_method = deprecated(),
   scale_depth = TRUE,
@@ -31,9 +34,12 @@ stat_contour_3d(
   geom = "contour_3d",
   position = "identity",
   ...,
+  filled = TRUE,
   bins = 20,
   binwidth = NULL,
   breaks = NULL,
+  method = NULL,
+  grid = NULL,
   cull_backfaces = FALSE,
   sort_method = deprecated(),
   scale_depth = TRUE,
@@ -47,11 +53,14 @@ stat_contour_3d(
 \arguments{
 \item{mapping}{Set of aesthetic mappings created by \code{\link[=aes]{aes()}}.}
 
-\item{data}{Point grid data with x, y, z coordinates.}
+\item{data}{Point data with x, y, z coordinates.}
 
 \item{stat}{Statistical transformation. Defaults to \code{"surface_3d"}.}
 
-\item{position}{Position adjustment, defaults to "identity".}
+\item{position}{Position adjustment, defaults to "identity". Contour lines
+can be copied onto cube faces with \code{\link[=position_on_face]{position_on_face()}}, e.g.
+\code{position_on_face(c("3D", "zmin"))} to draw them on the surface and on the
+floor.}
 
 \item{...}{Other arguments passed to the layer.}
 
@@ -60,6 +69,10 @@ plot with \code{+ annotate_3d()} instead. All 3D layers in a panel are
 depth-sorted together, so annotations no longer need to be embedded in a
 layer.}
 
+\item{filled}{If \code{TRUE} (the default), draws filled contour bands; if
+\code{FALSE}, draws contour lines. \code{cull_backfaces} and \code{force_convex} apply
+only to bands, and \code{method} and \code{grid} only to lines.}
+
 \item{bins}{Number of contour levels. Default is 20. Ignored if \code{breaks} or
 \code{binwidth} is provided.}
 
@@ -67,6 +80,12 @@ layer.}
 
 \item{breaks}{Numeric vector specifying exact contour break points. Overrides
 both \code{bins} and \code{binwidth} if provided.}
+
+\item{method, grid}{For contour lines only: the tessellation of the surface
+that lines are cut from, as in \code{\link[=geom_surface_3d]{geom_surface_3d()}}. Use the same values as
+the surface layer the lines are drawn on. \code{method} is "auto" (default),
+"grid", or "delaunay"; \code{grid} is "rectangle" (default), "right1",
+"right2", or "equilateral".}
 
 \item{cull_backfaces}{Logical indicating whether to remove back-facing polygons
 from rendering. This is primarily for performance optimization but may be useful
@@ -105,28 +124,34 @@ which takes precedence.}
 
 \item{inherit.aes}{If \code{FALSE}, overrides the default aesthetics.}
 
-\item{geom}{Geometry function used to display the data. Defaults to \code{"surface_3d"}.}
+\item{geom}{Geometry function used to display the data. Defaults to \code{"contour_3d"}.}
 }
 \value{
 A \code{Layer} object that can be added to a ggplot.
 }
 \description{
-Renders a surface as stacked horizontal contour bands. Each contour band is a
-polygon placed at its corresponding z-level.
+Renders the contours of a surface, either as stacked horizontal bands
+(\code{filled = TRUE}), each a polygon placed at its z level, or as contour lines
+lying on the surface (\code{filled = FALSE}).
 }
 \details{
-This geom takes point grid data (like that produced by \code{\link[=stat_surface_3d]{stat_surface_3d()}},
-\code{\link[=stat_function_3d]{stat_function_3d()}}, \code{\link[=stat_smooth_3d]{stat_smooth_3d()}}, or \code{\link[=stat_density_3d]{stat_density_3d()}}) and converts
-it to filled contour polygons using the \code{isoband} package.
+This geom takes point data (like that produced by \code{\link[=stat_surface_3d]{stat_surface_3d()}},
+\code{\link[=stat_function_3d]{stat_function_3d()}}, \code{\link[=stat_smooth_3d]{stat_smooth_3d()}}, or \code{\link[=stat_density_3d]{stat_density_3d()}}). Filled
+bands are computed from a regular grid with the \code{isoband} package. Contour
+lines are cut from the same tiles that \code{\link[=geom_surface_3d]{geom_surface_3d()}} draws from the
+same data, \code{method}, and \code{grid}, so they lie exactly on those tiles and are
+drawn on top of them: add a surface layer and a contour line layer to drape
+contours over a surface. Lines work with irregular point data too, cut from
+the same Delaunay triangles as the surface.
 }
 \section{Aesthetics}{
 
 \code{geom_contour_3d()} requires:
 \describe{
-\item{x, y, z}{Point coordinates forming a regular grid}
+\item{x, y, z}{Point coordinates}
 }
 
-And understands these additional aesthetics:
+Filled bands understand these additional aesthetics:
 \describe{
 \item{fill}{Band fill color. For automatic coloring by elevation, use
 \code{aes(fill = after_stat(z))}. Default is "black".}
@@ -134,6 +159,17 @@ And understands these additional aesthetics:
 \item{alpha}{Transparency}
 \item{linewidth}{Border width (default: 0.1)}
 \item{linetype}{Border line type}
+}
+
+Contour lines understand these:
+\describe{
+\item{colour}{Line color (default: "black"). To color lines by level, use
+\code{aes(colour = after_stat(z))}.}
+\item{linewidth}{Line width (default: 0.25), scaled by depth with
+\code{scale_depth}}
+\item{linetype}{Line type. Lines are drawn as one segment per tile, so
+dash patterns restart at each tile edge.}
+\item{alpha}{Transparency}
 }
 }
 
@@ -143,12 +179,32 @@ Unlike most 3D layers, contour bands aren't lit by default. All their faces poin
 the same way, so lighting could only shift all their colors at once. Lighting
 set explicitly, with the layer's \code{light} argument or with \code{+ light()} or
 \code{coord_3d(light = )}, still applies.
+
+Contour lines are lit like the surface tiles they lie on, as if painted on
+the surface, so they're shaded wherever the surface is. Use \code{light = "none"}
+on the line layer for lines in their exact color. Lines copied onto a cube
+face with \code{\link[=position_on_face]{position_on_face()}} aren't lit.
+}
+
+\section{Contour lines}{
+
+A level that falls exactly on an edge between two tiles is drawn once, along
+that edge. Lines aren't drawn along the outer edge of the surface or along
+cuts made by scale limits, so contours running off the surface end there.
+
+Tiles of a rectangular grid are generally not flat, and on coarse grids of
+strongly curved surfaces they can fold over one another where the surface
+turns away from the viewer, which shows as artifacts in the surface and in
+the lines drawn on it. A finer grid, or a triangular \code{grid} (which has flat
+tiles), avoids this.
 }
 
 \section{Computed variables}{
 
 Each contour band is placed at its corresponding z-level (the upper boundary
-of the band). To color by elevation, use \code{aes(fill = after_stat(z))}.
+of the band), and each contour line at its level. To color by elevation, use
+\code{aes(fill = after_stat(z))} for bands or \code{aes(colour = after_stat(z))} for
+lines.
 }
 
 \examples{
@@ -169,6 +225,21 @@ ggplot(mountain, aes(x, y, z, fill = after_stat(z))) +
   scale_fill_viridis_c() +
   coord_3d()
 
+# Contour lines draped over a surface, and copied onto the floor
+d <- expand.grid(x = seq(-1, 1, length.out = 31), y = seq(-1, 1, length.out = 31))
+d$z <- d$x^3 - 3 * d$x * d$y^2 # monkey saddle
+ggplot(d, aes(x, y, z, fill = z)) +
+  geom_surface_3d(grid = "right2") +
+  geom_contour_3d(filled = FALSE, grid = "right2", color = "white",
+                  breaks = seq(-2, 2, by = 0.25), linewidth = 0.5) +
+  geom_contour_3d(aes(color = after_stat(z)), filled = FALSE, grid = "right2",
+                  breaks = seq(-2, 2, by = 0.25), linewidth = 0.5, show.legend = FALSE,
+                  position = position_on_face("zmin")) +
+  scale_color_viridis_c() +
+  scale_fill_viridis_c() +
+  coord_3d()
+
+\donttest{
 # With stat_density_3d
 ggplot(faithful, aes(eruptions, waiting)) +
   stat_density_3d(geom = "contour_3d") +
@@ -185,6 +256,16 @@ ggplot() +
   scale_fill_viridis_c(option = "B") +
   coord_3d()
 
+# Contour lines of a function, draped over its surface
+f <- function(x, y) sin(x) * cos(y)
+ggplot() +
+  geom_function_3d(fun = f, xlim = c(-pi, pi), ylim = c(-pi, pi),
+                   fill = "gray80", color = "gray80") +
+  stat_function_3d(fun = f, xlim = c(-pi, pi), ylim = c(-pi, pi),
+                   geom = "contour_3d", filled = FALSE, bins = 15) +
+  coord_3d()
+}
+
 }
 \seealso{
 \code{\link[=geom_surface_3d]{geom_surface_3d()}} for continuous surface rendering,
@@ -192,5 +273,6 @@ ggplot() +
 \code{\link[=stat_function_3d]{stat_function_3d()}} for mathematical function surfaces,
 \code{\link[=stat_smooth_3d]{stat_smooth_3d()}} for fitted model surfaces,
 \code{\link[=coord_3d]{coord_3d()}} for 3D coordinate systems,
-\code{\link[ggplot2:geom_contour_filled]{ggplot2::geom_contour_filled()}} for the 2D equivalent.
+\code{\link[ggplot2:geom_contour_filled]{ggplot2::geom_contour_filled()}} and \code{\link[ggplot2:geom_contour]{ggplot2::geom_contour()}} for the 2D
+equivalents.
 }

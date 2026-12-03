@@ -29,7 +29,8 @@ Surfaces can be rendered from several data sources and in several visual styles,
 system of interchangeable geoms and stats. ggcube currently includes three surface geoms:
 
 - `geom_surface_3d()`: tessellated mesh, rendered as a solid surface or a wireframe
-- `geom_contour_3d()`: stacks of elevation contour polygons
+- `geom_contour_3d()`: stacks of elevation contour polygons, or contour lines draped over a
+surface (`filled = FALSE`)
 - `geom_ridgeline_3d()`: arrays of horizontal cross-section polygons
 
 Each of these geoms can render data produced by one of four surface stats:
@@ -51,8 +52,9 @@ a stat.
 are triangulated via Delaunay tessellation to produce a surface mesh.
 
 `stat_surface_3d()` auto-detects which type of data it receives and handles both. All 
-three surface geoms work with regular grid data, but only `geom_surface_3d()` supports 
-irregular points (since ridgelines and contours require an underlying grid structure).
+three surface geoms work with regular grid data, but only `geom_surface_3d()` and contour 
+lines support irregular points (since ridgelines and contour bands require an underlying 
+grid structure).
 
 
 ## Surface geoms
@@ -85,6 +87,41 @@ levels:
 p + geom_contour_3d(bins = 12, color = "white")
 ```
 
+With `filled = FALSE`, `geom_contour_3d()` instead draws contour lines. Add them alongside a 
+surface layer to drape contours over it. The lines are cut from the same tiles the surface 
+is drawn with, so they lie exactly on it and are drawn on top of it; if you change the 
+surface's `grid` (or `method`), use the same value for the contour lines. Like the surface, 
+the lines are lit, as if painted on; use `light = "none"` on the line layer to keep them in 
+their exact color.
+
+```{r geom_contour_lines}
+p + geom_surface_3d(linewidth = .2) +
+  geom_contour_3d(filled = FALSE, binwidth = 5, color = "white", linewidth = .3)
+```
+
+Contour lines work with any of the surface stats, and like other 3D layers, they can be 
+copied onto the faces of the cube with `position_on_face()`. Copies on a face aren't lit. Here, 
+a function surface gets the same contours on its surface and on the floor:
+
+```{r contour_lines_floor}
+saddle <- function(x, y) x^3 - 3 * x * y^2
+ggplot() +
+  geom_function_3d(fun = saddle, xlim = c(-1, 1), ylim = c(-1, 1),
+                   grid = "right2", fill = "black") +
+  stat_function_3d(aes(color = after_stat(z)),
+                   fun = saddle, xlim = c(-1, 1), ylim = c(-1, 1),
+                   grid = "right2", geom = "contour_3d", filled = FALSE,
+                   breaks = seq(-2, 2, by = .25), linewidth = .5,
+                   position = position_on_face(c("3D", "zmin"))) +
+  scale_color_viridis_c() +
+  coord_3d()
+```
+
+Contour lines lie on the surface's tiles, which on a rectangular grid are generally not 
+flat. On coarse grids of strongly curved surfaces, these tiles can fold over one another 
+where the surface turns away from the viewer, showing artifacts in both the surface and 
+its contours; a finer grid or a triangular one (see [grid types](#grid-types)) avoids this.
+
 
 ### Ridgelines
 
@@ -101,7 +138,8 @@ p + stat_surface_3d(geom = "ridgeline_3d", direction = "y",
 
 Each of these geoms can be paired with any of the surface stats described below. For example,
 `stat_function_3d(geom = "contour_3d")` renders a mathematical function as contour
-bands, and `stat_function_3d(geom = "ridgeline_3d")` renders it as ridgelines.
+bands, `stat_function_3d(geom = "contour_3d", filled = FALSE)` as contour lines, and 
+`stat_function_3d(geom = "ridgeline_3d")` as ridgelines.
 
 
 ## Surface stats
@@ -215,8 +253,9 @@ p + geom_surface_3d(aes(fill = after_stat(slope)), grid = "right2") +
 
 Surfaces often benefit from ggcube's lighting system, which modifies polygon face
 colors based on their orientation relative to a light source. Note that since 
-contours and ridgelines have uniform polygon orientation, they typically do
-not benefit from lighting. See the [lighting](../articles/lighting.html) article for details.
+contour bands and ridgelines have uniform polygon orientation, they typically do
+not benefit from lighting, while contour lines are lit like the surface tiles they 
+lie on. See the [lighting](../articles/lighting.html) article for details.
 
 ```{r lighting, fig.height = 3.5}
 p <- ggplot(mountain, aes(x, y, z)) +

@@ -93,11 +93,14 @@ average_aesthetics <- function(data,
       return(data)
 }
 
-get_proto <- function(x, type = c("geom", "stat")){
-      if(!inherits(x, "character")) return(x)
-      if(!grepl("_3d", x)) return(x)
-      cap <- function(s) paste0(toupper(substr(s, 1, 1)), substr(s, 2, nchar(s)))
-      get(paste0(cap(type), cap(gsub("_3d", "3D", x))))
+get_proto <- function(x, type = c("geom", "stat"), params = list()){
+      if(inherits(x, "character") && grepl("_3d", x)) {
+            cap <- function(s) paste0(toupper(substr(s, 1, 1)), substr(s, 2, nchar(s)))
+            x <- get(paste0(cap(type), cap(gsub("_3d", "3D", x))))
+      }
+      # Contour lines are drawn by their own geom, chosen by `filled = FALSE`
+      if(identical(x, GeomContour3D) && isFALSE(params$filled)) x <- GeomContourLines3D
+      x
 }
 
 

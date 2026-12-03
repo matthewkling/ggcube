@@ -75,8 +75,8 @@ are depth-sorted among themselves. Default \code{FALSE}.}
 \item{arrow}{Specification for arrow heads, created by \code{\link[=arrow]{arrow()}}, or by
 \code{\link[=ggarrow_3d]{ggarrow_3d()}} for the arrow styles of the ggarrow package.}
 
-\item{arrow.fill}{Fill colour for closed arrowheads from \code{\link[=arrow]{arrow()}}. Defaults
-to the segment colour.}
+\item{arrow.fill}{Fill color for closed arrowheads from \code{\link[=arrow]{arrow()}}. Defaults
+to the segment color.}
 
 \item{lineend}{Line end style, one of "round", "butt", "square".}
 

@@ -16,16 +16,22 @@
 #                    of their screen intersection
 #   polygon-point:   point-in-polygon test, depth interpolated at the point
 #   polygon-segment: segment clipped to the polygon, depth interpolated at the
-#                    midpoint of the clipped portion
+#                    midpoint of the clipped portion (or of the part lying
+#                    along one of its edges, or the point closest to it where
+#                    the line's drawn width reaches over it)
 #   segment-segment: depths interpolated at their screen crossing
 #   point-segment:   bbox proximity test, depth at closest point on segment
 #   point-point:     no constraint
 #
 # Where a polygon is involved, the sign of each constraint is settled exactly
-# from 3D geometry where possible (plane-side tests, primitives lying in a
-# polygon's plane, and exact lines of sight). When primitives are coplanar
-# (depth delta ~ 0), smaller primitives render on top: point > segment >
-# polygon.
+# from 3D geometry where possible (plane-side tests, primitives lying on a
+# polygon, and exact lines of sight). Points and segments lying on a polygon
+# (in its plane, or for a non-planar polygon, on its edges) are drawn on top
+# of it, and these constraints are the last to be removed to break cycles.
+# A line ending on the edge of a polygon its centerline doesn't enter on
+# screen overlaps it only by its width, and is drawn over it.
+# When primitives are coplanar (depth delta ~ 0), smaller primitives render on
+# top: point > segment > polygon.
 
 
 # Screen polygon helpers -----------------------------------------------------------
@@ -242,6 +248,8 @@ pw_constraints <- function(scene) {
 #' component lie on a cycle and are candidates for removal. Unlocked
 #' constraints (from sampled depths) are removed before locked ones (exact
 #' geometric results), and weaker before stronger, until no cycles remain.
+#' Constraints placing a point or segment on the polygon it lies on have
+#' infinite strength, so they are removed last.
 #'
 #' @param edges Constraint data frame.
 #' @param n Number of nodes.
@@ -841,10 +849,10 @@ plane_side_order <- function(gi, gj, eye) {
       res$plane_side
 }
 
-#' Order of a polygon and a smaller primitive lying in its plane
+#' Order of a polygon and a smaller primitive lying on it
 #'
-#' Points, segments, and text lying exactly in a planar polygon's plane are
-#' drawn on top of it.
+#' Points, segments, and text lying exactly in a planar polygon's plane, or on
+#' the edges of a non-planar polygon, are drawn on top of it.
 #'
 #' @param gi,gj Lists with `pts` and, for polygons, `plane`.
 #' @param ti,tj Primitive types.

@@ -46,7 +46,7 @@ A \code{Layer} object that can be added to a ggplot.
 This stat performs identity transformation (passes data through unchanged) while
 properly handling discrete scales and lighting specifications for 3D coordinate
 systems. It also converts group values to hierarchical format to prevent
-reordering withing groups during depth sorting.
+reordering within groups during depth sorting.
 }
 \details{
 This stat is primarily intended for use with 3D geoms that need discrete scale

@@ -612,7 +612,7 @@ stat_smooth_3d <- function(mapping = NULL, data = NULL,
 
       # Convert underscore param names to periods for layer internals
       out <- layer(
-            stat = StatSmooth3D, data = data, mapping = mapping, geom = get_proto(geom, "geom"),
+            stat = StatSmooth3D, data = data, mapping = mapping, geom = get_proto(geom, "geom", list(...)),
             position = position, show.legend = show.legend, inherit.aes = inherit.aes,
             params = list(method = method, formula = formula, method.args = method.args,
                           xlim = xlim, ylim = ylim, domain = domain, n = n, se = se, level = level,

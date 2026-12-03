@@ -193,6 +193,34 @@ bool segment_overlap_midpoint(const Scene& s, const Group& poly, const Group& se
       return true;
 }
 
+// Midpoint of the part of a screen segment lying along one of a polygon's
+// edges, as for a line drawn along the edge between two faces: its centerline
+// is never inside either face, but its width covers both
+bool segment_on_boundary_midpoint(const Scene& s, const Group& poly, const Group& seg,
+                                  double& mx, double& my) {
+      int r = seg.start;
+      double ax = s.x[r], ay = s.y[r], bx = s.x[r + 1], by = s.y[r + 1];
+      for (int k = 0; k < poly.n; k++) {
+            int p = poly.start + k, q = poly.start + (k + 1) % poly.n;
+            double ex = s.x[q] - s.x[p], ey = s.y[q] - s.y[p];
+            double len2 = ex * ex + ey * ey;
+            if (len2 < 1e-20) continue;
+            double len = std::sqrt(len2);
+            double tol = 1e-9 * std::max(1.0, len);
+            double da = std::fabs(ex * (ay - s.y[p]) - ey * (ax - s.x[p])) / len;
+            double db = std::fabs(ex * (by - s.y[p]) - ey * (bx - s.x[p])) / len;
+            if (da > tol || db > tol) continue;
+            double ta = ((ax - s.x[p]) * ex + (ay - s.y[p]) * ey) / len2;
+            double tb = ((bx - s.x[p]) * ex + (by - s.y[p]) * ey) / len2;
+            double lo = std::max(0.0, std::min(ta, tb)), hi = std::min(1.0, std::max(ta, tb));
+            if (hi - lo <= 1e-9) continue;
+            double t = (lo + hi) / 2;
+            mx = s.x[p] + t * ex; my = s.y[p] + t * ey;
+            return true;
+      }
+      return false;
+}
+
 // Screen-space comparisons -------------------------------------------------------
 // Each returns a depth delta (positive: i behind j) or NaN for no constraint.
 
@@ -237,12 +265,58 @@ double compare_poly_point(const Scene& s, const Group& poly, const Group& pt) {
       return interpolate_z(s, poly, px, py) - pz;
 }
 
+// Whether a point lies on a polygon's boundary (within a 3D distance)
+bool on_boundary(const std::vector<Vec3>& ring, const Vec3& p, double tol) {
+      size_t n = ring.size();
+      for (size_t k = 0; k < n; k++) {
+            const Vec3& a = ring[k];
+            const Vec3& b = ring[(k + 1) % n];
+            Vec3 e = sub3(b, a), w = sub3(p, a);
+            double ee = dot3_sum(e, e);
+            double t = ee < 1e-24 ? 0 : std::max(0.0, std::min(1.0, dot3_sum(w, e) / ee));
+            Vec3 c{a.x + t * e.x - p.x, a.y + t * e.y - p.y, a.z + t * e.z - p.z};
+            if (dot3_sum(c, c) <= tol * tol) return true;
+      }
+      return false;
+}
+
+// Where a line ending on the edge of a polygon its centerline doesn't enter,
+// as a contour line ending at the edge of a tile, reaches over it by its drawn
+// width: the point of the line closest to the polygon, if within the line's
+// half width. Lines that merely pass near a polygon aren't ordered against it.
+bool segment_width_overlap(const Scene& s, const Group& poly, const Group& seg,
+                           double& mx, double& my) {
+      if (!s.sized || seg.halfwidth <= 0) return false;
+      if (seg.pts.size() != 2 || poly.pts.size() < 3) return false;
+      if (!on_boundary(poly.pts, seg.pts[0], 1e-6) && !on_boundary(poly.pts, seg.pts[1], 1e-6)) return false;
+      int r = seg.start;
+      double best = INFINITY, cx, cy;
+      for (int k = 0; k < poly.n; k++) {
+            int p = poly.start + k, q = poly.start + (k + 1) % poly.n;
+            for (int e = 0; e < 2; e++) {
+                  double d = dist_to_segment_pt(s, s.x[r + e], s.y[r + e], s.x[p], s.y[p],
+                                                s.x[q], s.y[q], cx, cy);
+                  if (d < best) { best = d; mx = s.x[r + e]; my = s.y[r + e]; }
+            }
+            double d = dist_to_segment_pt(s, s.x[p], s.y[p], s.x[r], s.y[r],
+                                          s.x[r + 1], s.y[r + 1], cx, cy);
+            if (d < best) { best = d; mx = cx; my = cy; }
+      }
+      return best < seg.halfwidth;
+}
+
 double compare_poly_segment(const Scene& s, const Group& poly, const Group& seg,
                             double* xy_out, bool& has_xy) {
-      if (seg.xmin >= poly.xmax || seg.xmax <= poly.xmin ||
-          seg.ymin >= poly.ymax || seg.ymax <= poly.ymin) return NA_DBL;
+      // Boxes that only touch still count, for segments along an edge, and
+      // boxes are widened by the line's half width where it's known
+      double ex = 0, ey = 0;
+      if (s.sized) { ex = seg.halfwidth / s.pw; ey = seg.halfwidth / s.ph; }
+      if (seg.xmin - ex > poly.xmax || seg.xmax + ex < poly.xmin ||
+          seg.ymin - ey > poly.ymax || seg.ymax + ey < poly.ymin) return NA_DBL;
       double mx, my;
-      if (!segment_overlap_midpoint(s, poly, seg, mx, my)) return NA_DBL;
+      if (!segment_overlap_midpoint(s, poly, seg, mx, my) &&
+          !segment_on_boundary_midpoint(s, poly, seg, mx, my) &&
+          !segment_width_overlap(s, poly, seg, mx, my)) return NA_DBL;
       xy_out[0] = mx; xy_out[1] = my; has_xy = true;
       int r = seg.start;
       double seg_z = interpolate_z_on_segment(s.x[r], s.y[r], s.d[r],
@@ -394,10 +468,19 @@ int plane_side_order(const Group& gi, const Group& gj, const Eye& eye, double to
 }
 
 bool in_plane(const Group& poly, const Group& other, double tol) {
-      if (!poly.plane.valid || !poly.plane.planar) return false;
+      if (!poly.plane.valid) return false;
       if (other.type == POLYGON) return false;
+      if (poly.plane.planar) {
+            for (const Vec3& p : other.pts) {
+                  if (std::fabs(dot3(p, poly.plane.normal) - poly.plane.offset) > tol) return false;
+            }
+            return true;
+      }
+      // A non-planar polygon has no plane to lie in, but points on its edges
+      // are on it, and so is a segment between two of them (a chord, like a
+      // contour line crossing a tile of a curved surface)
       for (const Vec3& p : other.pts) {
-            if (std::fabs(dot3(p, poly.plane.normal) - poly.plane.offset) > tol) return false;
+            if (!on_boundary(poly.pts, p, tol)) return false;
       }
       return true;
 }
@@ -495,6 +578,30 @@ int ray_sample_order(const Scene& s, int ii, int jj, const double* xy_known, boo
       return li > lj ? 1 : -1;
 }
 
+// Order of a polygon and a segment that touches its boundary with an end but
+// whose centerline doesn't enter it on screen: 1 if i is the polygon (drawn
+// first), -1 if j is, 0 otherwise
+int touching_order(const Scene& s, const Group& gi, const Group& gj, double tol = 1e-6) {
+      bool i_poly = gi.type == POLYGON && gj.type == SEGMENT;
+      bool j_poly = gj.type == POLYGON && gi.type == SEGMENT;
+      if (!i_poly && !j_poly) return 0;
+      const Group& poly = i_poly ? gi : gj;
+      const Group& seg = i_poly ? gj : gi;
+      if (seg.pts.size() != 2 || poly.pts.size() < 3) return 0;
+      if (!on_boundary(poly.pts, seg.pts[0], tol) && !on_boundary(poly.pts, seg.pts[1], tol)) return 0;
+      // Inside pieces shorter than rounding error, at the touching end, don't count
+      int r = seg.start;
+      std::vector<double> vx, vy;
+      segment_inside_pieces(s.x[r], s.y[r], s.x[r + 1], s.y[r + 1],
+                            s.x + poly.start, s.y + poly.start, poly.n, vx, vy);
+      for (size_t k = 0; k + 1 < vx.size(); k += 2) {
+            if (std::hypot(vx[k + 1] - vx[k], vy[k + 1] - vy[k]) > 1e-9) return 0;
+      }
+      double mx, my;
+      if (segment_on_boundary_midpoint(s, poly, seg, mx, my)) return 0;
+      return i_poly ? 1 : -1;
+}
+
 // Full comparison of one pair. Returns false if deferred to R.
 bool resolve_pair(const Scene& s, int i, int j, const double* given_xy,
                   double& strength, bool& locked) {
@@ -508,8 +615,27 @@ bool resolve_pair(const Scene& s, int i, int j, const double* given_xy,
       const Group& gi = s.g[i];
       const Group& gj = s.g[j];
       if (s.eye.valid && gi.has3d && gj.has3d) {
+            // A line ending on the edge of a polygon its centerline doesn't
+            // enter (e.g. a contour line at the edge of the next tile) overlaps
+            // it only by its width, so it's drawn over it
+            int touch = touching_order(s, gi, gj);
+            if (touch != 0) {
+                  strength = touch * std::max(std::fabs(dlt), COPLANAR_TOL);
+                  locked = true;
+                  return true;
+            }
             int exact = plane_side_order(gi, gj, s.eye);
-            if (exact == 0) exact = coplanar_order(gi, gj);
+            if (exact == 0) {
+                  // A line or point lying on a polygon is drawn over it. This
+                  // is certain, unlike constraints from depths, so it is the
+                  // last to be given up when breaking cycles.
+                  int on_face = coplanar_order(gi, gj);
+                  if (on_face != 0) {
+                        strength = on_face * INFINITY;
+                        locked = true;
+                        return true;
+                  }
+            }
             if (exact == 0 && gi.layer != gj.layer && coplanar_polygons(gi, gj)) {
                   // Coplanar polygons from different layers: the later on top
                   strength = gi.layer < gj.layer ? COPLANAR_TOL : -COPLANAR_TOL;

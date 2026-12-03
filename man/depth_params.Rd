@@ -14,7 +14,7 @@ only; use \code{coord_3d(scale_depth = )} for panel and axis components.}
 \description{
 Generic wording for layers whose depth-scaled property is something other
 than polygon linewidth. Polygon layers document \code{scale_depth} through
-\link{polygon_params} instead, which describes the mean-depth behaviour specific
+\link{polygon_params} instead, which describes the mean-depth behavior specific
 to them. Keep the two in step when the semantics change.
 }
 \keyword{internal}

@@ -181,11 +181,13 @@ tiles <- list(
 
       density = function() {
             ggplot(faithful, aes(eruptions, waiting)) +
-                  geom_density_3d(grid = "equilateral", n = 30, direction = "y",
-                                  colour = "white", linewidth = .1,
-                                  light = light("hard", direction = c(-1, 0, 1), anchor = "scene")) +
+                  geom_density_3d(grid = "equilateral", n = 30, direction = "y", linewidth = .1) +
+                  stat_density_3d(geom = "contour_3d", filled = FALSE,
+                                  grid = "equilateral", n = 30, direction = "y",
+                                  colour = "white", linewidth = .3) +
+                  light("hard", direction = c(-1, 0, 1), anchor = "scene") +
                   scale_fill_viridis_c(option = "plasma") +
-                  coord_3d() +
+                  coord_3d(expand = F) +
                   theme_dark() + theme(panel.border = element_rect(color = "black", linewidth = .15)) +
                   bare
       },

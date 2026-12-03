@@ -158,7 +158,7 @@ Defaults to \code{FALSE}.}
 
 \item{level}{Level of confidence interval to use (0.95 by default).}
 
-\item{se_fill}{Fill colour for confidence interval bands. If \code{NULL}, inherits from
+\item{se_fill}{Fill color for confidence interval bands. If \code{NULL}, inherits from
 the main surface \code{fill} aesthetic.}
 
 \item{se_colour, se_color}{Color for confidence interval band borders. If \code{NULL},

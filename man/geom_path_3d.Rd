@@ -76,8 +76,8 @@ are depth-sorted among themselves. Default \code{FALSE}.}
 \code{\link[=ggarrow_3d]{ggarrow_3d()}} for the arrow styles of the ggarrow package. Arrowheads are
 drawn at the ends of each path, not at its interior vertices.}
 
-\item{arrow.fill}{Fill colour for closed arrowheads from \code{\link[=arrow]{arrow()}}. Defaults
-to the path colour.}
+\item{arrow.fill}{Fill color for closed arrowheads from \code{\link[=arrow]{arrow()}}. Defaults
+to the path color.}
 
 \item{lineend}{Line end style, one of "round", "butt", "square".}
 

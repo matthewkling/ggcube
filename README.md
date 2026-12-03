@@ -18,13 +18,10 @@ using familiar ggplot2 syntax with `aes(x, y, z)` and `coord_3d()`.
 
 The package provides a variety of 3D-specific `geoms` to render
 surfaces, prisms, points, paths, and text in 3D; it also works with some
-standard ggplot2 layer functions. All 3D layers in a panel are
-depth-sorted together, so surfaces, points, lines, and text from
-different layers occlude each other correctly. You can control plot
-geometry with 3D projection parameters, apply a range of 3D lighting
-models, and mix 3D layers with 2D layers rendered on cube faces.
-Standard ggplot2 features like faceting, themes, scales, and legends
-work as expected.
+standard ggplot2 layer functions. You can control plot geometry with 3D
+projection parameters, apply a range of 3D lighting models, and mix 3D
+layers with 2D layers rendered on cube faces. Standard ggplot2 features
+like faceting, themes, scales, and legends work as expected.
 
 3D plots are wonderful for exploration, storytelling, and data art. But
 note that for precise quantitative communication, where occlusion and

@@ -136,13 +136,20 @@ scene_children <- function(layers, cache = NULL) {
 
       grobs <- list()
       if (nrow(rows) > 0) {
+            # Each run of consecutive rows from one layer is drawn from the
+            # layer's own rows, as it styled them. Layers interleave in many
+            # short runs where lines lie on surfaces, so rows are located once.
             run <- cumsum(c(TRUE, rows$.layer[-1] != rows$.layer[-nrow(rows)]))
-            for (r in unique(run)) {
-                  sel <- run == r
-                  layer <- layers[[rows$.layer[sel][1]]]
-                  # The layer's own rows, as it styled them
-                  own <- attr(rows, "layer_rows")[[as.character(rows$.layer[sel][1])]]
-                  own <- own[match(rows$.key[sel], own$.key), , drop = FALSE]
+            own_rows <- lapply(attr(rows, "layer_rows"), as.data.frame)
+            at <- integer(nrow(rows))
+            for (l in names(own_rows)) {
+                  sel <- as.character(rows$.layer) == l
+                  at[sel] <- match(rows$.key[sel], own_rows[[l]]$.key)
+            }
+            for (idx in split(seq_len(nrow(rows)), run)) {
+                  l <- as.character(rows$.layer[idx[1]])
+                  layer <- layers[[rows$.layer[idx[1]]]]
+                  own <- own_rows[[l]][at[idx], , drop = FALSE]
                   grobs[[length(grobs) + 1]] <- do.call(render_mixed_grobs,
                                                         c(list(own), layer$render,
                                                           list(view = list(proj = layer$proj,

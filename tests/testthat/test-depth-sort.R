@@ -521,3 +521,47 @@ test_that("coplanar primitives of different layers are drawn in layer order", {
       expect_equal(drawn_fill("red", "blue"), c("red", "blue"))
       expect_equal(drawn_fill("blue", "red"), c("blue", "red"))
 })
+
+
+test_that("a segment lying along a polygon's edge is ordered against it", {
+      square <- screen_group(c(0, 1, 1, 0), c(0, 0, 1, 1), c(1, 1, 1, 1))
+      along <- screen_group(c(0.2, 0.8), c(0, 0), c(0, 0))
+      beyond <- screen_group(c(1.2, 1.8), c(0, 0), c(0, 0))
+      expect_gt(ggcube:::pw_compare_pair(square, along, "polygon", "segment"), 0)
+      expect_true(is.na(ggcube:::pw_compare_pair(square, beyond, "polygon", "segment")))
+})
+
+
+test_that("segments between the edges of a non-planar polygon lie on it", {
+      # A warped quadrilateral, and a chord between the midpoints of two edges
+      quad <- cbind(c(-0.5, 0.5, 0.5, -0.5), c(-0.5, -0.5, 0.5, 0.5), c(0, 0.2, 0, 0.2))
+      pl <- ggcube:::polygon_plane(quad)
+      expect_false(pl$planar)
+      chord <- rbind(c(0, -0.5, 0.1), c(0, 0.5, 0.1))
+      inside <- rbind(c(0, -0.4, 0.1), c(0, 0.4, 0.1))
+      expect_equal(ggcube:::coplanar_order(list(pts = quad, plane = pl), list(pts = chord),
+                                           "polygon", "segment"), 1)
+      expect_true(is.na(ggcube:::coplanar_order(list(pts = quad, plane = pl), list(pts = inside),
+                                                "polygon", "segment")))
+})
+
+
+test_that("constraints placing a segment on its polygon outlast others in cycles", {
+      flat <- cbind(c(-0.5, 0.5, 0.5, -0.5), c(-0.5, -0.5, 0.5, 0.5), 0)
+      seg <- rbind(c(-0.2, 0, 0), c(0.2, 0.1, 0))
+      tr_p <- project_cube(flat, proj_o)
+      tr_s <- project_cube(seg, proj_o)
+      res <- do.call(ggcube:::pair_order_cpp,
+                     ggcube:::pair_scene(cbind(tr_p$x, tr_p$y, tr_p$depth),
+                                         cbind(tr_s$x, tr_s$y, tr_s$depth),
+                                         "polygon", "segment", flat, seg,
+                                         eye = ggcube:::eye_in_cube_space(proj_o)))
+      expect_true(res$locked)
+      expect_equal(res$resolved, Inf)
+
+      # In a cycle, a weaker constraint is removed instead
+      e <- edges(c(1, 2, 3), c(2, 3, 1), c(Inf, 0.2, 0.5), locked = TRUE)
+      pruned <- ggcube:::break_cycles(e, 3)
+      expect_true(any(pruned$from == 1 & pruned$to == 2))
+      expect_false(any(pruned$from == 2 & pruned$to == 3))
+})

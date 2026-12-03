@@ -56,7 +56,7 @@ Uses \code{\link[=geom_segment_3d]{geom_segment_3d()}}. Requires \code{x}, \code
 Optional styling: \code{colour}/\code{color}, \code{linewidth}, \code{linetype}, \code{alpha}, and
 \code{arrow}, an arrow specification created by \code{\link[grid:arrow]{grid::arrow()}} or
 \code{\link[=ggarrow_3d]{ggarrow_3d()}}. Closed \code{\link[grid:arrow]{grid::arrow()}} arrowheads are filled with the
-segment colour, unless \code{arrow.fill} is given. When a segment passes through a polygon and is split, its
+segment color, unless \code{arrow.fill} is given. When a segment passes through a polygon and is split, its
 arrowheads stay at the segment's original ends.
 }
 

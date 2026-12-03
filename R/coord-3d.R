@@ -1513,6 +1513,13 @@ process_backfaces <- function(data) {
             data$.backface[data$.two_sided %in% TRUE] <- FALSE
       }
 
+      # Segments lying on a surface take the side of the tile they lie on
+      if (".tile_backface" %in% names(data)) {
+            tile <- !is.na(data$.tile_backface)
+            data$.backface[tile] <- data$.tile_backface[tile]
+            data$.tile_backface <- NULL
+      }
+
       # Apply culling if requested
       if("cull_backfaces" %in% names(data) && data$cull_backfaces[1]) {
             data <- filter(data, !.backface)

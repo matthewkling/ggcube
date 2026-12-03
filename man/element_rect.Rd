@@ -7,7 +7,7 @@
 element_rect(fill = NULL, alpha = NA, ...)
 }
 \arguments{
-\item{fill}{Fill colour for the rectangle.}
+\item{fill}{Fill color for the rectangle.}
 
 \item{alpha}{Transparency level applied to the fill of foreground or
 background panels in \code{coord_3d()}, ranging from 0 (completely
