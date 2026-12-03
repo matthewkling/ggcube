@@ -94,15 +94,18 @@ apply_depth_scaling <- function(coords, strength){
 #'   `"segment"`, `"text"`.
 #' @param rule Polygon fill rule: `"evenodd"` or `"winding"`. Only used
 #'   for polygons with subgroups (holes).
-#' @param arrow Arrow specification for segments, created by [grid::arrow()].
+#' @param arrow Arrow specification for segments, created by [grid::arrow()]
+#'   or [ggarrow_3d()].
 #' @param arrow.fill Fill colour for closed arrowheads on the layer's own
 #'   segments; `NULL` uses each segment's colour.
 #' @param lineend Line end style for segments.
+#' @param view List of the panel's `proj` and `plot_bounds`, used to project
+#'   [ggarrow_3d()] ornaments; NULL to draw them flat.
 #' @return A grid grob.
 #' @keywords internal
 #' @noRd
 render_mixed_grobs <- function(data, rule = "evenodd",
-                               arrow = NULL, arrow.fill = NULL, lineend = "butt") {
+                               arrow = NULL, arrow.fill = NULL, lineend = "butt", view = NULL) {
 
       if (nrow(data) == 0) return(grid::nullGrob())
 
@@ -116,7 +119,7 @@ render_mixed_grobs <- function(data, rule = "evenodd",
 
       if (nrow(runs) == 1) {
             # Single type: fast path
-            return(render_single_type(data, runs$.prim[1], rule, arrow, arrow.fill, lineend))
+            return(render_single_type(data, runs$.prim[1], rule, arrow, arrow.fill, lineend, view))
       }
 
       # Multiple types: render each run, assemble into grobTree
@@ -124,7 +127,7 @@ render_mixed_grobs <- function(data, rule = "evenodd",
       for (i in seq_len(nrow(runs))) {
             run_data <- data[runs$start[i]:runs$end[i], ]
             grobs[[i]] <- render_single_type(run_data, runs$.prim[i],
-                                             rule, arrow, arrow.fill, lineend)
+                                             rule, arrow, arrow.fill, lineend, view)
       }
 
       # Drop nullGrobs
@@ -166,11 +169,11 @@ compute_prim_runs <- function(data) {
 #' Dispatch to the correct renderer for a single primitive type
 #' @keywords internal
 #' @noRd
-render_single_type <- function(data, prim_type, rule, arrow, arrow.fill, lineend) {
+render_single_type <- function(data, prim_type, rule, arrow, arrow.fill, lineend, view = NULL) {
       switch(prim_type,
              polygon = render_polygons(data, rule),
              point   = render_points(data),
-             segment = render_segments(data, arrow, arrow.fill, lineend),
+             segment = render_segments(data, arrow, arrow.fill, lineend, view),
              text    = render_texts(data),
              {
                    warning("Unknown .prim type: ", prim_type, "; skipping")
@@ -485,14 +488,16 @@ render_points <- function(data) {
 #' @param data Segment data with x, y, group, and aesthetic columns.
 #'   Each group must have exactly 2 rows with `point_type` "start"/"end",
 #'   or simply two rows in order.
-#' @param arrow Arrow specification.
-#' @param arrow.fill Fill colour for closed arrowheads; `NULL` uses each
+#' @param arrow Arrow specification, from [grid::arrow()] or [ggarrow_3d()].
+#' @param arrow.fill Fill colour for closed grid arrowheads; `NULL` uses each
 #'   segment's colour.
 #' @param lineend Line end style.
+#' @param view List of the panel's `proj` and `plot_bounds`, used to project
+#'   [ggarrow_3d()] ornaments; NULL to draw them flat.
 #' @return A segmentsGrob.
 #' @keywords internal
 #' @noRd
-render_segments <- function(data, arrow = NULL, arrow.fill = NULL, lineend = "butt") {
+render_segments <- function(data, arrow = NULL, arrow.fill = NULL, lineend = "butt", view = NULL) {
       if (nrow(data) == 0) return(grid::nullGrob())
 
       # Segments are stored as two rows per group: start and end
@@ -521,6 +526,7 @@ render_segments <- function(data, arrow = NULL, arrow.fill = NULL, lineend = "bu
       }
 
       if (nrow(start_rows) == 0) return(grid::nullGrob())
+      if (inherits(arrow, "ggarrow_3d")) return(render_ggarrow_segments(start_rows, end_rows, arrow, view))
 
       lty <- if ("linetype" %in% names(start_rows)) start_rows$linetype else 1
       lty <- rep_len(lty, nrow(start_rows))
@@ -528,20 +534,52 @@ render_segments <- function(data, arrow = NULL, arrow.fill = NULL, lineend = "bu
       ends <- segment_arrow_ends(start_rows, arrow)
       fill <- rep_len(arrow.fill %||% start_rows$colour, nrow(start_rows))
 
+      # Drawn segments, each from a source row: as given, unless arrowheads are
+      # projected as 3D geometry. Then each head has its own size and angle,
+      # but grid gives a line one of each for both ends, so lines with both are
+      # drawn as two halves, one head each.
+      n <- nrow(start_rows)
+      src <- seq_len(n)
+      x0 <- start_rows$x
+      y0 <- start_rows$y
+      x1 <- end_rows$x
+      y1 <- end_rows$y
+      head_length <- head_angle <- NULL
+      sizes <- grid_arrow_sizes(start_rows, end_rows, arrow, view)
+      if (!is.null(sizes)) {
+            both <- ends == "both"
+            src <- rep(seq_len(n), ifelse(both, 2L, 1L))
+            half <- unlist(lapply(seq_len(n), function(k) if (both[k]) 1:2 else 0L))
+            mx <- (x0 + x1) / 2
+            my <- (y0 + y1) / 2
+            x0 <- ifelse(half == 2, mx[src], x0[src])
+            y0 <- ifelse(half == 2, my[src], y0[src])
+            x1 <- ifelse(half == 1, mx[src], x1[src])
+            y1 <- ifelse(half == 1, my[src], y1[src])
+            ends <- ifelse(half == 1, "first", ifelse(half == 2, "last", ends[src]))
+            head_length <- ifelse(ends == "first", sizes$first$length[src], sizes$last$length[src])
+            head_angle <- ifelse(ends == "first", sizes$first$angle[src], sizes$last$angle[src])
+      }
+
       draw <- function(i) {
             k <- i[1]
+            r <- src[i]
             arrow_i <- if (ends[k] == "none") NULL else arrow_with_ends(arrow, ends[k])
+            if (!is.null(arrow_i) && !is.null(head_length)) {
+                  arrow_i$length <- grid::unit(head_length[i], "mm")
+                  arrow_i$angle <- head_angle[i]
+            }
             gp <- grid::gpar(
-                  col = start_rows$colour[i],
-                  lwd = start_rows$linewidth[i] * .pt,
-                  lty = lty[i],
+                  col = start_rows$colour[r],
+                  lwd = start_rows$linewidth[r] * .pt,
+                  lty = lty[r],
                   lineend = lineend,
-                  alpha = ifelse(is.na(start_rows$alpha[i]), 1, start_rows$alpha[i])
+                  alpha = ifelse(is.na(start_rows$alpha[r]), 1, start_rows$alpha[r])
             )
-            if (!is.null(arrow_i)) gp$fill <- fill[i]
+            if (!is.null(arrow_i)) gp$fill <- fill[r]
             grid::segmentsGrob(
-                  x0 = start_rows$x[i], y0 = start_rows$y[i],
-                  x1 = end_rows$x[i], y1 = end_rows$y[i],
+                  x0 = x0[i], y0 = y0[i],
+                  x1 = x1[i], y1 = y1[i],
                   default.units = "npc",
                   arrow = arrow_i,
                   gp = gp

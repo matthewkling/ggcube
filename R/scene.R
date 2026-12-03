@@ -34,8 +34,11 @@ layer_scene_grob <- function(rows, panel_params, finish = identity, render = lis
                              on_top = FALSE, prepare = NULL) {
       if (is.null(rows) || nrow(rows) == 0) return(grid::nullGrob())
       check_on_top(on_top)
+      zoom <- if (is.null(panel_params$fit_bounds)) 1 else
+            diff(panel_params$fit_bounds[1:2]) / diff(panel_params$plot_bounds[1:2])
       grid::gTree(rows = rows, finish = finish, render = render, on_top = on_top, prepare = prepare,
                   proj = panel_params$proj, plot_bounds = panel_params$plot_bounds,
+                  ratios = panel_params$effective_ratios, zoom = zoom,
                   cache = new.env(parent = emptyenv()), cl = "ggcube_layer")
 }
 
@@ -140,7 +143,12 @@ scene_children <- function(layers, cache = NULL) {
                   # The layer's own rows, as it styled them
                   own <- attr(rows, "layer_rows")[[as.character(rows$.layer[sel][1])]]
                   own <- own[match(rows$.key[sel], own$.key), , drop = FALSE]
-                  grobs[[length(grobs) + 1]] <- do.call(render_mixed_grobs, c(list(own), layer$render))
+                  grobs[[length(grobs) + 1]] <- do.call(render_mixed_grobs,
+                                                        c(list(own), layer$render,
+                                                          list(view = list(proj = layer$proj,
+                                                                           plot_bounds = layer$plot_bounds,
+                                                                           ratios = layer$ratios,
+                                                                           zoom = layer$zoom))))
             }
       }
       grobs <- grobs[!vapply(grobs, inherits, logical(1), "null")]

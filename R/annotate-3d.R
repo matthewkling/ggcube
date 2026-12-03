@@ -48,9 +48,9 @@
 #' ## Segment annotations
 #' Uses [geom_segment_3d()]. Requires `x`, `y`, `z`, `xend`, `yend`, `zend`.
 #' Optional styling: `colour`/`color`, `linewidth`, `linetype`, `alpha`, and
-#' `arrow`, an arrow specification created by [grid::arrow()]. Closed
-#' arrowheads are filled with the segment colour, unless `arrow.fill` is
-#' given. When a segment passes through a polygon and is split, its
+#' `arrow`, an arrow specification created by [grid::arrow()] or
+#' [ggarrow_3d()]. Closed [grid::arrow()] arrowheads are filled with the
+#' segment colour, unless `arrow.fill` is given. When a segment passes through a polygon and is split, its
 #' arrowheads stay at the segment's original ends.
 #'
 #' ## Polygon annotations
@@ -165,9 +165,7 @@ annotate_3d <- function(type, ...) {
             if (!type %in% c("segment", "axes")) {
                   rlang::abort("`arrow` applies only to segment and axes annotations.")
             }
-            if (!is.null(params$arrow) && !inherits(params$arrow, "arrow")) {
-                  rlang::abort("`arrow` must be created by `grid::arrow()`.")
-            }
+            check_arrow(params$arrow, params$arrow.fill)
       }
 
       switch(type,

@@ -20,6 +20,7 @@ reference:
   - ramps
   - tones
   - annotate_3d
+  - ggarrow_3d
   - guide_3d
   - cube_theming
   - element_rect

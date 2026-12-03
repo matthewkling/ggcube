@@ -72,10 +72,11 @@ scene instead of being depth-sorted with it, so other geometry never
 hides or cuts it, e.g. to keep labels legible. The layers drawn on top
 are depth-sorted among themselves. Default \code{FALSE}.}
 
-\item{arrow}{Specification for arrow heads, created by \code{\link[=arrow]{arrow()}}.}
+\item{arrow}{Specification for arrow heads, created by \code{\link[=arrow]{arrow()}}, or by
+\code{\link[=ggarrow_3d]{ggarrow_3d()}} for the arrow styles of the ggarrow package.}
 
-\item{arrow.fill}{Fill colour for closed arrowheads. Defaults to the
-segment colour.}
+\item{arrow.fill}{Fill colour for closed arrowheads from \code{\link[=arrow]{arrow()}}. Defaults
+to the segment colour.}
 
 \item{lineend}{Line end style, one of "round", "butt", "square".}
 
@@ -127,7 +128,18 @@ ggplot(data, aes(x, y, z,
                   linewidth = .5) +
   coord_3d()
 
+\dontshow{if (requireNamespace("ggarrow", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+# Arrowheads styled with ggarrow, drawn as 3D geometry
+vectors <- data.frame(xend = c(1, 0, 0, 1), yend = c(0, 1, 0, 1), zend = c(0, 0, 1, 1),
+                      vector = c("x", "y", "z", "x + y + z"))
+ggplot(vectors, aes(0, 0, 0, xend = xend, yend = yend, zend = zend, color = vector)) +
+  geom_segment_3d(linewidth = 1,
+                  arrow = ggarrow_3d(ggarrow::arrow_head_wings(offset = 20, inset = 30),
+                                     length = 0.12)) +
+  coord_3d()
+\dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=geom_path_3d]{geom_path_3d()}} for connected paths.
+\code{\link[=geom_path_3d]{geom_path_3d()}} for connected paths, and \code{\link[=ggarrow_3d]{ggarrow_3d()}} for
+arrowheads styled with ggarrow.
 }
