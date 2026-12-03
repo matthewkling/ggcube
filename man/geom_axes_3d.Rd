@@ -24,11 +24,11 @@ single number. Default \code{0}.}
 axis's high end: a length-3 vector, with \code{NA} or \code{""} to leave an axis
 unlabelled, or \code{NULL} for no labels.}
 
-\item{arrow}{Arrowhead specification created by \code{\link[grid:arrow]{grid::arrow()}}, or \code{NULL}
-for none. The default is a closed 6pt arrowhead.}
+\item{arrow}{Arrowhead specification created by \code{\link[grid:arrow]{grid::arrow()}} or
+\code{\link[=ggarrow_3d]{ggarrow_3d()}}, or \code{NULL} for none. The default is a closed 6pt arrowhead.}
 
-\item{arrow.fill}{Fill colour for closed arrowheads. \code{NULL} (the default)
-uses each axis's colour.}
+\item{arrow.fill}{Fill colour for closed arrowheads from \code{\link[grid:arrow]{grid::arrow()}}.
+\code{NULL} (the default) uses each axis's colour.}
 
 \item{...}{Aesthetics applied as fixed values: \code{colour}, \code{alpha}, and, for
 the lines, \code{linewidth} and \code{linetype}, and for the labels, \code{size},

@@ -39,6 +39,7 @@ Suggests:
     av,
     base64enc,
     geometry,
+    ggarrow,
     gifski,
     gtable,
     knitr,

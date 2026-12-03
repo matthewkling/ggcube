@@ -19,9 +19,10 @@
 #' @inheritParams depth_params
 #' @inheritParams on_top_param
 #' @inheritParams annotate_params
-#' @param arrow Specification for arrow heads, created by [arrow()].
-#' @param arrow.fill Fill colour for closed arrowheads. Defaults to the
-#'   segment colour.
+#' @param arrow Specification for arrow heads, created by [arrow()], or by
+#'   [ggarrow_3d()] for the arrow styles of the ggarrow package.
+#' @param arrow.fill Fill colour for closed arrowheads from [arrow()]. Defaults
+#'   to the segment colour.
 #' @param lineend Line end style, one of "round", "butt", "square".
 #'
 #' @section Aesthetics:
@@ -51,7 +52,18 @@
 #'                   linewidth = .5) +
 #'   coord_3d()
 #'
-#' @seealso [geom_path_3d()] for connected paths.
+#' @examplesIf requireNamespace("ggarrow", quietly = TRUE)
+#' # Arrowheads styled with ggarrow, drawn as 3D geometry
+#' vectors <- data.frame(xend = c(1, 0, 0, 1), yend = c(0, 1, 0, 1), zend = c(0, 0, 1, 1),
+#'                       vector = c("x", "y", "z", "x + y + z"))
+#' ggplot(vectors, aes(0, 0, 0, xend = xend, yend = yend, zend = zend, color = vector)) +
+#'   geom_segment_3d(linewidth = 1,
+#'                   arrow = ggarrow_3d(ggarrow::arrow_head_wings(offset = 20, inset = 30),
+#'                                      length = 0.12)) +
+#'   coord_3d()
+#'
+#' @seealso [geom_path_3d()] for connected paths, and [ggarrow_3d()] for
+#'   arrowheads styled with ggarrow.
 #' @return A `Layer` object that can be added to a ggplot.
 #' @rdname geom_segment_3d
 #' @export
@@ -65,6 +77,7 @@ geom_segment_3d <- function(mapping = NULL, data = NULL,
                             na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "geom_segment_3d")
       check_on_top(on_top)
+      check_arrow(arrow, arrow.fill)
 
       out <- layer(data = data, mapping = mapping, stat = get_proto(stat, "stat"), geom = GeomSegment3D,
                    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
@@ -90,6 +103,7 @@ stat_segment_3d <- function(mapping = NULL, data = NULL,
                             lineend = "butt",
                             na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "stat_segment_3d")
+      check_arrow(arrow, arrow.fill)
 
       layer(data = data, mapping = mapping, stat = StatSegment3D, geom = get_proto(geom, "geom"),
             position = position, show.legend = show.legend, inherit.aes = inherit.aes,
@@ -245,5 +259,5 @@ GeomSegment3D <- ggproto("GeomSegment3D", Geom,
                                                 on_top = on_top)
                          },
 
-                         draw_key = draw_key_path
+                         draw_key = draw_key_path_3d
 )

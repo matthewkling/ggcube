@@ -28,7 +28,7 @@ GeomAxes3D <- ggproto("GeomAxes3D", Geom,
                                              on_top = on_top)
                       },
 
-                      draw_key = draw_key_path
+                      draw_key = draw_key_path_3d
 )
 
 
@@ -107,10 +107,10 @@ axes_rows <- function(data, origin, labels, limits) {
 #' @param labels Labels for the x, y, and z axes, drawn just beyond each
 #'   axis's high end: a length-3 vector, with `NA` or `""` to leave an axis
 #'   unlabelled, or `NULL` for no labels.
-#' @param arrow Arrowhead specification created by [grid::arrow()], or `NULL`
-#'   for none. The default is a closed 6pt arrowhead.
-#' @param arrow.fill Fill colour for closed arrowheads. `NULL` (the default)
-#'   uses each axis's colour.
+#' @param arrow Arrowhead specification created by [grid::arrow()] or
+#'   [ggarrow_3d()], or `NULL` for none. The default is a closed 6pt arrowhead.
+#' @param arrow.fill Fill colour for closed arrowheads from [grid::arrow()].
+#'   `NULL` (the default) uses each axis's colour.
 #' @param ... Aesthetics applied as fixed values: `colour`, `alpha`, and, for
 #'   the lines, `linewidth` and `linetype`, and for the labels, `size`,
 #'   `family`, and `fontface`. Each can have length 1, or length 3 to style
@@ -150,9 +150,7 @@ geom_axes_3d <- function(x = 0, y = 0, z = 0, labels = c("x", "y", "z"),
       if (!is.null(labels) && length(labels) != 3) {
             rlang::abort("`labels` must have length 3 (one per axis), or be `NULL`.")
       }
-      if (!is.null(arrow) && !inherits(arrow, "arrow")) {
-            rlang::abort("`arrow` must be created by `grid::arrow()`, or be `NULL`.")
-      }
+      check_arrow(arrow, arrow.fill)
       check_on_top(on_top)
 
       dots <- list(...)

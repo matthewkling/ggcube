@@ -19,10 +19,11 @@
 #' @inheritParams depth_params
 #' @inheritParams on_top_param
 #' @inheritParams annotate_params
-#' @param arrow Specification for arrow heads, created by [arrow()]. Arrowheads
-#'   are drawn at the ends of each path, not at its interior vertices.
-#' @param arrow.fill Fill colour for closed arrowheads. Defaults to the
-#'   path colour.
+#' @param arrow Specification for arrow heads, created by [arrow()], or by
+#'   [ggarrow_3d()] for the arrow styles of the ggarrow package. Arrowheads are
+#'   drawn at the ends of each path, not at its interior vertices.
+#' @param arrow.fill Fill colour for closed arrowheads from [arrow()]. Defaults
+#'   to the path colour.
 #' @param lineend Line end style, one of "round", "butt", "square".
 #'
 #' @section Aesthetics:
@@ -83,6 +84,7 @@ geom_path_3d <- function(mapping = NULL, data = NULL,
                          na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "geom_path_3d")
       check_on_top(on_top)
+      check_arrow(arrow, arrow.fill)
 
       out <- layer(data = data, mapping = mapping, stat = get_proto(stat, "stat"), geom = GeomSegment3D,
                    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
@@ -108,6 +110,7 @@ stat_path_3d <- function(mapping = NULL, data = NULL,
                          lineend = "butt",
                          na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "stat_path_3d")
+      check_arrow(arrow, arrow.fill)
 
       layer(data = data, mapping = mapping, stat = StatPath3D, geom = get_proto(geom, "geom"),
             position = position, show.legend = show.legend, inherit.aes = inherit.aes,
