@@ -565,6 +565,32 @@ New options:
   the line colour by default, as in ggplot2; previously they were drawn
   hollow.
 
+- New
+  [`ggarrow_3d()`](https://matthewkling.github.io/ggcube/reference/ggarrow_3d.md)
+  draws the arrows of
+  [`geom_segment_3d()`](https://matthewkling.github.io/ggcube/reference/geom_segment_3d.md),
+  [`geom_path_3d()`](https://matthewkling.github.io/ggcube/reference/geom_path_3d.md),
+  [`geom_axes_3d()`](https://matthewkling.github.io/ggcube/reference/geom_axes_3d.md),
+  and segment annotations with the ggarrow package, as an alternative to
+  [`grid::arrow()`](https://rdrr.io/r/grid/arrow.html): any of ggarrow’s
+  head and fins ornaments, with the line and its ornaments drawn as one
+  filled shape. Ornaments are 3D geometry: their `length` is a length in
+  the cube, and they are projected with the plot, so a head covers the
+  same part of its line from any view and under any perspective
+  (`foreshorten = FALSE` draws them flat instead). The shaft tapers with
+  the line’s depth-scaled width. Ornaments stay on the pieces holding a
+  line’s ends where depth sorting splits it. ggarrow is a suggested
+  dependency.
+
+- Arrowheads from [`grid::arrow()`](https://rdrr.io/r/grid/arrow.html)
+  are now drawn as projected 3D geometry, as are
+  [`ggarrow_3d()`](https://matthewkling.github.io/ggcube/reference/ggarrow_3d.md)
+  ornaments: their `length` and `angle` set the head’s size in the cube,
+  at a scale fixed by the size of the device and the cube (not the
+  viewing angle), and it is foreshortened as the line turns toward or
+  away from the viewer and drawn larger nearer the viewer under
+  perspective. They were previously drawn at a fixed size and shape.
+
 - Fixed
   [`geom_path_3d()`](https://matthewkling.github.io/ggcube/reference/geom_path_3d.md)
   drawing arrowheads at every vertex of a path. They are now drawn only

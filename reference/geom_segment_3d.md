@@ -102,11 +102,15 @@ stat_segment_3d(
 - arrow:
 
   Specification for arrow heads, created by
-  [`arrow()`](https://rdrr.io/r/grid/arrow.html).
+  [`arrow()`](https://rdrr.io/r/grid/arrow.html), or by
+  [`ggarrow_3d()`](https://matthewkling.github.io/ggcube/reference/ggarrow_3d.md)
+  for the arrow styles of the ggarrow package.
 
 - arrow.fill:
 
-  Fill colour for closed arrowheads. Defaults to the segment colour.
+  Fill colour for closed arrowheads from
+  [`arrow()`](https://rdrr.io/r/grid/arrow.html). Defaults to the
+  segment colour.
 
 - lineend:
 
@@ -152,7 +156,9 @@ A `Layer` object that can be added to a ggplot.
 ## See also
 
 [`geom_path_3d()`](https://matthewkling.github.io/ggcube/reference/geom_path_3d.md)
-for connected paths.
+for connected paths, and
+[`ggarrow_3d()`](https://matthewkling.github.io/ggcube/reference/ggarrow_3d.md)
+for arrowheads styled with ggarrow.
 
 ## Examples
 
@@ -175,4 +181,13 @@ ggplot(data, aes(x, y, z,
                   linewidth = .5) +
   coord_3d()
 
+
+# Arrowheads styled with ggarrow, drawn as 3D geometry
+vectors <- data.frame(xend = c(1, 0, 0, 1), yend = c(0, 1, 0, 1), zend = c(0, 0, 1, 1),
+                      vector = c("x", "y", "z", "x + y + z"))
+ggplot(vectors, aes(0, 0, 0, xend = xend, yend = yend, zend = zend, color = vector)) +
+  geom_segment_3d(linewidth = 1,
+                  arrow = ggarrow_3d(ggarrow::arrow_head_wings(offset = 20, inset = 30),
+                                     length = 0.12)) +
+  coord_3d()
 ```

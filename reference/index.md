@@ -95,6 +95,8 @@
   **\[experimental\]** : Lighting tones
 - [`annotate_3d()`](https://matthewkling.github.io/ggcube/reference/annotate_3d.md)
   : Create a 3D annotation layer
+- [`ggarrow_3d()`](https://matthewkling.github.io/ggcube/reference/ggarrow_3d.md)
+  : Arrows styled with ggarrow
 - [`guide_colorbar_3d()`](https://matthewkling.github.io/ggcube/reference/guide_3d.md)
   [`guide_legend_3d()`](https://matthewkling.github.io/ggcube/reference/guide_3d.md)
   [`guide_colorsteps_3d()`](https://matthewkling.github.io/ggcube/reference/guide_3d.md)

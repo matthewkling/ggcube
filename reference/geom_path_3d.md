@@ -102,12 +102,16 @@ stat_path_3d(
 - arrow:
 
   Specification for arrow heads, created by
-  [`arrow()`](https://rdrr.io/r/grid/arrow.html). Arrowheads are drawn
-  at the ends of each path, not at its interior vertices.
+  [`arrow()`](https://rdrr.io/r/grid/arrow.html), or by
+  [`ggarrow_3d()`](https://matthewkling.github.io/ggcube/reference/ggarrow_3d.md)
+  for the arrow styles of the ggarrow package. Arrowheads are drawn at
+  the ends of each path, not at its interior vertices.
 
 - arrow.fill:
 
-  Fill colour for closed arrowheads. Defaults to the path colour.
+  Fill colour for closed arrowheads from
+  [`arrow()`](https://rdrr.io/r/grid/arrow.html). Defaults to the path
+  colour.
 
 - lineend:
 

@@ -41,13 +41,15 @@ geom_axes_3d(
 - arrow:
 
   Arrowhead specification created by
-  [`grid::arrow()`](https://rdrr.io/r/grid/arrow.html), or `NULL` for
-  none. The default is a closed 6pt arrowhead.
+  [`grid::arrow()`](https://rdrr.io/r/grid/arrow.html) or
+  [`ggarrow_3d()`](https://matthewkling.github.io/ggcube/reference/ggarrow_3d.md),
+  or `NULL` for none. The default is a closed 6pt arrowhead.
 
 - arrow.fill:
 
-  Fill colour for closed arrowheads. `NULL` (the default) uses each
-  axis's colour.
+  Fill colour for closed arrowheads from
+  [`grid::arrow()`](https://rdrr.io/r/grid/arrow.html). `NULL` (the
+  default) uses each axis's colour.
 
 - ...:
 
