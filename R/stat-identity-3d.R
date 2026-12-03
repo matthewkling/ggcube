@@ -60,7 +60,7 @@ StatIdentity3D <- ggproto("StatIdentity3D", Stat,
 #' This stat performs identity transformation (passes data through unchanged) while
 #' properly handling discrete scales and lighting specifications for 3D coordinate
 #' systems. It also converts group values to hierarchical format to prevent
-#' reordering withing groups during depth sorting.
+#' reordering within groups during depth sorting.
 #'
 #' This stat is primarily intended for use with 3D geoms that need discrete scale
 #' or lighting support, following the same pattern as other ggcube stats.

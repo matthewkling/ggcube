@@ -14,7 +14,7 @@ status](https://www.r-pkg.org/badges/version/ggcube)](https://CRAN.R-project.org
 surfaces, volumes, scatter plots, and complex layered visualizations
 using familiar ggplot2 syntax with `aes(x, y, z)` and `coord_3d()`.
 
-![](man/figures/README-banner.jpg)
+![](https://raw.githubusercontent.com/matthewkling/ggcube/main/man/figures/README-banner.jpg)
 
 The package provides a variety of 3D-specific `geoms` to render
 surfaces, prisms, points, paths, and text in 3D; it also works with some
@@ -358,11 +358,13 @@ p <- ggplot(mammoth, aes(X, Y, Z)) +
       theme(axis.text = element_blank(),
             axis.ticks = element_blank(),
             axis.title = element_blank())
+```
 
+``` r
 animate_3d(p, yaw = c(0, 360), nframes = 72, fps = 8, width = 700, cores = 8)
 ```
 
-<img src="man/figures/README-anim-1.gif" alt="" width="100%" />
+![](https://raw.githubusercontent.com/matthewkling/ggcube/main/man/figures/README-anim-1.gif)
 
 ## Face projection
 

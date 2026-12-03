@@ -106,7 +106,7 @@ NULL
 #' \code{coord_3d()}'s panel rendering and has no effect on other theme
 #' elements.
 #'
-#' @param fill Fill colour for the rectangle.
+#' @param fill Fill color for the rectangle.
 #' @param alpha Transparency level applied to the fill of foreground or
 #'   background panels in \code{coord_3d()}, ranging from 0 (completely
 #'   transparent) to 1 (completely opaque). For \code{panel.foreground}, the

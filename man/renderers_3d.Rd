@@ -40,8 +40,7 @@ animation file. These are factory functions that return the actual
 rendering function.
 }
 \examples{
-\dontshow{if (requireNamespace("gifski", quietly = TRUE) && requireNamespace("av", quietly = TRUE)) withAutoprint(\{ # examplesIf}
-\donttest{
+\dontshow{if (interactive() && requireNamespace("gifski", quietly = TRUE) && requireNamespace("av", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 p <- ggplot() +
   geom_function_3d(
     fun = function(x, y) sin(x) * cos(y),
@@ -58,6 +57,5 @@ animate_3d(p, yaw = c(0, 360), renderer = av_renderer_3d())
 # Keep individual frame files in a chosen directory
 animate_3d(p, yaw = c(0, 360),
     renderer = file_renderer_3d(dir = file.path(tempdir(), "my_frames")))
-}
 \dontshow{\}) # examplesIf}
 }

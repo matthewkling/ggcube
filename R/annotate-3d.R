@@ -50,7 +50,7 @@
 #' Optional styling: `colour`/`color`, `linewidth`, `linetype`, `alpha`, and
 #' `arrow`, an arrow specification created by [grid::arrow()] or
 #' [ggarrow_3d()]. Closed [grid::arrow()] arrowheads are filled with the
-#' segment colour, unless `arrow.fill` is given. When a segment passes through a polygon and is split, its
+#' segment color, unless `arrow.fill` is given. When a segment passes through a polygon and is split, its
 #' arrowheads stay at the segment's original ends.
 #'
 #' ## Polygon annotations

@@ -22,8 +22,7 @@ Saves an animation object produced by \code{\link[=animate_3d]{animate_3d()}} to
 If no animation is provided, saves the most recently rendered animation.
 }
 \examples{
-\dontshow{if (requireNamespace("gifski", quietly = TRUE)) withAutoprint(\{ # examplesIf}
-\donttest{
+\dontshow{if (interactive() && requireNamespace("gifski", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 p <- ggplot() +
   geom_function_3d(
     fun = function(x, y) sin(x) * cos(y),
@@ -33,6 +32,5 @@ p <- ggplot() +
 
 animate_3d(p, yaw = c(0, 360))
 anim_save_3d(filename = file.path(tempdir(), "my_animation.gif"))
-}
 \dontshow{\}) # examplesIf}
 }

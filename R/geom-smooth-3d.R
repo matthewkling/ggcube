@@ -373,7 +373,7 @@ gam_model <- function(){
 #'   aesthetics from the primary smooth layer unless otherwise specified.
 #'   Defaults to `FALSE`.
 #' @param level Level of confidence interval to use (0.95 by default).
-#' @param se_fill Fill colour for confidence interval bands. If `NULL`, inherits from
+#' @param se_fill Fill color for confidence interval bands. If `NULL`, inherits from
 #'   the main surface `fill` aesthetic.
 #' @param se_colour,se_color Color for confidence interval band borders. If `NULL`,
 #'   inherits from the main surface `color` aesthetic.

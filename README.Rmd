@@ -25,7 +25,7 @@ knitr::opts_chunk$set(
 
 **ggcube** lets you build 3D figures using ggplot2. Use it to create 3D surfaces, volumes, scatter plots, and complex layered visualizations using familiar ggplot2 syntax with `aes(x, y, z)` and `coord_3d()`. 
 
-![](man/figures/README-banner.jpg)
+![](https://raw.githubusercontent.com/matthewkling/ggcube/main/man/figures/README-banner.jpg)
 
 The package provides a variety of 3D-specific `geoms` to render surfaces, prisms, points, paths, and text in 3D; it also works with some standard ggplot2 layer functions. All 3D layers in a panel are depth-sorted together, so surfaces, points, lines, and text from different layers occlude each other correctly. You can control plot geometry with 3D projection parameters, apply a range of 3D lighting models, and mix 3D layers with 2D layers rendered on cube faces. Standard ggplot2 features like faceting, themes, scales, and legends work as expected.
 
@@ -279,7 +279,7 @@ ggplot() +
 
 A major limitation of 3D figures is that you can't get a full view of the data from any single angle. One way to mitigate this is by rotating the figure to view the data from different directions. ggcube offers animated rotation via `animate_3d()`, and interactive drag-to-rotate plots via `orbit_3d()`. You can also render a plot from multiple views using `facet_wrap_views()` or `facet_grid_views()`. See the [animation, orbits, and multiple views](https://matthewkling.github.io/ggcube/articles/animation.html) article for details. Here's an example of a rotating gif:
 
-```{r anim, warning = FALSE, message = FALSE}
+```{r anim-data}
 mammoth <- data.frame(do.call(rbind, rjson::fromJSON(
       file = paste0("https://raw.githubusercontent.com/PAIR-code/",
                     "understanding-umap/master/raw_data/mammoth_3d_50k.json")
@@ -294,9 +294,18 @@ p <- ggplot(mammoth, aes(X, Y, Z)) +
       theme(axis.text = element_blank(),
             axis.ticks = element_blank(),
             axis.title = element_blank())
+```
 
+```{r anim, eval = FALSE}
 animate_3d(p, yaw = c(0, 360), nframes = 72, fps = 8, width = 700, cores = 8)
 ```
+
+```{r anim-save, include = FALSE}
+anim <- animate_3d(p, yaw = c(0, 360), nframes = 72, fps = 8, width = 700, cores = 8)
+anim_save_3d(anim, "man/figures/README-anim-1.gif")
+```
+
+![](https://raw.githubusercontent.com/matthewkling/ggcube/main/man/figures/README-anim-1.gif)
 
 
 ## Face projection

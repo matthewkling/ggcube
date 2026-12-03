@@ -21,7 +21,7 @@
 #'
 #' @param shape A plotting symbol in `.flat_shapes`.
 #' @param n Number of vertices for circles.
-#' @return Two-column matrix of outline vertices, centred on the origin.
+#' @return Two-column matrix of outline vertices, centered on the origin.
 #' @keywords internal
 #' @noRd
 flat_shape_outline <- function(shape, n = 32) {
@@ -76,9 +76,9 @@ check_flat_shapes <- function(shape) {
 }
 
 
-#' Points per unit of cube space at the centre of the cube
+#' Points per unit of cube space at the center of the cube
 #'
-#' The drawn length of a short segment through the cube's centre,
+#' The drawn length of a short segment through the cube's center,
 #' perpendicular to the line of sight.
 #'
 #' @param proj,plot_bounds Projection parameters and plot bounds.

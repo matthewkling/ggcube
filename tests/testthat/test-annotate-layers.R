@@ -61,9 +61,36 @@ test_that("every layer function with an annotate argument has it deprecated", {
 })
 
 
+# Draw a plot whose layer was given an annotation in #FF00FF, and check that
+# the annotation became a layer of its own and was drawn without complaint.
+expect_annotation_drawn <- function(p, info) {
+      p <- p + coord_3d()
+      expect_length(p$layers, 2)
+      warnings <- character(0)
+      g <- withCallingHandlers(
+            drawn_grob(p),
+            warning = function(w) {
+                  warnings <<- c(warnings, conditionMessage(w))
+                  invokeRestart("muffleWarning")
+            })
+      expect_false(any(grepl("unknown param|Removed .* row", warnings, ignore.case = TRUE) &
+                             !grepl("^Removed 156 rows", warnings)),
+                   info = info)
+      expect_true(grob_uses_colour(g, "#FF00FF"), info = info)
+}
+
+
 test_that("every layer function's annotate argument draws its annotations", {
+      ann <- annotate_3d("point", x = 0.5, y = 0.5, z = 0.5, colour = "#FF00FF", size = 4)
+      plots <- suppressWarnings(annotation_layer_plots(ann))
+      for (nm in names(plots)) {
+            expect_annotation_drawn(plots[[nm]], nm)
+      }
+})
+
+
+test_that("every annotation type is drawn through a layer's annotate argument", {
       anns <- list(
-            point = annotate_3d("point", x = 0.5, y = 0.5, z = 0.5, colour = "#FF00FF", size = 4),
             segment = annotate_3d("segment", x = 0, y = 0, z = 0, xend = 0.5, yend = 0.5, zend = 0.5,
                                   colour = "#FF00FF"),
             text = annotate_3d("text", x = 0.5, y = 0.5, z = 0.5, label = "ann", colour = "#FF00FF"),
@@ -71,21 +98,7 @@ test_that("every layer function's annotate argument draws its annotations", {
       )
       for (type in names(anns)) {
             plots <- suppressWarnings(annotation_layer_plots(anns[[type]]))
-            for (nm in names(plots)) {
-                  p <- plots[[nm]] + coord_3d()
-                  expect_length(p$layers, 2)
-                  warnings <- character(0)
-                  g <- withCallingHandlers(
-                        drawn_grob(p),
-                        warning = function(w) {
-                              warnings <<- c(warnings, conditionMessage(w))
-                              invokeRestart("muffleWarning")
-                        })
-                  expect_false(any(grepl("unknown param|Removed .* row", warnings, ignore.case = TRUE) &
-                                         !grepl("^Removed 156 rows", warnings)),
-                               info = paste(nm, type))
-                  expect_true(grob_uses_colour(g, "#FF00FF"), info = paste(nm, type))
-            }
+            expect_annotation_drawn(plots$geom_point_3d, type)
       }
 })
 

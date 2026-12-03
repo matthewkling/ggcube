@@ -1383,7 +1383,7 @@ find_pending_light <- function() {
 
 #' Report that plot-level lighting is being replaced
 #'
-#' Mirrors ggplot2's behaviour when a coord or scale replaces an existing one:
+#' Mirrors ggplot2's behavior when a coord or scale replaces an existing one:
 #' a component that is discarded wholesale is worth reporting, since
 #' `+ light(direction = ) + light(mode = )` looks like it accumulates settings
 #' but in fact keeps only the second.

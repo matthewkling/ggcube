@@ -449,7 +449,7 @@ generate_point_elements <- function(data, raw_points,
 #' @param flat If `TRUE`, points placed on a face of the panel by
 #'   [position_on_face()] are drawn as markers lying flat in that face, like
 #'   shadows, rather than as symbols facing the viewer. Flat markers match the
-#'   size of ordinary markers at the centre of the panel, and are drawn in
+#'   size of ordinary markers at the center of the panel, and are drawn in
 #'   true perspective, outlines included, whatever `scale_depth` is. They can be open, solid, or filled circles, squares,
 #'   diamonds, or triangles (shapes 0, 1, 2, 5, 6, and 15 to 25). Points not
 #'   on a face (e.g. with `position_on_face(c("3D", "zmin"))`) are drawn as

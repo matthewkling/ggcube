@@ -139,7 +139,7 @@ arrow_end_values <- function(x, arg, call = rlang::caller_env()) {
 #' Check a layer's arrow arguments
 #'
 #' @param arrow An arrow from [grid::arrow()] or [ggarrow_3d()], or NULL.
-#' @param arrow.fill Fill colour for grid arrowheads, or NULL.
+#' @param arrow.fill Fill color for grid arrowheads, or NULL.
 #' @keywords internal
 #' @noRd
 check_arrow <- function(arrow, arrow.fill = NULL, call = rlang::caller_env()) {

@@ -70,7 +70,7 @@ NULL
 #'
 #' Generic wording for layers whose depth-scaled property is something other
 #' than polygon linewidth. Polygon layers document `scale_depth` through
-#' [polygon_params] instead, which describes the mean-depth behaviour specific
+#' [polygon_params] instead, which describes the mean-depth behavior specific
 #' to them. Keep the two in step when the semantics change.
 #'
 #' @param scale_depth Controls depth-based scaling, drawing closer elements

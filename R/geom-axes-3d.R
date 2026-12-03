@@ -109,8 +109,8 @@ axes_rows <- function(data, origin, labels, limits) {
 #'   unlabelled, or `NULL` for no labels.
 #' @param arrow Arrowhead specification created by [grid::arrow()] or
 #'   [ggarrow_3d()], or `NULL` for none. The default is a closed 6pt arrowhead.
-#' @param arrow.fill Fill colour for closed arrowheads from [grid::arrow()].
-#'   `NULL` (the default) uses each axis's colour.
+#' @param arrow.fill Fill color for closed arrowheads from [grid::arrow()].
+#'   `NULL` (the default) uses each axis's color.
 #' @param ... Aesthetics applied as fixed values: `colour`, `alpha`, and, for
 #'   the lines, `linewidth` and `linetype`, and for the labels, `size`,
 #'   `family`, and `fontface`. Each can have length 1, or length 3 to style

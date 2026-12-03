@@ -113,8 +113,7 @@ Renders an animated GIF or MP4 of a rotating ggplot with \code{\link[=coord_3d]{
 smoothly interpolating rotation angles across frames.
 }
 \examples{
-\dontshow{if (requireNamespace("gifski", quietly = TRUE)) withAutoprint(\{ # examplesIf}
-\donttest{
+\dontshow{if (interactive() && requireNamespace("gifski", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 # Plot to animate. Note `anchor = "camera"` keeps light source from rotating.
 p <- ggplot() +
   geom_function_3d(
@@ -126,21 +125,19 @@ p <- ggplot() +
   theme_void()
 
 # Simple turntable rotation
-# (using small `nframes` to minimize runtime)
-animate_3d(p, yaw = c(-30, 330), nframes = 12)
+animate_3d(p, yaw = c(-30, 330), nframes = 36)
 
 # Multi-segment orbit with pitch change
 animate_3d(p, yaw = c(0, 720), roll = c(-90, 0, -90),
-           nframes = 12, fps = 15)
+           nframes = 36, fps = 15)
 
 # Sweep the light while the camera holds still
 animate_3d(p, light_azimuth = c(0, 360), light_elevation = 30,
-           nframes = 12)
+           nframes = 36)
 
 # Save to file (writes to a temporary path; specify your own to keep it)
-anim <- animate_3d(p, yaw = c(0, 360), nframes = 12)
+anim <- animate_3d(p, yaw = c(0, 360), nframes = 36)
 anim_save_3d(anim, file.path(tempdir(), "rotating_surface.gif"))
-}
 \dontshow{\}) # examplesIf}
 }
 \seealso{

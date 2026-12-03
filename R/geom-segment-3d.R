@@ -21,8 +21,8 @@
 #' @inheritParams annotate_params
 #' @param arrow Specification for arrow heads, created by [arrow()], or by
 #'   [ggarrow_3d()] for the arrow styles of the ggarrow package.
-#' @param arrow.fill Fill colour for closed arrowheads from [arrow()]. Defaults
-#'   to the segment colour.
+#' @param arrow.fill Fill color for closed arrowheads from [arrow()]. Defaults
+#'   to the segment color.
 #' @param lineend Line end style, one of "round", "butt", "square".
 #'
 #' @section Aesthetics:

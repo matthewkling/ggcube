@@ -14,5 +14,8 @@
 ^vignettes/articles$
 ^cran-comments\.md$
 ^CRAN-SUBMISSION$
-^Rplots\.pdf$
+Rplots\.pdf$
 ^dev$
+^man/figures/README-anim-1\.gif$
+^man/figures/README-banner\.jpg$
+^revdep$

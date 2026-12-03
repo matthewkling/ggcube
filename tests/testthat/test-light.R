@@ -258,9 +258,9 @@ test_that("replacing plot-level lighting is reported", {
 
 test_that("the last `+ light()` wins", {
       # Matches ggplot2's convention for repeated components (coords, labs, scales).
-      p <- light_test_plot() + coord_3d() +
-            light(direction = c(1, 0, 0)) +
-            light(direction = c(0, 1, 0))
+      p <- suppressMessages(light_test_plot() + coord_3d() +
+                                  light(direction = c(1, 0, 0)) +
+                                  light(direction = c(0, 1, 0)))
 
       expect_equal(resolved_light(p)$direction, c(0, 1, 0))
 })
@@ -321,7 +321,7 @@ test_that("repeated `+ light()` does not build a self-referential coord", {
       # inherited field lookup then recurses until the C stack overflows. The
       # coord is cloned once and mutated in place thereafter to avoid this.
       p <- light_test_plot() + coord_3d()
-      for (i in 1:25) p <- p + light(direction = c(i, 0, 1))
+      suppressMessages(for (i in 1:25) p <- p + light(direction = c(i, 0, 1)))
 
       co <- p$coordinates
       parent <- get("super", envir = as.environment(co), inherits = FALSE)

@@ -96,8 +96,8 @@ apply_depth_scaling <- function(coords, strength){
 #'   for polygons with subgroups (holes).
 #' @param arrow Arrow specification for segments, created by [grid::arrow()]
 #'   or [ggarrow_3d()].
-#' @param arrow.fill Fill colour for closed arrowheads on the layer's own
-#'   segments; `NULL` uses each segment's colour.
+#' @param arrow.fill Fill color for closed arrowheads on the layer's own
+#'   segments; `NULL` uses each segment's color.
 #' @param lineend Line end style for segments.
 #' @param view List of the panel's `proj` and `plot_bounds`, used to project
 #'   [ggarrow_3d()] ornaments; NULL to draw them flat.
@@ -489,8 +489,8 @@ render_points <- function(data) {
 #'   Each group must have exactly 2 rows with `point_type` "start"/"end",
 #'   or simply two rows in order.
 #' @param arrow Arrow specification, from [grid::arrow()] or [ggarrow_3d()].
-#' @param arrow.fill Fill colour for closed grid arrowheads; `NULL` uses each
-#'   segment's colour.
+#' @param arrow.fill Fill color for closed grid arrowheads; `NULL` uses each
+#'   segment's color.
 #' @param lineend Line end style.
 #' @param view List of the panel's `proj` and `plot_bounds`, used to project
 #'   [ggarrow_3d()] ornaments; NULL to draw them flat.

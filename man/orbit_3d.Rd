@@ -172,8 +172,7 @@ The \code{r} key shows or hides the angle readout (see \code{readout}).
 }
 
 \examples{
-\dontshow{if (requireNamespace("base64enc", quietly = TRUE) && requireNamespace("htmlwidgets", quietly = TRUE)) withAutoprint(\{ # examplesIf}
-\donttest{
+\dontshow{if (interactive() && requireNamespace("base64enc", quietly = TRUE) && requireNamespace("htmlwidgets", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 p <- ggplot(mountain, aes(x, y, z, fill = z)) +
   geom_surface_3d(linewidth = .25) +
   coord_3d(light = light(anchor = "camera",direction = c(1, 1, 0)),
@@ -181,8 +180,8 @@ p <- ggplot(mountain, aes(x, y, z, fill = z)) +
   scale_fill_viridis_c() +
   theme_void()
 
-# 1D drag-to-rotate turntable (small n to minimize runtime)
-orbit_3d(p, yaw = c(360, 0), n = 12)
+# 1D drag-to-rotate turntable
+orbit_3d(p, yaw = c(360, 0), n = 36)
 
 # 2D orbit: drag horizontally to spin (yaw), vertically to tilt (roll)
 # (note you could increase `cores` to speed up compute time)
@@ -195,9 +194,8 @@ orbit_3d(p, light_azimuth = c(0, 360), light_elevation = c(0, 90),
             n = c(12, 4))
 
 # Save to a chosen path
-orbit_3d(p, yaw = c(360, 0), n = 12,
+orbit_3d(p, yaw = c(360, 0), n = 36,
             file = file.path(tempdir(), "surface.html"))
-}
 \dontshow{\}) # examplesIf}
 }
 \seealso{
