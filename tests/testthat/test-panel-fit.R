@@ -125,10 +125,9 @@ test_that("zoom applies on top of the fitted framing", {
       expect_gt(diff(bounds(fits[[3]])[1:2]), diff(bounds(fits[[1]])[1:2]))
 })
 
-test_that("fixed frames are not fitted, and keep a wide margin", {
+test_that("fixed frames without a shared fit are not fitted", {
       fixed <- coord_3d(fixed_bounds = c(-1, 1, -1, 1))
       expect_length(find_grobs(ggplotGrob(mtcars_3d + fixed), "ggcube_panel_fit"), 0)
-      expect_equal(fixed[[2]]$plot.margin, margin(20, 20, 20, 20, "pt"))
 })
 
 # --- View facets ---------------------------------------------------------------
@@ -196,7 +195,7 @@ test_that("view facets leave the plot margin to the theme", {
 })
 
 test_that("coord_3d() leaves the plot margin to the theme", {
-      expect_length(coord_3d(), 1)
+      expect_s3_class(coord_3d(), "Coord3D")
       expect_null((mtcars_3d + coord_3d())$theme$plot.margin)
 })
 
@@ -250,9 +249,11 @@ test_that("every animation frame is drawn at one shared fit, inside the panel", 
       }
 })
 
-test_that("a frame given a shared fit doesn't widen the plot margin", {
-      expect_length(coord_3d(fixed_bounds = c(-1, 1, -1, 1),
-                             frame_fit = list(scale = 0.8, x = 0.1, y = 0.1)), 1)
+test_that("animation frames leave the plot margin to the theme", {
+      f <- frame_setup(mtcars_3d, yaw = -30)
+      frame <- build_frame_plot(f$plot, f$seqs, f$static, f$bounds, 1)
+      expect_s3_class(frame$coordinates, "Coord3D")
+      expect_null(frame$theme$plot.margin)
 })
 
 test_that("frames of a view-faceted plot are fitted by the facet", {

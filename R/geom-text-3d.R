@@ -88,7 +88,8 @@ text_outlines <- function(text,
 #' Creates a specification for camera-facing "billboard" text that will compute
 #' the appropriate facing direction for each label position.
 #'
-#' @param coord Optional objected created by `coord_3d`. If provided, coord
+#' @param coord Optional coordinate system created by [coord_3d()], or a
+#'   plot's `$coordinates`. If provided, coord
 #'   parameters are drawn from this and the `pitch`, `roll`, `yaw`, `dist` arguments
 #'   are ignored.
 #' @param pitch,roll,yaw Rotation angles in degrees, matching the values
@@ -148,10 +149,10 @@ camera_facing <- function(coord = NULL,
       mode <- match.arg(mode)
 
       if(!is.null(coord)){
-            pitch <- coord[[1]]$pitch
-            roll <- coord[[1]]$roll
-            yaw <- coord[[1]]$yaw
-            dist <- coord[[1]]$dist
+            pitch <- coord$pitch
+            roll <- coord$roll
+            yaw <- coord$yaw
+            dist <- coord$dist
       }
 
       # For plane mode, use infinite distance so all labels

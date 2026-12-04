@@ -101,3 +101,39 @@ test_that("coord_3d() warns about arguments it doesn't recognize", {
       expect_no_warning(coord_3d(fixed_bounds = c(0, 1, 0, 1)))
       expect_no_warning(coord_3d(pitch = 10, rotate_labels = FALSE))
 })
+
+
+test_that("coord_3d() returns a coord, as ggplot2's coord functions do", {
+      coord <- coord_3d(yaw = 20)
+      expect_s3_class(coord, "Coord3D")
+      expect_equal(coord$yaw, 20)
+
+      p <- ggplot(mtcars, aes(mpg, wt, qsec)) + geom_point_3d() + coord
+      expect_s3_class(p$coordinates, "Coord3D")
+})
+
+
+test_that("camera_facing() reads its view from a coord, or from a plot's coordinates", {
+      coord <- coord_3d(pitch = 10, roll = -40, yaw = 20, dist = 3)
+      spec <- camera_facing(coord = coord, mode = "point")
+      expect_equal(unlist(spec[c("pitch", "roll", "yaw", "dist")]),
+                   c(pitch = 10, roll = -40, yaw = 20, dist = 3))
+
+      p <- ggplot(mtcars, aes(mpg, wt, qsec)) + geom_point_3d() + coord
+      expect_equal(camera_facing(coord = p$coordinates)$yaw, 20)
+})
+
+
+test_that("polygon text given a coord takes its aspect correction from it", {
+      d <- data.frame(x = c(0, 1), y = c(0, 1), z = c(0, 1), label = c("A", "A"))
+      text_height <- function(...) {
+            ld <- layer_data(ggplot(d, aes(x, y, z, label = label)) +
+                                   geom_text_3d(method = "polygon", facing = "zmax", ...) +
+                                   coord_3d())
+            first <- ld[ld$group == ld$group[1], ]
+            diff(range(first$y))
+      }
+      plain <- text_height()
+      stretched <- text_height(coord = coord_3d(ratio = c(1, 3, 1)))
+      expect_equal(stretched / plain, 3, tolerance = 1e-6)
+})

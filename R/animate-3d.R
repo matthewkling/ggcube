@@ -353,7 +353,7 @@ render_frames_parallel <- function(plot, param_seqs, static_params,
             frame_coord <- do.call(ggcube::coord_3d, frame_coord_args)
 
             frame_plot <- plot
-            frame_plot$coordinates <- frame_coord[[1]]
+            frame_plot$coordinates <- frame_coord
 
             device_fun <- switch(device,
                                  png = grDevices::png,
@@ -410,10 +410,8 @@ build_frame_plot <- function(plot, param_seqs, static_params, global_bounds,
       }
       frame_coord <- do.call(coord_3d, frame_coord_args)
 
-      # coord_3d() returns a list of (ggproto, theme); we only need the
-      # ggproto since the theme is already applied from the original plot.
       frame_plot <- plot
-      frame_plot$coordinates <- frame_coord[[1]]
+      frame_plot$coordinates <- frame_coord
       frame_plot
 }
 

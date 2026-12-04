@@ -54,15 +54,15 @@ test_that("internal_labels takes one placement for both, or a named vector", {
 })
 
 test_that("the default is break labels along the axis and the title at its corner", {
-      expect_equal(coord_3d()[[1]]$internal_labels, list(text = "inward", title = "corner"))
+      expect_equal(coord_3d()$internal_labels, list(text = "inward", title = "corner"))
 })
 
 test_that("title_position is deprecated in favor of internal_labels", {
       lifecycle::expect_deprecated(coord <- coord_3d(title_position = "center"))
-      expect_equal(coord[[1]]$internal_labels, list(text = "inward", title = "inward"))
+      expect_equal(coord$internal_labels, list(text = "inward", title = "inward"))
 
       lifecycle::expect_deprecated(coord <- coord_3d(title_position = "auto"))
-      expect_equal(coord[[1]]$internal_labels, list(text = "inward", title = "corner"))
+      expect_equal(coord$internal_labels, list(text = "inward", title = "corner"))
 
       expect_error(
             suppressWarnings(coord_3d(title_position = "center", internal_labels = "outline")),
@@ -342,7 +342,7 @@ test_that("along the outline, the title leaves the cube more room than at the co
 
 test_that("animation frames keep the plot's internal_labels", {
       coord <- coord_3d(roll = 0, internal_labels = c(text = "outline", title = "inward"))
-      static <- extract_static_coord_params(coord[[1]])
+      static <- extract_static_coord_params(coord)
       frame <- do.call(coord_3d, static)
-      expect_equal(frame[[1]]$internal_labels, list(text = "outline", title = "inward"))
+      expect_equal(frame$internal_labels, list(text = "outline", title = "inward"))
 })

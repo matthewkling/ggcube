@@ -65,22 +65,22 @@ test_that("documented defaults round-trip through the angular parameterization",
 })
 
 test_that("coord_3d(direction =) reproduces the equivalent Euler angles", {
-      by_angles <- coord_3d(pitch = 0, roll = -60, yaw = -30)[[1]]
-      by_vector <- coord_3d(direction = direction(210, 30))[[1]]
+      by_angles <- coord_3d(pitch = 0, roll = -60, yaw = -30)
+      by_vector <- coord_3d(direction = direction(210, 30))
 
       expect_equal(by_vector$pitch, by_angles$pitch)
       expect_equal(by_vector$roll, by_angles$roll)
       expect_equal(by_vector$yaw, by_angles$yaw)
 
       # Magnitude is ignored
-      expect_equal(coord_3d(direction = c(3, 3, 3))[[1]]$yaw,
-                   coord_3d(direction = c(1, 1, 1))[[1]]$yaw)
+      expect_equal(coord_3d(direction = c(3, 3, 3))$yaw,
+                   coord_3d(direction = c(1, 1, 1))$yaw)
 })
 
 test_that("coord_3d(direction =) keeps the z axis pointing up the plot", {
       for (az in seq(0, 315, by = 45)) {
             for (el in c(-60, -15, 0, 35, 70)) {
-                  coord <- coord_3d(direction = direction(az, el))[[1]]
+                  coord <- coord_3d(direction = direction(az, el))
 
                   # Image of the data z axis, which the renderer flips before
                   # rotating. Its horizontal component should vanish and its
@@ -98,7 +98,7 @@ test_that("coord_3d(direction =) places the viewer where asked", {
       # would leave the nearest corner ambiguous.
       for (az in c(30, 75, 210, 300)) {
             for (el in c(-50, 20, 80)) {
-                  coord <- coord_3d(direction = direction(az, el))[[1]]
+                  coord <- coord_3d(direction = direction(az, el))
 
                   # Points further from the viewer project to larger z, so the
                   # nearest corner of the cube is the one in the direction the

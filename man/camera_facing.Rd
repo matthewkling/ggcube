@@ -14,7 +14,8 @@ camera_facing(
 )
 }
 \arguments{
-\item{coord}{Optional objected created by \code{coord_3d}. If provided, coord
+\item{coord}{Optional coordinate system created by \code{\link[=coord_3d]{coord_3d()}}, or a
+plot's \verb{$coordinates}. If provided, coord
 parameters are drawn from this and the \code{pitch}, \code{roll}, \code{yaw}, \code{dist} arguments
 are ignored.}
 

@@ -71,6 +71,7 @@ Changes to default behaviors, which alter the rendering of most lit plots relati
 
 ## Other changes
 
+* `coord_3d()` now returns a coord, like ggplot2's coordinate functions, rather than a list containing one.
 * ggcube now requires ggplot2 4.0.0 or later, and systemfonts 1.2.0 or later.
 * ggcube no longer depends on dplyr, tidyr, purrr, stringr, or magrittr. Layer data computed by ggcube's stats (e.g. from `layer_data()`) are now plain data frames rather than tibbles.
 * Plots draw faster, especially scatter plots with many overlapping points, and animations, whose frames each have less fixed setup.
@@ -92,6 +93,7 @@ Changes to default behaviors, which alter the rendering of most lit plots relati
 
 ## Bug fixes
 
+* `geom_text_3d(method = "polygon")` now uses the `ratio`, `scales`, and view of the `coord` it's given, which were previously ignored. `camera_facing(coord = )` also accepts a plot's `$coordinates`.
 * Missing `z` values in gridded surface data now leave holes in `geom_surface_3d()` and in contour lines. Previously their rows were removed, so the remaining points were no longer recognized as a grid, and Delaunay triangles were drawn across the gap.
 * `geom_polygon_3d()` now lights each polygon using the normal of its own plane, rather than as a tile of a surface `z = f(x, y)`.
 * Plots in which no layer has data now draw an empty cube rather than failing.

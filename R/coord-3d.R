@@ -322,12 +322,7 @@ coord_3d <- function(pitch = 0, roll = -60, yaw = -30,
                        frame_fit = frame_fit
       )
 
-      # Axis furniture is fitted inside the panel when drawn. Animation frames
-      # are fitted all together beforehand and given the result as
-      # `frame_fit`; a fixed frame without one still needs a wide margin for
-      # labels to spill into.
-      if (is.null(fixed_bounds) || !is.null(frame_fit)) return(list(coord))
-      list(coord, theme(plot.margin = margin(20, 20, 20, 20, "pt")))
+      coord
 }
 
 # Depth scaling -----------------------------------------------------------

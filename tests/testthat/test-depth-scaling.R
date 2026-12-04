@@ -134,12 +134,12 @@ test_that("safe_lwd replaces invalid linewidths with the fallback", {
 })
 
 test_that("coord_3d stores a resolved scale_depth vector", {
-      coord <- coord_3d()[[1]]
+      coord <- coord_3d()
 
       expect_named(coord$scale_depth, ggcube_depth_elements)
       expect_true(all(coord$scale_depth == 1))
 
-      subdued <- coord_3d(scale_depth = c(text = 0.4))[[1]]
+      subdued <- coord_3d(scale_depth = c(text = 0.4))
       expect_equal(unname(subdued$scale_depth["text"]), 0.4)
 })
 
