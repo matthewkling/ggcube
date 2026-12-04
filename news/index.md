@@ -277,6 +277,11 @@ plots relative to the prior version:
 
 ### Bug fixes
 
+- Missing `z` values in gridded surface data now leave holes in
+  [`geom_surface_3d()`](https://matthewkling.github.io/ggcube/reference/stat_surface_3d.md)
+  and in contour lines. Previously their rows were removed, so the
+  remaining points were no longer recognized as a grid, and Delaunay
+  triangles were drawn across the gap.
 - [`geom_polygon_3d()`](https://matthewkling.github.io/ggcube/reference/geom_polygon_3d.md)
   now lights each polygon using the normal of its own plane, rather than
   as a tile of a surface `z = f(x, y)`.

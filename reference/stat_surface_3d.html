@@ -228,6 +228,18 @@ get point-level gradient computation; irregular point clouds are passed
 through for Delaunay tessellation by the geom.</p>
     </div>
     <div class="section level2">
+    <h2 id="missing-values">Missing values<a class="anchor" aria-label="anchor" href="#missing-values"></a></h2>
+
+
+<p>Points with a missing <code>z</code> value leave holes in the surface: tiles with a
+missing value at any corner are left out, and contour lines drawn from the
+same data stop at the hole. Points with missing values still count toward
+the grid, so a regular grid with masked values, such as a raster with <code>NA</code>
+cells, is still tiled as a grid. In irregular point data, triangles touching
+a point with a missing value are left out. A warning reports how many points
+had missing values; <code>na.rm = TRUE</code> silences it.</p>
+    </div>
+    <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="geom_isosurface_3d.html">geom_isosurface_3d()</a></code>, <code>geom_surface_3d()</code>, <code><a href="geom_ridgeline_3d.html">geom_ridgeline_3d()</a></code>,
 <code><a href="stat_function_3d.html">stat_function_3d()</a></code>, <code><a href="coord_3d.html">coord_3d()</a></code></p></div>

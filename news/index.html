@@ -150,7 +150,8 @@
 </ul></div>
 <div class="section level3">
 <h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
-<ul><li>
+<ul><li>Missing <code>z</code> values in gridded surface data now leave holes in <code><a href="../reference/stat_surface_3d.html">geom_surface_3d()</a></code> and in contour lines. Previously their rows were removed, so the remaining points were no longer recognized as a grid, and Delaunay triangles were drawn across the gap.</li>
+<li>
 <code><a href="../reference/geom_polygon_3d.html">geom_polygon_3d()</a></code> now lights each polygon using the normal of its own plane, rather than as a tile of a surface <code>z = f(x, y)</code>.</li>
 <li>Plots in which no layer has data now draw an empty cube rather than failing.</li>
 <li>
