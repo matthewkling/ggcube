@@ -80,9 +80,8 @@ get_gridline_axes_for_face <- function(face) {
       return(gridline_axes)
 }
 
-# Face-specific perpendicularity calculation
-calculate_face_perpendicularity_score <- function(edge, face, axis, proj, effective_ratios) {
-      # Get 2D directions for all three axes using cube corners
+# Projected 2D directions of the three axes, from cube-center segments
+project_axis_directions <- function(proj, effective_ratios) {
       axis_directions_2d <- list()
 
       # X-axis direction: from (-0.5, 0, 0) to (0.5, 0, 0)
@@ -111,6 +110,15 @@ calculate_face_perpendicularity_score <- function(edge, face, axis, proj, effect
       )
       z_2d <- transform_3d_standard(z_3d, proj)
       axis_directions_2d$z <- c(z_2d$x[2] - z_2d$x[1], z_2d$y[2] - z_2d$y[1])
+
+      axis_directions_2d
+}
+
+# Face-specific perpendicularity calculation. `axis_directions_2d` is
+# project_axis_directions(), which can be passed in when scoring many edges.
+calculate_face_perpendicularity_score <- function(edge, face, axis, proj, effective_ratios,
+                                                  axis_directions_2d = NULL) {
+      if (is.null(axis_directions_2d)) axis_directions_2d <- project_axis_directions(proj, effective_ratios)
 
       # Get this edge's 2D direction
       edge_dir_2d <- c(edge$p2_2d$x - edge$p1_2d$x, edge$p2_2d$y - edge$p1_2d$y)
@@ -271,24 +279,35 @@ score_edge_face_combinations <- function(combinations, axis, proj, effective_rat
       # Compute max x+y across all projected cube corners for corner score normalization
       max_corner_xy <- max(all_corners_2d$x + all_corners_2d$y)
 
+      # Shared by all combinations: axis directions, and each face's area and
+      # edge's projection, worked out once
+      axis_directions <- project_axis_directions(proj, effective_ratios)
+      face_areas <- list()
+      projected_edges <- list()
+
       # Score each combination
       for (i in seq_along(combinations)) {
             edge <- combinations[[i]]$edge
             face <- combinations[[i]]$face
 
-            # Apply effective ratios scaling to match hull corner scaling
-            p1_scaled <- c(edge$p1[1] * effective_ratios[1],
-                           edge$p1[2] * effective_ratios[2],
-                           edge$p1[3] * effective_ratios[3])
-            p2_scaled <- c(edge$p2[1] * effective_ratios[1],
-                           edge$p2[2] * effective_ratios[2],
-                           edge$p2[3] * effective_ratios[3])
+            edge_key <- paste(c(edge$p1, edge$p2), collapse = " ")
+            if (is.null(projected_edges[[edge_key]])) {
+                  # Apply effective ratios scaling to match hull corner scaling
+                  p1_scaled <- c(edge$p1[1] * effective_ratios[1],
+                                 edge$p1[2] * effective_ratios[2],
+                                 edge$p1[3] * effective_ratios[3])
+                  p2_scaled <- c(edge$p2[1] * effective_ratios[1],
+                                 edge$p2[2] * effective_ratios[2],
+                                 edge$p2[3] * effective_ratios[3])
 
-            # Transform edge endpoints to 2D
-            p1_df <- data.frame(x = p1_scaled[1], y = p1_scaled[2], z = p1_scaled[3])
-            p2_df <- data.frame(x = p2_scaled[1], y = p2_scaled[2], z = p2_scaled[3])
-            p1_2d <- transform_3d_standard(p1_df, proj)
-            p2_2d <- transform_3d_standard(p2_df, proj)
+                  # Transform edge endpoints to 2D
+                  p1_df <- data.frame(x = p1_scaled[1], y = p1_scaled[2], z = p1_scaled[3])
+                  p2_df <- data.frame(x = p2_scaled[1], y = p2_scaled[2], z = p2_scaled[3])
+                  projected_edges[[edge_key]] <- list(p1 = transform_3d_standard(p1_df, proj),
+                                                      p2 = transform_3d_standard(p2_df, proj))
+            }
+            p1_2d <- projected_edges[[edge_key]]$p1
+            p2_2d <- projected_edges[[edge_key]]$p2
 
             # Store 2D points in edge object
             combinations[[i]]$edge$p1_2d <- p1_2d
@@ -300,10 +319,12 @@ score_edge_face_combinations <- function(combinations, axis, proj, effective_rat
             externality <- classify_edge_externality(p1_2d, p2_2d, cube_hull, panels_hull)
 
             # 2. Face-specific perpendicularity score
-            perpendicularity_score <- calculate_face_perpendicularity_score(combinations[[i]]$edge, face, axis, proj, effective_ratios)
+            perpendicularity_score <- calculate_face_perpendicularity_score(combinations[[i]]$edge, face, axis, proj,
+                                                                            effective_ratios, axis_directions)
 
             # 3. Face area score
-            face_area <- calculate_face_area_2d(face, proj, effective_ratios)
+            if (is.null(face_areas[[face]])) face_areas[[face]] <- calculate_face_area_2d(face, proj, effective_ratios)
+            face_area <- face_areas[[face]]
 
             # 4. Depth score (average z of endpoints - lower is better/closer)
             avg_depth <- (p1_2d$z + p2_2d$z) / 2

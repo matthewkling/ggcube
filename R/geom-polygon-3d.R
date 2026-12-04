@@ -208,12 +208,12 @@ geom_polygon_3d <- function(mapping = NULL, data = NULL, stat = StatIdentity3D,
 # force polygons to be convex, to prevent artifacts in surfaces that wrap beyond visible horizon
 drop_nonconvex_vertices <- function(data, force_convex){
       if(!force_convex) return(data)
-      data %>%
-            group_by(group) %>%
-            mutate(simple = n() <= 3,
-                   keep = simple[1] | 1:n() %in% chull(x, y)) %>%
-            ungroup() %>%
-            filter(keep) %>%
-            select(-keep, -simple) %>%
-            return()
+      # Faces of up to three vertices are kept whole; larger ones keep their
+      # convex hull vertices
+      rows <- split(seq_len(nrow(data)), match(data$group, unique(data$group)))
+      keep <- logical(nrow(data))
+      for (i in rows) {
+            keep[i] <- length(i) <= 3 | seq_along(i) %in% chull(data$x[i], data$y[i])
+      }
+      dplyr::as_tibble(data)[keep, ]
 }

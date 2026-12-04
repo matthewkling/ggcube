@@ -1021,36 +1021,40 @@ transform_normals_to_standard <- function(normals, scale_ranges, scales, ratio, 
 }
 
 compute_surface_gradients_from_vertices <- function(data) {
-      # Compute both gradients in one pass using least squares normal equations
-      gradients <- data %>%
-            group_by(group) %>%
-            summarise(
-                  n_pts = n(),
-                  # Sums needed for least squares: z = a*x + b*y + c
-                  sum_x = sum(x), sum_y = sum(y), sum_z = sum(z),
-                  sum_xx = sum(x*x), sum_yy = sum(y*y),
-                  sum_xy = sum(x*y), sum_xz = sum(x*z), sum_yz = sum(y*z),
-                  .groups = "drop"
-            ) %>%
-            mutate(
-                  # Full bivariate plane fit: z = a*x + b*y + c
-                  # Normal equations for centered data
-                  Sxx = n_pts * sum_xx - sum_x^2,
-                  Syy = n_pts * sum_yy - sum_y^2,
-                  Sxy = n_pts * sum_xy - sum_x * sum_y,
-                  Sxz = n_pts * sum_xz - sum_x * sum_z,
-                  Syz = n_pts * sum_yz - sum_y * sum_z,
-                  denom = Sxx * Syy - Sxy^2,
-                  dzdx = ifelse(abs(denom) > 1e-10,
-                                (Syy * Sxz - Sxy * Syz) / denom,
-                                ifelse(abs(Sxx) > 1e-10, Sxz / Sxx, 0)),
-                  dzdy = ifelse(abs(denom) > 1e-10,
-                                (Sxx * Syz - Sxy * Sxz) / denom,
-                                ifelse(abs(Syy) > 1e-10, Syz / Syy, 0))
-            ) %>%
-            select(group, dzdx, dzdy)
+      # Least squares plane fit per face, z = a*x + b*y + c, from the normal
+      # equations. Faces in the order group_by() sorts them.
+      groups <- sorted_groups(data$group)
+      rows <- split(seq_len(nrow(data)), match(data$group, groups))
+      x <- data$x
+      y <- data$y
+      z <- data$z
+      sum_by <- function(v) group_apply(v, rows, sum)
 
-      return(gradients)
+      n_pts <- lengths(rows, use.names = FALSE)
+      sum_x <- sum_by(x)
+      sum_y <- sum_by(y)
+      sum_z <- sum_by(z)
+      sum_xx <- sum_by(x * x)
+      sum_yy <- sum_by(y * y)
+      sum_xy <- sum_by(x * y)
+      sum_xz <- sum_by(x * z)
+      sum_yz <- sum_by(y * z)
+
+      # Normal equations for centered data
+      Sxx <- n_pts * sum_xx - sum_x^2
+      Syy <- n_pts * sum_yy - sum_y^2
+      Sxy <- n_pts * sum_xy - sum_x * sum_y
+      Sxz <- n_pts * sum_xz - sum_x * sum_z
+      Syz <- n_pts * sum_yz - sum_y * sum_z
+      denom <- Sxx * Syy - Sxy^2
+      dzdx <- ifelse(abs(denom) > 1e-10,
+                     (Syy * Sxz - Sxy * Syz) / denom,
+                     ifelse(abs(Sxx) > 1e-10, Sxz / Sxx, 0))
+      dzdy <- ifelse(abs(denom) > 1e-10,
+                     (Sxx * Syz - Sxy * Sxz) / denom,
+                     ifelse(abs(Syy) > 1e-10, Syz / Syy, 0))
+
+      dplyr::tibble(group = groups, dzdx = dzdx, dzdy = dzdy)
 }
 
 

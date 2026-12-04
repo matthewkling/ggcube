@@ -221,6 +221,34 @@ test_that("cycle breaking handles separate cycles independently", {
 })
 
 
+test_that("cycle breaking removes the weakest on-cycle constraint, one at a time", {
+      # Reference: repeatedly remove the weakest constraint joining two members
+      # of a cyclic component (unlocked first, then by strength, `to`, `from`,
+      # and row), recomputing components after each removal
+      reference <- function(e, n) {
+            alive <- rep(TRUE, nrow(e))
+            repeat {
+                  comp <- ggcube:::strongly_connected_components(n, e[alive, ])
+                  size <- tabulate(comp, n)
+                  cand <- which(alive)[comp[e$from[alive]] == comp[e$to[alive]] &
+                                             size[comp[e$from[alive]]] > 1]
+                  if (length(cand) == 0) return(e[alive, ])
+                  o <- order(e$locked[cand], e$strength[cand], e$to[cand], e$from[cand], cand)
+                  alive[cand[o[1]]] <- FALSE
+            }
+      }
+      set.seed(1)
+      for (i in 1:40) {
+            n <- sample(5:30, 1)
+            m <- n * sample(2:6, 1)
+            e <- edges(sample(n, m, TRUE), sample(n, m, TRUE),
+                       sample(c(0.1, 0.5, 1, 2, Inf), m, TRUE), locked = sample(c(TRUE, FALSE), m, TRUE))
+            e <- rbind(e, e[sample(m, 3), ])   # duplicate constraints
+            expect_identical(ggcube:::break_cycles(e, n), reference(e, n))
+      }
+})
+
+
 test_that("strongly_connected_components groups mutually reachable nodes", {
       e <- edges(c(1, 2, 3, 3, 4, 5), c(2, 3, 1, 4, 5, 4))   # cycles {1,2,3} and {4,5}
       comp <- ggcube:::strongly_connected_components(6, e)

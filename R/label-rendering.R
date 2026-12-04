@@ -59,10 +59,27 @@ element_justification <- function(element, default_element) {
       )
 }
 
+# theme_grey() axis elements, the fallbacks for blank elements and unset
+# properties. They depend only on ggplot2, so are worked out once per session.
+theme_grey_axis_elements <- function(axis) {
+      key <- paste0("axis_", axis)
+      if (is.null(theme_grey_cache[[key]])) {
+            default_theme <- theme_gray()
+            theme_grey_cache[[key]] <- list(
+                  text = calc_element(paste0("axis.text.", axis), default_theme),
+                  title = calc_element(paste0("axis.title.", axis), default_theme),
+                  parent_text = calc_element("axis.text", default_theme),
+                  parent_title = calc_element("axis.title", default_theme)
+            )
+      }
+      theme_grey_cache[[key]]
+}
+theme_grey_cache <- new.env(parent = emptyenv())
+
 extract_axis_theme_elements <- function(axis, theme) {
-      default_theme <- theme_gray()
-      default_axis_text <- calc_element(paste0("axis.text.", axis), default_theme)
-      default_axis_title <- calc_element(paste0("axis.title.", axis), default_theme)
+      defaults <- theme_grey_axis_elements(axis)
+      default_axis_text <- defaults$text
+      default_axis_title <- defaults$title
 
       axis_text_theme <- calc_element(paste0("axis.text.", axis), theme)
       axis_title_theme <- calc_element(paste0("axis.title.", axis), theme)
@@ -78,8 +95,8 @@ extract_axis_theme_elements <- function(axis, theme) {
 
       if (axis_text_blank) axis_text_theme <- default_axis_text
       if (axis_title_blank) axis_title_theme <- default_axis_title
-      if (element_is_blank(parent_text_theme)) parent_text_theme <- calc_element("axis.text", default_theme)
-      if (element_is_blank(parent_title_theme)) parent_title_theme <- calc_element("axis.title", default_theme)
+      if (element_is_blank(parent_text_theme)) parent_text_theme <- defaults$parent_text
+      if (element_is_blank(parent_title_theme)) parent_title_theme <- defaults$parent_title
 
       # Handle inheritance logic
       if (identical(axis_title_theme$margin, default_axis_title$margin)) {

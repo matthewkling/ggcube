@@ -18,55 +18,79 @@ make_scale_grid <- function(visible_faces, scale_info, scales = "free", ratio = 
       effective_ratios <- compute_effective_ratios(scale_ranges, scales, ratio)
 
       # Breaks and extents in standard domain
-      vars <- c("x", "y", "z") %>% setNames(., .)
-      breaks <- lapply(vars, function(v) breaks = scale_to_standard(scale_info[[v]]$breaks,
-                                                                    scale_info[[v]]$limits) * effective_ratios[match(v, vars)])
+      vars <- c(x = "x", y = "y", z = "z")
+      breaks <- lapply(vars, function(v) scale_to_standard(scale_info[[v]]$breaks,
+                                                           scale_info[[v]]$limits) * effective_ratios[match(v, vars)])
       extents <- data.frame(x = c(-0.5, 0.5) * effective_ratios[1],
                             y = c(-0.5, 0.5) * effective_ratios[2],
                             z = c(-0.5, 0.5) * effective_ratios[3],
                             end = c("min", "max"))
 
-      grid_data <- map_dfr(visible_faces, function(face){
+      # One block of gridlines per face and break axis: each break, at its
+      # position on the face, running to both ends of the free axis. A break
+      # sharing its position with others is paired with each of them.
+      pieces <- list()
+      for (face in visible_faces) {
             axis <- substr(face, 1, 1)
             end <- substr(face, 2, 4)
-            fixed_val = extents[extents$end == end, axis]
+            fixed_val <- extents[extents$end == end, axis]
             vrs <- setdiff(vars, axis)
-            map_dfr(vrs, function(v){
-
-                  brks <- scale_info[[v]]$breaks
-                  break_value <- brks
-                  if(is.numeric(break_value)){
-                        break_pos <- break_value
-                  }else{
-                        break_pos <- attr(break_value, "pos")
-                  }
-
+            for (v in vrs) {
+                  break_value <- scale_info[[v]]$breaks
+                  break_pos <- if (is.numeric(break_value)) break_value else attr(break_value, "pos")
                   b <- breaks[[v]]
-                  brks <- data.frame(b = b,
-                                     break_value = as.character(break_value),
-                                     break_pos = break_pos)
-
                   vr <- setdiff(vrs, v)
-                  expand_grid(f = fixed_val,
-                              b = b,
-                              e = extents[[vr]]) %>%
-                        left_join(brks, by = join_by(b)) %>%
-                        mutate(endpoint_index = as.integer(factor(e))) %>%
-                        setNames(c(axis, v, vr, names(.)[4:ncol(.)])) %>%
-                        mutate(face = face,
-                               break_axis = v,
-                               free_axis = vr)
-            })
-      }) %>%
-            mutate(group = rep(seq_len(nrow(.) / 2), each = 2)) %>%
-            group_by(group) %>%
-            mutate(start_boundaries = paste0(pmin(face, paste0(free_axis, "min")), "_",
-                                             pmax(face, paste0(free_axis, "min"))),
-                   end_boundaries = paste0(pmin(face, paste0(free_axis, "max")), "_",
-                                           pmax(face, paste0(free_axis, "max")))) %>%
-            ungroup()
+                  e <- extents[[vr]]
 
-      return(grid_data)
+                  key <- match(b, unique(b))
+                  row_b <- rep(seq_along(b), each = length(e))
+                  row_e <- rep(seq_along(e), times = length(b))
+                  matches <- lapply(key[row_b], function(k) which(key == k))
+                  n_match <- lengths(matches)
+                  row_b <- rep(row_b, n_match)
+                  row_e <- rep(row_e, n_match)
+                  matched <- unlist(matches, use.names = FALSE)
+
+                  piece <- list(rep(fixed_val, length(row_b)), b[row_b], e[row_e])
+                  names(piece) <- c(axis, v, vr)
+                  piece$break_value <- as.character(break_value)[matched]
+                  if (!is.null(break_pos)) piece$break_pos <- unname(break_pos)[matched]
+                  piece$endpoint_index <- as.integer(factor(e[row_e]))
+                  piece$face <- rep(face, length(row_b))
+                  piece$break_axis <- rep(v, length(row_b))
+                  piece$free_axis <- rep(vr, length(row_b))
+                  pieces[[length(pieces) + 1]] <- piece
+            }
+      }
+
+      # Stack the blocks, columns in order of first appearance; a column
+      # missing from a block is NA there. Names on break positions (from
+      # named breaks) are kept, as dplyr::bind_rows() keeps them.
+      cols <- unique(unlist(lapply(pieces, names), use.names = FALSE))
+      grid_data <- lapply(setNames(cols, cols), function(col) {
+            parts <- lapply(pieces, function(piece) piece[[col]] %||% rep(NA, length(piece$face)))
+            out <- unlist(parts, use.names = FALSE)
+            if (any(vapply(parts, function(x) !is.null(names(x)), logical(1)))) {
+                  names(out) <- unlist(lapply(parts, function(x) names(x) %||% rep("", length(x))),
+                                       use.names = FALSE)
+            }
+            out
+      })
+      n <- length(grid_data$face)
+      grid_data$group <- rep(seq_len(n / 2), each = 2)
+      if (n > 0) {
+            face <- grid_data$face
+            free_axis <- grid_data$free_axis
+            grid_data$start_boundaries <- paste0(pmin(face, paste0(free_axis, "min")), "_",
+                                                 pmax(face, paste0(free_axis, "min")))
+            grid_data$end_boundaries <- paste0(pmin(face, paste0(free_axis, "max")), "_",
+                                               pmax(face, paste0(free_axis, "max")))
+      } else {
+            grid_data$start_boundaries <- character(0)
+            grid_data$end_boundaries <- character(0)
+      }
+
+      dplyr::as_tibble(grid_data)
 }
 
 # Helper function to determine endpoint preference using boundary information
