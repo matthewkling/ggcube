@@ -214,6 +214,8 @@ compute_grid_point_gradients <- function(data){
 
 compute_irregular_point_gradients <- function(data) {
 
+      rlang::check_installed("geometry", "to draw surfaces from irregular point data.")
+
       # Extract coordinates
       x_vals <- data$x
       y_vals <- data$y
@@ -251,7 +253,7 @@ compute_irregular_point_gradients <- function(data) {
 
             # Plane equation: normal[1]*x + normal[2]*y + normal[3]*z = d
             # Gradient: dz/dx = -normal[1]/normal[3], dz/dy = -normal[2]/normal[3]
-            if (abs(normal[3]) > 1e-10) {
+            if (isTRUE(abs(normal[3]) > 1e-10)) {
                   triangle_dzdx[i] <- -normal[1] / normal[3]
                   triangle_dzdy[i] <- -normal[2] / normal[3]
             } else {
@@ -421,9 +423,12 @@ rect_points_to_tiles <- function(data, grid_type, group_prefix) {
       # regular grid (e.g. data filtered by min_ndensity in stat_density_3d),
       # the left_join leaves NA coordinates at corners that don't exist in the
       # data; removing those tiles preserves the rectangular tiling on the
-      # surviving cells without falling back to Delaunay triangulation.
+      # surviving cells without falling back to Delaunay triangulation. Corners
+      # with a missing z, such as masked cells of a raster, leave holes the
+      # same way.
       incomplete_tiles <- unique(tile_vertices$tile_id[is.na(tile_vertices$x) |
-                                                             is.na(tile_vertices$y)])
+                                                             is.na(tile_vertices$y) |
+                                                             !is.finite(tile_vertices$z)])
       if (length(incomplete_tiles) > 0) {
             tile_vertices <- filter(tile_vertices, !tile_id %in% incomplete_tiles)
             if (nrow(tile_vertices) == 0) {
@@ -492,9 +497,9 @@ delaunay_points_to_tiles <- function(data, group_prefix) {
       all_data <- data
 
       tile_vertices <- lapply(unique(all_data$group), function(i){
-            data <- filter(all_data, group == i)
+            data <- filter(all_data, group == i, is.finite(x), is.finite(y))
 
-            if (nrow(data) < 3) {
+            if (sum(is.finite(data$z)) < 3) {
                   stop("Need at least 3 points for triangulation")
             }
 
@@ -534,6 +539,13 @@ delaunay_points_to_tiles <- function(data, group_prefix) {
                         tri[i, ] <- tri[i, c(1, 3, 2)]
                   }
             }
+
+            # Points with a missing z are triangulated with the rest, so they
+            # hold their place, and the triangles touching them are left out,
+            # leaving a hole rather than a triangle bridging it
+            tri <- tri[rowSums(matrix(!is.finite(data$z[tri]), ncol = 3)) == 0, , drop = FALSE]
+            n_tri <- nrow(tri)
+            if (n_tri == 0) return(NULL)
 
             # Build tile data
             tile_vertices <- data.frame(

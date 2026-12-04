@@ -90,6 +90,7 @@ Changes to default behaviors, which alter the rendering of most lit plots relati
 
 ## Bug fixes
 
+* Missing `z` values in gridded surface data now leave holes in `geom_surface_3d()` and in contour lines. Previously their rows were removed, so the remaining points were no longer recognized as a grid, and Delaunay triangles were drawn across the gap.
 * `geom_polygon_3d()` now lights each polygon using the normal of its own plane, rather than as a tile of a surface `z = f(x, y)`.
 * Plots in which no layer has data now draw an empty cube rather than failing.
 * `light("hard")` now lights back faces that face the light, rather than drawing them black.

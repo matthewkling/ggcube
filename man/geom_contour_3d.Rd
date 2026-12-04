@@ -189,8 +189,9 @@ face with \code{\link[=position_on_face]{position_on_face()}} aren't lit.
 \section{Contour lines}{
 
 A level that falls exactly on an edge between two tiles is drawn once, along
-that edge. Lines aren't drawn along the outer edge of the surface or along
-cuts made by scale limits, so contours running off the surface end there.
+that edge. Lines aren't drawn along the outer edge of the surface, along
+cuts made by scale limits, or around holes left by missing \code{z} values (see
+\code{\link[=stat_surface_3d]{stat_surface_3d()}}), so contours running off the surface end there.
 
 Tiles of a rectangular grid are generally not flat, and on coarse grids of
 strongly curved surfaces they can fold over one another where the surface

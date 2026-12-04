@@ -1,18 +1,36 @@
 # Stat that takes user-provided xyz data, validates it, and computes gradients
 
 StatSurface3D <- ggproto("StatSurface3D", Stat,
-                         required_aes = c("x", "y", "z"),
+                         # `z` is checked in setup_params() rather than required
+                         # here, so that ggplot2 keeps rows with missing z: they
+                         # hold their place in a grid, and leave holes there.
+                         required_aes = c("x", "y"),
+                         optional_aes = "z",
                          default_aes = aes(fill = after_stat(z)),
+
+                         setup_params = function(data, params) {
+                               if (!"z" %in% names(data)) {
+                                     rlang::abort("`stat_surface_3d()` requires the following missing aesthetics: z.",
+                                                  call = NULL)
+                               }
+                               params
+                         },
+
+                         setup_data = function(data, params) {
+                               n_missing <- sum(is.finite(data$x) & is.finite(data$y) & !is.finite(data$z))
+                               if (n_missing > 0 && !isTRUE(params$na.rm)) {
+                                     rlang::warn(paste0(
+                                           "Removed ", n_missing, " point", if (n_missing > 1) "s",
+                                           " with missing `z` values (`stat_surface_3d()`). ",
+                                           "Tiles with a missing corner are left out of the surface."))
+                               }
+                               data
+                         },
 
                          compute_group = function(data, scales, na.rm = FALSE,
                                                   cull_backfaces = FALSE, light = NULL) {
 
-                               # Remove NAs if requested
-                               if (na.rm) {
-                                     data <- data[complete.cases(data[c("x", "y", "z")]), ]
-                               }
-
-                               if (nrow(data) < 3) {
+                               if (sum(is.finite(data$z)) < 3) {
                                      warning("stat_surface_3d requires at least 3 points; returning empty data")
                                      return(data.frame())
                                }
@@ -69,6 +87,15 @@ StatSurface3D <- ggproto("StatSurface3D", Stat,
 #' if `nrow(data) == length(unique(x)) * length(unique(y))`. Regular grids
 #' get point-level gradient computation; irregular point clouds are passed
 #' through for Delaunay tessellation by the geom.
+#'
+#' @section Missing values:
+#' Points with a missing `z` value leave holes in the surface: tiles with a
+#' missing value at any corner are left out, and contour lines drawn from the
+#' same data stop at the hole. Points with missing values still count toward
+#' the grid, so a regular grid with masked values, such as a raster with `NA`
+#' cells, is still tiled as a grid. In irregular point data, triangles touching
+#' a point with a missing value are left out. A warning reports how many points
+#' had missing values; `na.rm = TRUE` silences it.
 #'
 #' @examples
 

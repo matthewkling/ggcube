@@ -135,6 +135,17 @@ get point-level gradient computation; irregular point clouds are passed
 through for Delaunay tessellation by the geom.
 }
 
+\section{Missing values}{
+
+Points with a missing \code{z} value leave holes in the surface: tiles with a
+missing value at any corner are left out, and contour lines drawn from the
+same data stop at the hole. Points with missing values still count toward
+the grid, so a regular grid with masked values, such as a raster with \code{NA}
+cells, is still tiled as a grid. In irregular point data, triangles touching
+a point with a missing value are left out. A warning reports how many points
+had missing values; \code{na.rm = TRUE} silences it.
+}
+
 \examples{
 # Regular grid data ------------------------------------------
 
