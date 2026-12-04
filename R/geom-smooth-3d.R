@@ -89,8 +89,7 @@ StatSmooth3D <- ggproto("StatSmooth3D", Stat,
                               polys$se <- predictions$se
 
                               # Create surfaces for each level
-                              surfaces <- surface_types %>%
-                                    lapply(function(surface_type, data = polys) {
+                              surfaces <- lapply(surface_types, function(surface_type, data = polys) {
                                           data$level <- factor(surface_type,
                                                                levels = c("upper", "fitted", "lower"),
                                                                labels = c(paste0("upper ", level*100, "% CI"),
@@ -117,15 +116,13 @@ StatSmooth3D <- ggproto("StatSmooth3D", Stat,
                                           }
 
                                           return(data)
-                                    }) %>%
-                                    bind_rows()
+                                    })
+                              surfaces <- bind_rows(surfaces)
 
                               # Add computed variables and light info
-                              surfaces <- surfaces %>%
-                                    compute_surface_vars() %>%
-                                    average_aesthetics() %>%
-                                    mutate(cull_backfaces = cull_backfaces) %>%
-                                    attach_light(light)
+                              surfaces <- average_aesthetics(compute_surface_vars(surfaces))
+                              surfaces$cull_backfaces <- rep(cull_backfaces, length.out = nrow(surfaces))
+                              surfaces <- attach_light(surfaces, light)
 
                               # Optionally append residual lines connecting points to surface
                               if (residuals) {
@@ -200,20 +197,20 @@ clip_polys_to_chull <- function(d, point_data){
       hull_ind <- grDevices::chull(point_data[, c("x", "y")])
       hull <- as.matrix(point_data[hull_ind, c("x", "y")])
 
-      d <- d %>%
-            group_by(group) %>%
-            reframe(poly = bind_cols(polyclip::polyclip(A = list(x = x, y = y),
-                                                        B = list(x = hull[,1], y = hull[,2])))) %>%
-            mutate(.vertex_order = 1:n()) %>%
-            ungroup()
-
-      xy <- d[[2]]
-      colnames(xy) <- c("x", "y")
-      d <- d %>% select(group) %>% bind_cols(xy, .)
-      d <- d %>%
-            group_by(group) %>%
-            mutate(.vertex_order = 1:n()) %>%
-            ungroup()
+      # Each polygon (in the order group_by() sorts them) clipped to the hull;
+      # polygons outside it are dropped
+      groups <- sorted_groups(d$group)
+      rows <- split(seq_len(nrow(d)), match(d$group, groups))
+      clipped <- lapply(seq_along(groups), function(k) {
+            i <- rows[[k]]
+            p <- polyclip::polyclip(A = list(x = d$x[i], y = d$y[i]),
+                                    B = list(x = hull[,1], y = hull[,2]))
+            if (length(p) == 0) return(NULL)
+            if (length(p) > 1) stop("Clipping a polygon to the data's hull gave more than one piece")
+            data.frame(x = p[[1]]$x, y = p[[1]]$y, group = groups[k],
+                       .vertex_order = seq_along(p[[1]]$x))
+      })
+      bind_rows(clipped)
 }
 
 #' Fit and predict with 3D smoothing models

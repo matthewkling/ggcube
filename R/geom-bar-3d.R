@@ -88,11 +88,9 @@ StatBar3D <- ggproto("StatBar3D", Stat,
                                  ))
                            }
 
-                           col_faces %>%
-                                 average_aesthetics() %>%
-                                 mutate(cull_backfaces = cull_backfaces) %>%
-                                 attach_light(light) %>%
-                                 return()
+                           col_faces <- average_aesthetics(col_faces)
+                           col_faces$cull_backfaces <- rep(cull_backfaces, length.out = nrow(col_faces))
+                           attach_light(col_faces, light)
                      }
 )
 
@@ -173,9 +171,7 @@ create_bar_cols <- function(data, x_spacing, y_spacing, width, selected_faces) {
 compute_count_2d <- function(data, drop = TRUE) {
 
       # Aggregate counts
-      agg <- data %>%
-            group_by(x, y) %>%
-            summarise(count = sum(weight), .groups = "drop")
+      agg <- sum_by_group(data, c("x", "y"), "weight", "count")
 
       # Expand to all combinations if drop = FALSE
       if (!drop) {
@@ -192,8 +188,7 @@ compute_count_2d <- function(data, drop = TRUE) {
       agg$bin_area <- 1
 
       # preserve aesthetics (e.g. fill, color) mapped to x or y
-      agg <- data %>% select(-weight, -group) %>% distinct() %>%
-            left_join(agg, ., by = join_by(x, y))
+      agg <- left_join(agg, distinct_rows(data[setdiff(names(data), c("weight", "group"))]), by = c("x", "y"))
 
       return(agg)
 }
@@ -236,10 +231,8 @@ compute_bin_2d <- function(data, bins, binwidth, drop = TRUE) {
       y_centers <- (y_breaks[-length(y_breaks)] + y_breaks[-1]) / 2
 
       # Aggregate counts
-      agg <- data %>%
-            filter(!is.na(x_bin), !is.na(y_bin)) %>%
-            group_by(x_bin, y_bin) %>%
-            summarise(count = sum(weight), .groups = "drop")
+      agg <- sum_by_group(slice_rows(data, !is.na(data$x_bin) & !is.na(data$y_bin)),
+                          c("x_bin", "y_bin"), "weight", "count")
 
       # Expand to all bins if drop = FALSE
       if (!drop) {
@@ -257,7 +250,7 @@ compute_bin_2d <- function(data, bins, binwidth, drop = TRUE) {
       agg$bin_area <- bin_area
 
       # Clean up
-      agg <- agg %>% select(-x_bin, -y_bin)
+      agg <- agg[setdiff(names(agg), c("x_bin", "y_bin"))]
 
       return(agg)
 }
@@ -305,10 +298,7 @@ compute_bin_mixed <- function(data, bins, binwidth, drop = TRUE, x_discrete) {
       data$cont_bin <- cut(data[[cont_var]], breaks = cont_breaks, include.lowest = TRUE, labels = FALSE)
 
       # Aggregate counts
-      agg <- data %>%
-            filter(!is.na(cont_bin)) %>%
-            group_by(across(all_of(disc_var)), cont_bin) %>%
-            summarise(count = sum(weight), .groups = "drop")
+      agg <- sum_by_group(slice_rows(data, !is.na(data$cont_bin)), c(disc_var, "cont_bin"), "weight", "count")
 
       # Expand to all combinations if drop = FALSE
       if (!drop) {
@@ -329,16 +319,11 @@ compute_bin_mixed <- function(data, bins, binwidth, drop = TRUE, x_discrete) {
       agg$bin_area <- cont_width
 
       # Clean up
-      agg <- agg %>% select(-cont_bin)
+      agg <- agg[setdiff(names(agg), "cont_bin")]
 
       # preserve any aesthetics (e.g. fill, color) mapped to discrete x/y var
-      if(cont_var == "x"){
-            agg <- data %>% select(-x, -weight, -cont_bin) %>% distinct() %>%
-                  left_join(agg, ., by = join_by(y))
-      }else{
-            agg <- data %>% select(-y, -weight, -cont_bin) %>% distinct() %>%
-                  left_join(agg, ., by = join_by(x))
-      }
+      aesthetics <- distinct_rows(data[setdiff(names(data), c(cont_var, "weight", "cont_bin"))])
+      agg <- left_join(agg, aesthetics, by = disc_var)
 
       return(agg)
 }
@@ -354,13 +339,10 @@ compute_bar_stats <- function(agg_data) {
 
       n <- sum(agg_data$count)
 
-      agg_data <- agg_data %>%
-            mutate(
-                  proportion = count / n,
-                  ncount = count / max(count, na.rm = TRUE),
-                  density = count / (n * bin_area),
-                  ndensity = density / max(density, na.rm = TRUE)
-            )
+      agg_data$proportion <- agg_data$count / n
+      agg_data$ncount <- agg_data$count / max(agg_data$count, na.rm = TRUE)
+      agg_data$density <- agg_data$count / (n * agg_data$bin_area)
+      agg_data$ndensity <- agg_data$density / max(agg_data$density, na.rm = TRUE)
 
       # Handle edge cases where max is 0 or n is 0
       agg_data$ncount[is.nan(agg_data$ncount)] <- 0

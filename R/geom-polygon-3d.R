@@ -215,5 +215,5 @@ drop_nonconvex_vertices <- function(data, force_convex){
       for (i in rows) {
             keep[i] <- length(i) <= 3 | seq_along(i) %in% chull(data$x[i], data$y[i])
       }
-      dplyr::as_tibble(data)[keep, ]
+      slice_rows(data, keep)
 }

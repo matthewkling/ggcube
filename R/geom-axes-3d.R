@@ -81,7 +81,7 @@ axes_rows <- function(data, origin, labels, limits) {
                   rows <- c(rows, list(cbind(txt, style)))
             }
       }
-      rows <- dplyr::bind_rows(rows)
+      rows <- bind_rows(rows)
       rownames(rows) <- NULL
       rows
 }

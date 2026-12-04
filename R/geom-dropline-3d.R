@@ -52,7 +52,7 @@ dropline_rows <- function(data, faces) {
             d$segment_id <- rep(seq_len(n) + (f - 1) * n, 2)
             d
       })
-      rows <- dplyr::bind_rows(rows)
+      rows <- bind_rows(rows)
       rows$.prim <- "segment"
       rownames(rows) <- NULL
       rows

@@ -858,8 +858,8 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                          result <- transform_3d_standard(data, panel_params$proj)
 
                          # Combine transformed coordinates and additional variables
-                         result <- bind_cols(select(result, x, y, z, depth, depth_scale),
-                                             select(data, -x, -y, -z))
+                         result <- bind_cols(result[c("x", "y", "z", "depth", "depth_scale")],
+                                             data[setdiff(names(data), c("x", "y", "z"))])
 
                          # Retain standardized cube-space coordinates for exact
                          # 3D geometry during depth sorting (dropped by sort_by_depth)
@@ -1386,16 +1386,13 @@ get_scale_info <- function(scale_obj, expand = TRUE, axis_name = NULL) {
 project_to_face <- function(data, data_std, proj, effective_ratios = c(1, 1, 1)){
       if(! "project_to_face" %in% names(data) || all(is.na(data$project_to_face))) return(data_std)
       face_extent <- setNames(effective_ratios * 0.5, c("x", "y", "z"))
-      data_std %>%
-            mutate(face = data$project_to_face,
-                   depth_3d = transform_3d_standard(data_std, proj)$depth,
-                   axis = substr(face, 1, 1),
-                   value = ifelse(substr(face, 2, 4) == "min", -1, 1) *
-                         face_extent[axis],
-                   x = ifelse(is.na(face) | axis != "x", x, value),
-                   y = ifelse(is.na(face) | axis != "y", y, value),
-                   z = ifelse(is.na(face) | axis != "z", z, value)) %>%
-            select(x, y, z, depth_3d)
+      face <- data$project_to_face
+      axis <- substr(face, 1, 1)
+      value <- ifelse(substr(face, 2, 4) == "min", -1, 1) * face_extent[axis]
+      new_data_frame(list(x = ifelse(is.na(face) | axis != "x", data_std$x, value),
+                          y = ifelse(is.na(face) | axis != "y", data_std$y, value),
+                          z = ifelse(is.na(face) | axis != "z", data_std$z, value),
+                          depth_3d = transform_3d_standard(data_std, proj)$depth))
 }
 
 
@@ -1409,8 +1406,8 @@ project_to_face <- function(data, data_std, proj, effective_ratios = c(1, 1, 1))
 points_to_circles <- function(data, data_std, effective_ratios = c(1, 1, 1)) {
 
       # Keep std coords and all other vars
-      d <- bind_cols(select(data, -x, -y, -z),
-                     select(data_std, x, y, z))
+      d <- bind_cols(data[setdiff(names(data), c("x", "y", "z"))],
+                     data_std[c("x", "y", "z")])
       if("depth_3d" %in% names(data_std)) d$depth_3d <- data_std$depth_3d
 
       # Check if we have any ref_circle elements
@@ -1418,19 +1415,21 @@ points_to_circles <- function(data, data_std, effective_ratios = c(1, 1, 1)) {
             return(d)
       }
 
-      result <- filter(d, element_type == "ref_circle") %>%
-            rowwise() %>%
-            reframe(generate_circle_vertices(x, y, z, project_to_face,
-                                             ref_circle_radius, ref_circle_vertices,
-                                             effective_ratios),
-                    vertex_order = 1:ref_circle_vertices,
-                    group = group) %>%
-            full_join(select(filter(d, element_type == "ref_circle"), -x, -y, -z),
-                      by = join_by(group)) %>%
-            arrange(group, vertex_order) %>%
-            bind_rows(filter(d, element_type != "ref_circle"))
+      circles <- slice_rows(d, d$element_type == "ref_circle")
+      vertices <- bind_rows(lapply(seq_len(nrow(circles)), function(i) {
+            v <- generate_circle_vertices(circles$x[i], circles$y[i], circles$z[i],
+                                          circles$project_to_face[i],
+                                          circles$ref_circle_radius[i],
+                                          circles$ref_circle_vertices[i],
+                                          effective_ratios)
+            v$vertex_order <- seq_len(circles$ref_circle_vertices[i])
+            v$group <- rep(circles$group[i], nrow(v))
+            v
+      }))
+      vertices <- left_join(vertices, circles[setdiff(names(circles), c("x", "y", "z"))], by = "group")
+      vertices <- slice_rows(vertices, order_rows(vertices$group, vertices$vertex_order))
 
-      return(result)
+      bind_rows(list(vertices, slice_rows(d, d$element_type != "ref_circle")))
 }
 
 #' Generate circle vertices in 3D space for a given face
@@ -1505,21 +1504,23 @@ process_backfaces <- function(data) {
             # For data with subgroups (e.g. text with holes), compute signed area
             # per subgroup to avoid cross-contour stitching artifacts from lead()
             # wrapping across contour boundaries, then sum per group.
-            group_areas <- data %>%
-                  mutate(y = y*1000, x = x*1000) %>%
-                  group_by(group, .subgroup) %>%
-                  summarise(.area = sum(x * lead(y, default = first(y)) -
-                                              lead(x, default = first(x)) * y),
-                            .groups = "drop") %>%
-                  group_by(group) %>%
-                  summarise(.backface = sum(.area) < 0,
-                            .area = sum(.area)) %>%
-                  ungroup()
-            data <- left_join(data, group_areas, by = "group")
+            # Subgroups are ordered by group, then subgroup
+            groups <- sorted_groups(data$group)
+            subgroups <- sorted_groups(data$.subgroup)
+            gi <- match(data$group, groups)
+            sub <- (gi - 1) * length(subgroups) + match(data$.subgroup, subgroups)
+            subs <- sort(unique(sub))
+            si <- match(sub, subs)
+            x <- data$x * 1000
+            y <- data$y * 1000
+            nxt <- next_in_group(si)
+            sub_area <- group_apply(x * y[nxt] - x[nxt] * y, split(seq_along(si), si), sum)
+            sub_group <- (subs - 1) %/% length(subgroups) + 1
+            area <- group_apply(sub_area, split(seq_along(subs), sub_group), sum)
+            data$.backface <- (area < 0)[gi]
+            data$.area <- area[gi]
       } else {
-            # Standard case: signed area over whole group (returning a tibble,
-            # as grouping with dplyr did)
-            data <- dplyr::as_tibble(data)
+            # Standard case: signed area over whole group
             g <- match(data$group, unique(data$group))
             nxt <- next_in_group(g)
             area <- group_apply(data$x * data$y[nxt] - data$x[nxt] * data$y,
@@ -1542,7 +1543,7 @@ process_backfaces <- function(data) {
 
       # Apply culling if requested
       if("cull_backfaces" %in% names(data) && data$cull_backfaces[1]) {
-            data <- filter(data, !.backface)
+            data <- slice_rows(data, !data$.backface)
       }
 
       # Apply lighting effects if present
@@ -1552,11 +1553,12 @@ process_backfaces <- function(data) {
             off <- data$lighting_spec[[1]]$backface_offset %||% 0
             if((scl != 1 || off != 0) &&
                !inherits(data$lighting_spec[[1]]$tone, "ggcube_tone_normals")) {
-                  data <- mutate(data, light = ifelse(.backface, light * scl + off, light))
+                  data$light <- ifelse(data$.backface, data$light * scl + off, data$light)
             }
       }
 
-      return(select(data, -.backface))
+      data$.backface <- NULL
+      return(data)
 }
 
 

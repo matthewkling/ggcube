@@ -265,8 +265,8 @@ tiles <- list(
       },
 
       layers = function(){
-            d <- expand_grid(lon = 1:50, lat = 1:50, time = 1:8) %>%
-                  mutate(value = sin(lon * lat * time / 500) + sin(time+4))
+            d <- expand.grid(time = 1:8, lat = 1:50, lon = 1:50)[c("lon", "lat", "time")]
+            d$value <- sin(d$lon * d$lat * d$time / 500) + sin(d$time + 4)
 
             palette <- c("black", "darkblue", "red", "yellow")
 

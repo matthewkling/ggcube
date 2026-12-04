@@ -77,7 +77,7 @@ plane_rows <- function(data, limits) {
             data.frame(x = verts[, 1], y = verts[, 2], z = verts[, 3],
                        group = sprintf("plane__%06d", k), .row = k)
       })
-      rows <- dplyr::bind_rows(polys)
+      rows <- bind_rows(polys)
       if (nrow(rows) == 0) return(data.frame())
 
       style <- data[rows$.row, setdiff(names(data), c("x", "y", "z", "group", "a", "b", "c", "d")),

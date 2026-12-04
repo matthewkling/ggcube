@@ -37,11 +37,9 @@ StatVoxel3D <- ggproto("StatVoxel3D", Stat,
                            # Create voxels
                            voxel_faces <- create_voxels(data, x_spacing, y_spacing, z_spacing, width, selected_faces)
 
-                           voxel_faces %>%
-                                 average_aesthetics() %>%
-                                 mutate(cull_backfaces = cull_backfaces) %>%
-                                 attach_light(light) %>%
-                                 return()
+                           voxel_faces <- average_aesthetics(voxel_faces)
+                           voxel_faces$cull_backfaces <- rep(cull_backfaces, length.out = nrow(voxel_faces))
+                           attach_light(voxel_faces, light)
                      }
 )
 

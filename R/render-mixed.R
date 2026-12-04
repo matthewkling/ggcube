@@ -168,14 +168,32 @@ compute_prim_runs <- function(data) {
 #' `[.data.frame`'s overhead per call dominates the time spent on them.
 #'
 #' @param data A data frame.
-#' @param i Row indices.
+#' @param i Row indices, or a logical vector.
 #' @return A data frame of those rows, with automatic row names.
 #' @keywords internal
 #' @noRd
 slice_rows <- function(data, i) {
-      out <- lapply(data, `[`, i)
+      if (is.logical(i)) i <- which(i)
+      out <- lapply(data, slice_vector, i)
       attr(out, "row.names") <- .set_row_names(length(i))
       class(out) <- "data.frame"
+      out
+}
+
+
+#' Elements of a vector, keeping its other attributes
+#'
+#' `[` keeps names and the attributes of classed vectors, but drops other
+#' attributes of plain vectors, such as the `"n"` ggplot2 sets on `group`.
+#' @keywords internal
+#' @noRd
+slice_vector <- function(v, i) {
+      out <- v[i]
+      if (!is.object(v) && is.null(dim(v))) {
+            a <- attributes(v)
+            a$names <- NULL
+            if (length(a)) attributes(out) <- c(attributes(out), a)
+      }
       out
 }
 

@@ -819,7 +819,7 @@ compute_light_in_coord <- function(data, standardized_coords, scale_ranges, scal
                   rest <- compute_light_in_coord(data[!two_sided, , drop = FALSE],
                                                  standardized_coords[!two_sided, , drop = FALSE],
                                                  scale_ranges, scales, ratio, proj)
-                  out <- bind_rows(rest, lit)
+                  out <- bind_rows(list(rest, lit))
                   return(out[order(c(which(!two_sided), which(two_sided))), , drop = FALSE])
             }
       }
@@ -847,9 +847,7 @@ compute_light_in_coord <- function(data, standardized_coords, scale_ranges, scal
 
       # Get unique faces for normal/lighting computation
       # One row per face, in the order group_by() sorts them
-      first <- which(!duplicated(poly_data$group))
-      first <- first[order(poly_data$group[first], method = "radix", na.last = TRUE)]
-      faces <- dplyr::as_tibble(poly_data[first, , drop = FALSE])
+      faces <- slice_rows(poly_data, first_of_groups(poly_data$group))
 
       # Compute normals based on data type
       has_precomputed_normals <- all(c("normal_x", "normal_y", "normal_z") %in% names(faces))
@@ -917,7 +915,7 @@ compute_light_in_coord <- function(data, standardized_coords, scale_ranges, scal
       poly_data$z <- data$z[poly_mask]
 
       # Merge face-level lighting vars back into vertex-level polygon data
-      poly_data <- left_join(poly_data, faces, by = join_by(group))
+      poly_data <- left_join(poly_data, faces, by = "group")
 
       # Record on the layer's lighting specification the light direction used
       # by normal-based tones, for blending colors at draw time
@@ -930,7 +928,7 @@ compute_light_in_coord <- function(data, standardized_coords, scale_ranges, scal
       }
 
       non_poly_data <- data[!poly_mask, , drop = FALSE]
-      bind_rows(poly_data, non_poly_data)[order(c(which(poly_mask), which(!poly_mask))), ]
+      bind_rows(list(poly_data, non_poly_data))[order(c(which(poly_mask), which(!poly_mask))), ]
 }
 
 
@@ -1054,7 +1052,7 @@ compute_surface_gradients_from_vertices <- function(data) {
                      (Sxx * Syz - Sxy * Sxz) / denom,
                      ifelse(abs(Syy) > 1e-10, Syz / Syy, 0))
 
-      dplyr::tibble(group = groups, dzdx = dzdx, dzdy = dzdy)
+      new_data_frame(list(group = groups, dzdx = dzdx, dzdy = dzdy))
 }
 
 
@@ -1080,7 +1078,7 @@ light_two_sided_polygons <- function(data, standardized_coords, light,
       poly_data$y <- standardized_coords$y
       poly_data$z <- standardized_coords$z
 
-      faces <- poly_data %>% group_by(group) %>% slice(1) %>% ungroup()
+      faces <- slice_rows(poly_data, first_of_groups(poly_data$group))
       face_centers <- calculate_face_centers(poly_data)
       eye <- eye_in_cube_space(proj)
 
@@ -1103,7 +1101,7 @@ light_two_sided_polygons <- function(data, standardized_coords, light,
       }
 
       out <- data[, !names(data) %in% c("normal_x", "normal_y", "normal_z"), drop = FALSE]
-      out <- left_join(out, faces, by = join_by(group))
+      out <- left_join(out, faces, by = "group")
       out$lighting_spec <- spec_with_tone_direction(data$lighting_spec[[1]], light,
                                                     face_centers, nrow(out))
       out
@@ -1214,36 +1212,29 @@ compute_surface_normals <- function(gradients) {
 #' @keywords internal
 #' @noRd
 compute_triangle_normals <- function(data, faces) {
-      # For each face, get three vertices and compute cross product
-      face_normals <- data %>%
-            group_by(group) %>%
-            slice(1:3) %>%
-            summarise(
-                  # Get first three vertices
-                  x1 = x[1], y1 = y[1], z1 = z[1],
-                  x2 = x[2], y2 = y[2], z2 = z[2],
-                  x3 = x[3], y3 = y[3], z3 = z[3],
-                  .groups = "drop"
-            ) %>%
-            mutate(
-                  # Edge vectors
-                  e1x = x2 - x1, e1y = y2 - y1, e1z = z2 - z1,
-                  e2x = x3 - x1, e2y = y3 - y1, e2z = z3 - z1,
-                  # Cross product (e1 × e2)
-                  normal_x = e1y * e2z - e1z * e2y,
-                  normal_y = e1z * e2x - e1x * e2z,
-                  normal_z = e1x * e2y - e1y * e2x,
-                  # Normalize
-                  length = sqrt(normal_x^2 + normal_y^2 + normal_z^2),
-                  normal_x = ifelse(length > 0, normal_x / length, 0),
-                  normal_y = ifelse(length > 0, normal_y / length, 0),
-                  normal_z = ifelse(length > 0, normal_z / length, 1)
-            )
+      # For each face (in the order group_by() sorts them), its first three
+      # vertices
+      g <- match(data$group, sorted_groups(data$group))
+      rows <- split(seq_along(g), g)
+      vertex <- function(k) vapply(rows, function(r) r[k], integer(1), USE.NAMES = FALSE)
+      i1 <- vertex(1)
+      i2 <- vertex(2)
+      i3 <- vertex(3)
+
+      # Edge vectors
+      e1x <- data$x[i2] - data$x[i1]; e1y <- data$y[i2] - data$y[i1]; e1z <- data$z[i2] - data$z[i1]
+      e2x <- data$x[i3] - data$x[i1]; e2y <- data$y[i3] - data$y[i1]; e2z <- data$z[i3] - data$z[i1]
+
+      # Cross product (e1 × e2), normalized
+      normal_x <- e1y * e2z - e1z * e2y
+      normal_y <- e1z * e2x - e1x * e2z
+      normal_z <- e1x * e2y - e1y * e2x
+      length <- sqrt(normal_x^2 + normal_y^2 + normal_z^2)
 
       # Return as matrix format expected by lighting functions
-      normals <- as.matrix(face_normals[, c("normal_x", "normal_y", "normal_z")])
-
-      return(normals)
+      cbind(normal_x = ifelse(length > 0, normal_x / length, 0),
+            normal_y = ifelse(length > 0, normal_y / length, 0),
+            normal_z = ifelse(length > 0, normal_z / length, 1))
 }
 
 #' Compute axis-aligned normals for voxel/column faces
@@ -1253,34 +1244,15 @@ compute_triangle_normals <- function(data, faces) {
 #' @keywords internal
 #' @noRd
 compute_axis_aligned_normals <- function(faces) {
-      # Map face types to normal directions
-      face_normals <- faces %>%
-            mutate(
-                  normal_x = case_when(
-                        face_type == "xmin" ~ -1,
-                        face_type == "xmax" ~ 1,
-                        TRUE ~ 0
-                  ),
-                  normal_y = case_when(
-                        face_type == "ymin" ~ -1,
-                        face_type == "ymax" ~ 1,
-                        TRUE ~ 0
-                  ),
-                  normal_z = case_when(
-                        face_type == "zmin" ~ -1,
-                        face_type == "zmax" ~ 1,
-                        TRUE ~ 0
-                  ),
-                  # Handle NA face_type (shouldn't happen but be safe)
-                  normal_x = ifelse(is.na(normal_x), 0, normal_x),
-                  normal_y = ifelse(is.na(normal_y), 0, normal_y),
-                  normal_z = ifelse(is.na(normal_z), 1, normal_z)
-            )
+      # Map face types to normal directions; other face types (including
+      # missing ones) get zero
+      ft <- faces$face_type
+      direction <- function(lo, hi) ifelse(ft %in% lo, -1, ifelse(ft %in% hi, 1, 0))
 
       # Return as matrix format expected by lighting functions
-      normals <- as.matrix(face_normals[, c("normal_x", "normal_y", "normal_z")])
-
-      return(normals)
+      cbind(normal_x = direction("xmin", "xmax"),
+            normal_y = direction("ymin", "ymax"),
+            normal_z = direction("zmin", "zmax"))
 }
 
 #' Calculate face centers from vertex data
@@ -1311,13 +1283,12 @@ apply_surface_light <- function(face_data, normals, face_centers, light) {
       # Apply lighting models to the normals
       light_vals <- compute_light(normals, light, face_centers)
 
-      face_data_with_light <- select(face_data, group) %>%
-            mutate(light = light_vals,
-                   normal_x = normals[, 1],
-                   normal_y = normals[, 2],
-                   normal_z = normals[, 3])
-
-      return(face_data_with_light)
+      new_data_frame(list(group = face_data$group,
+                          light = unname(light_vals),
+                          normal_x = unname(normals[, 1]),
+                          normal_y = unname(normals[, 2]),
+                          normal_z = unname(normals[, 3])),
+                     nrow(face_data))
 }
 
 
@@ -1380,7 +1351,7 @@ attach_light <- function(data, light){
       light <- resolve_light(light)
       if(!is.null(light)){
             if(!inherits(light, "light") && identical(light, "none")) light <- light("none")
-            if(! "lighting_spec" %in% names(data)) data$lighting_spec <- I(list(light))
+            if(! "lighting_spec" %in% names(data)) data$lighting_spec <- I(rep(list(light), nrow(data)))
       }
 
       data

@@ -3,29 +3,26 @@
 # Flip orientation if applicable
 transpose_grid <- function(grid, direction){
       if(direction == "y"){
-            grid <- grid %>%
-                  mutate(temp = x,
-                         x = y,
-                         y = temp) %>%
-                  select(-temp)
+            temp <- grid$x
+            grid$x <- grid$y
+            grid$y <- temp
       }
       return(grid)
 }
 
 # Scale to target range
 rescale_grid <- function(grid, xlim, ylim){
-      grid %>%
-            mutate(x = scales::rescale(x, xlim),
-                   y = scales::rescale(y, ylim))
+      grid$x <- scales::rescale(grid$x, xlim)
+      grid$y <- scales::rescale(grid$y, ylim)
+      grid
 }
 
 # Add computed surface orientation variables
 compute_surface_vars <- function(tiles){
-      left_join(tiles,
-                compute_surface_gradients_from_vertices(tiles),
-                by = join_by(group)) %>%
-            mutate(slope = sqrt(dzdy^2 + dzdx^2),
-                   aspect = atan2(dzdy, dzdx))
+      tiles <- left_join(tiles, compute_surface_gradients_from_vertices(tiles), by = "group")
+      tiles$slope <- sqrt(tiles$dzdy^2 + tiles$dzdx^2)
+      tiles$aspect <- atan2(tiles$dzdy, tiles$dzdx)
+      tiles
 }
 
 
@@ -65,16 +62,15 @@ make_point_grid <- function(grid = c("rectangle", "right1", "right2", "equilater
                   "right2" = make_rect_grid(n),
                   "equilateral" = make_equilateral_grid(n, trim))
 
-      d <- d %>%
-            transpose_grid(direction) %>%
-            rescale_grid(xlim, ylim)
+      d <- transpose_grid(d, direction)
+      d <- rescale_grid(d, xlim, ylim)
 
       return(d)
 }
 
 make_rect_grid <- function(n){
       if (length(n) == 1) n <- c(n, n)
-      tidyr::expand_grid(x = 1:n[1], y = 1:n[2])
+      data.frame(x = rep(1:n[1], each = n[2]), y = rep(1:n[2], times = n[1]))
 }
 
 make_equilateral_grid <- function(n, trim = FALSE){
@@ -95,18 +91,18 @@ make_equilateral_grid <- function(n, trim = FALSE){
       x <- seq(0, by = side_length, length.out = n_x)
       y <- seq(0, by = tri_height, length.out = n_y)
 
-      grid <- expand_grid(row = 1:n_y, column = 1:n_x) %>%
-            mutate(x = x[column],
-                   y = y[row],
-                   x = ifelse(row %% 2 == 0, x, x + side_length/2)) %>%
-            select(-row, -column)
+      row <- rep(1:n_y, each = length(1:n_x))
+      column <- rep(1:n_x, times = length(1:n_y))
+      grid <- data.frame(x = ifelse(row %% 2 == 0, x[column], x[column] + side_length/2),
+                         y = y[row])
 
       if(trim){
-            xmax <- filter(grid, x == max(x)) %>%
-                  mutate(x = min(grid$x))
-            grid <- grid %>%
-                  mutate(x = ifelse(x == max(x), max(x[x != max(x)]), x)) %>%
-                  bind_rows(xmax)
+            # Points on the right edge move to the left edge, and the column
+            # left of them becomes the edge
+            xmax <- grid[grid$x == max(grid$x), ]
+            xmax$x <- min(grid$x)
+            grid$x <- ifelse(grid$x == max(grid$x), max(grid$x[grid$x != max(grid$x)]), grid$x)
+            grid <- bind_rows(list(grid, xmax))
       }
 
       return(grid)
@@ -159,9 +155,8 @@ compute_grid_point_gradients <- function(data){
       # Add row/column indices for regular grid
       x_vals <- sort(unique(data$x))
       y_vals <- sort(unique(data$y))
-      data <- data %>%
-            mutate(column = match(x, x_vals),
-                   row = match(y, y_vals))
+      data$column <- match(data$x, x_vals)
+      data$row <- match(data$y, y_vals)
 
       # Get grid dimensions and spacing
       n_col <- max(data$column)
@@ -381,9 +376,8 @@ rect_points_to_tiles <- function(data, grid_type, group_prefix) {
       if (!all(c("row", "column") %in% names(data))) {
             x_vals <- sort(unique(data$x))
             y_vals <- sort(unique(data$y))
-            data <- data %>%
-                  mutate(column = match(x, x_vals),
-                         row = match(y, y_vals))
+            data$column <- match(data$x, x_vals)
+            data$row <- match(data$y, y_vals)
       }
 
       n_col <- max(data$column)
@@ -393,24 +387,21 @@ rect_points_to_tiles <- function(data, grid_type, group_prefix) {
             stop("Need at least 2 points in each dimension to create tiles")
       }
 
-      # Create tile_id for each cell
-      tiles <- tidyr::expand_grid(tile_col = 1:(n_col - 1), tile_row = 1:(n_row - 1)) %>%
-            mutate(tile_id = row_number())
+      # Four corners for each cell, numbered in CCW order when viewed from
+      # above: bottom-left -> bottom-right -> top-right -> top-left
+      tile_col <- rep(1:(n_col - 1), each = n_row - 1)
+      tile_row <- rep(1:(n_row - 1), times = n_col - 1)
+      n_tiles <- length(tile_col)
+      corner <- c(1L, 4L, 2L, 3L)
+      d_col <- c(0, 1, 1, 0)[corner]
+      d_row <- c(0, 0, 1, 1)[corner]
+      tile <- rep(seq_len(n_tiles), each = 4)
 
-      # Get four corners for each tile in CCW order when viewed from above:
-      # bottom-left -> bottom-right -> top-right -> top-left
-      corner_offsets <- data.frame(
-            d_col = c(0, 1, 1, 0),
-            d_row = c(0, 0, 1, 1),
-            order = 1:4
-      )
-
-      tile_vertices <- tiles %>%
-            tidyr::crossing(corner_offsets) %>%
-            mutate(column = tile_col + d_col,
-                   row = tile_row + d_row) %>%
-            left_join(data, by = c("column", "row")) %>%
-            select(-d_col, -d_row, -tile_col, -tile_row)
+      tile_vertices <- data.frame(tile_id = tile,
+                                  order = rep(corner, n_tiles),
+                                  column = tile_col[tile] + rep(d_col, n_tiles),
+                                  row = tile_row[tile] + rep(d_row, n_tiles))
+      tile_vertices <- left_join(tile_vertices, data, by = c("column", "row"))
 
       # Handle triangle splitting before culling so that each triangle can be
       # evaluated independently; with right1/right2 a quad with one missing
@@ -430,7 +421,7 @@ rect_points_to_tiles <- function(data, grid_type, group_prefix) {
                                                              is.na(tile_vertices$y) |
                                                              !is.finite(tile_vertices$z)])
       if (length(incomplete_tiles) > 0) {
-            tile_vertices <- filter(tile_vertices, !tile_id %in% incomplete_tiles)
+            tile_vertices <- slice_rows(tile_vertices, !tile_vertices$tile_id %in% incomplete_tiles)
             if (nrow(tile_vertices) == 0) {
                   stop("No complete tiles remain after dropping cells with missing corners.")
             }
@@ -438,18 +429,13 @@ rect_points_to_tiles <- function(data, grid_type, group_prefix) {
 
       # Create hierarchical group column
       if ("group" %in% names(data) && !all(data$group == data$group[1])) {
-            tile_vertices <- tile_vertices %>%
-                  mutate(group = paste0(group_prefix, tile_id, "::", group))
+            tile_vertices$group <- paste0(group_prefix, tile_vertices$tile_id, "::", tile_vertices$group)
       } else {
-            tile_vertices <- tile_vertices %>%
-                  mutate(group = paste0(group_prefix, tile_id))
+            tile_vertices$group <- paste0(group_prefix, tile_vertices$tile_id)
       }
 
-      tile_vertices <- tile_vertices %>%
-            select(-column, -row, -tile_id) %>%
-            arrange(group, order)
-
-      return(tile_vertices)
+      tile_vertices <- tile_vertices[setdiff(names(tile_vertices), c("column", "row", "tile_id"))]
+      slice_rows(tile_vertices, order_rows(tile_vertices$group, tile_vertices$order))
 }
 
 
@@ -472,15 +458,14 @@ split_quads_to_triangles <- function(tile_vertices, grid_type) {
                   right1 = c(1, 2, 3, 1, 3, 4),
                   right2 = c(1, 2, 4, 2, 3, 4))
 
-      tile_vertices %>%
-            group_by(tile_id) %>%
-            arrange(order) %>%
-            reframe(
-                  across(everything(), ~ .x[i]),
-                  tile_id = tile_id[1] + rep(c(0.1, 0.2), each = 3),
-                  order = rep(1:3, 2)
-            ) %>%
-            ungroup()
+      # Each quad's vertices in order, quads in order of tile_id
+      tile_vertices <- slice_rows(tile_vertices, order_rows(tile_vertices$order))
+      rows <- split(seq_len(nrow(tile_vertices)), tile_vertices$tile_id)
+      rows <- unlist(lapply(rows, function(r) r[i]), use.names = FALSE)
+      out <- slice_rows(tile_vertices, rows)
+      out$tile_id <- out$tile_id + rep(c(0.1, 0.2), each = 3)
+      out$order <- rep(1:3, length.out = nrow(out))
+      out
 }
 
 
@@ -497,7 +482,7 @@ delaunay_points_to_tiles <- function(data, group_prefix) {
       all_data <- data
 
       tile_vertices <- lapply(unique(all_data$group), function(i){
-            data <- filter(all_data, group == i, is.finite(x), is.finite(y))
+            data <- slice_rows(all_data, all_data$group == i & is.finite(all_data$x) & is.finite(all_data$y))
 
             if (sum(is.finite(data$z)) < 3) {
                   stop("Need at least 3 points for triangulation")
@@ -555,21 +540,17 @@ delaunay_points_to_tiles <- function(data, group_prefix) {
             )
 
             # Join with original data
-            data$.vertex_idx <- 1:nrow(data)
-            tile_vertices <- tile_vertices %>%
-                  left_join(data, by = ".vertex_idx") %>%
-                  select(-.vertex_idx)
+            tile_vertices <- bind_cols(tile_vertices[c("tile_id", "order")],
+                                       slice_rows(data, tile_vertices$.vertex_idx))
 
             # Create group column
-            tile_vertices <- tile_vertices %>%
-                  mutate(group = paste0(group_prefix, tile_id, "::", group))
+            tile_vertices$group <- paste0(group_prefix, tile_vertices$tile_id, "::", tile_vertices$group)
+            tile_vertices
       })
 
-      tile_vertices <- bind_rows(tile_vertices) %>%
-            select(-tile_id) %>%
-            arrange(group, order)
-
-      return(tile_vertices)
+      tile_vertices <- bind_rows(tile_vertices)
+      tile_vertices$tile_id <- NULL
+      slice_rows(tile_vertices, order_rows(tile_vertices$group, tile_vertices$order))
 }
 
 
@@ -596,11 +577,7 @@ points_to_ridgelines <- function(data,
       direction <- match.arg(direction, c("x", "y"))
 
       # Get unique points (in case input has duplicates)
-      points <- data %>%
-            mutate(.x_round = round(x, 10),
-                   .y_round = round(y, 10)) %>%
-            distinct(.x_round, .y_round, .keep_all = TRUE) %>%
-            select(-.x_round, -.y_round)
+      points <- slice_rows(data, !duplicated(data.frame(round(data$x, 10), round(data$y, 10))))
 
       # Compute base if not provided
       if (is.null(base)) {
@@ -667,7 +644,8 @@ points_to_ridgelines <- function(data,
                   z = poly_z,
                   zmax = zmax,
                   stringsAsFactors = FALSE
-            ) %>% distinct()
+            )
+            ridge_df <- slice_rows(ridge_df, !duplicated(ridge_df))
             nr <- nrow(ridge_df)
 
             ridge_df$order <- 1:nr
@@ -706,7 +684,7 @@ points_to_ridgelines <- function(data,
                   polys <- polyclip::polysimplify(
                         A = list(x = ridge_df$y, y = ridge_df$z),
                         fillRule = "evenodd")
-                  polys <- polys %>% lapply(function(p)
+                  polys <- lapply(polys, function(p)
                         data.frame(x = ridge_df$x[1],
                                    y = p$x,
                                    z = p$y,
@@ -716,7 +694,7 @@ points_to_ridgelines <- function(data,
                   polys <- polyclip::polysimplify(
                         A = list(x = ridge_df$x, y = ridge_df$z),
                         fillRule = "evenodd")
-                  polys <- polys %>% lapply(function(p)
+                  polys <- lapply(polys, function(p)
                         data.frame(x = p$x,
                                    y = ridge_df$y[1],
                                    z = p$y,
@@ -724,8 +702,9 @@ points_to_ridgelines <- function(data,
                                    face_type = if (ring_signed_area(p$x, p$y) > 0) "ymin" else "ymax"))
             }
             for(j in 1:length(polys)) polys[[j]]$group <- paste0(ridge_df$group[1], "::", j)
-            ridge_df <- do.call("rbind", polys) %>%
-                  bind_cols(distinct(select(ridge_df, -x, -y, -z, -order, -group)))
+            shared <- ridge_df[setdiff(names(ridge_df), c("x", "y", "z", "order", "group"))]
+            polys <- do.call("rbind", polys)
+            ridge_df <- bind_cols(polys, lapply(shared, function(v) rep(v[1], nrow(polys))))
 
             all_ridges[[i]] <- ridge_df
       }

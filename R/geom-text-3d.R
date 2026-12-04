@@ -76,15 +76,10 @@ text_outlines <- function(text,
             outlines
       })
 
-      result <- dplyr::bind_rows(all_glyphs)
+      result <- bind_rows(all_glyphs)
 
       # Ensure proper winding order for backface identification
-      result <- result %>%
-            group_by(contour) %>%
-            arrange(desc(row_number())) %>%
-            ungroup()
-
-      result
+      slice_rows(result, rev(seq_len(nrow(result))))
 }
 
 
@@ -800,13 +795,13 @@ StatText3DPolygon <- ggproto("StatText3DPolygon", Stat,
 
                                          # Carry over aesthetics from original row
                                          for (col in setdiff(names(row), c("x", "y", "z", "label"))) {
-                                               outlines[[col]] <- row[[col]]
+                                               outlines[[col]] <- slice_vector(row[[col]], rep(1L, nrow(outlines)))
                                          }
 
                                          outlines
                                    })
 
-                                   result <- dplyr::bind_rows(all_text)
+                                   result <- bind_rows(all_text)
 
                                    if (nrow(result) == 0) {
                                          return(data.frame())

@@ -68,18 +68,18 @@ GeomContour3D <- ggproto("GeomContour3D", GeomPolygon3D,
                                            if(is.numeric(x)) return(mean(x))
                                            return(x[1]) # fallback
                                      }
-                                     ds <- data %>%
-                                           mutate(z = cut(z, breaks, include.lowest = TRUE),
-                                                  z = breaks[as.integer(z)]) %>%
-                                           group_by(z) %>%
-                                           summarize(across(all_of(aes_cols), distill))
-                                     contour_data <- left_join(contour_data, ds, by = join_by(z))
+                                     z <- breaks[as.integer(cut(data$z, breaks, include.lowest = TRUE))]
+                                     g <- group_index(data.frame(z = z), "z")
+                                     ds <- g$keys
+                                     for (col in aes_cols) {
+                                           ds[[col]] <- combine_vectors(lapply(g$rows, function(i) distill(data[[col]][i])))
+                                     }
+                                     contour_data <- left_join(contour_data, ds, by = "z")
 
                                      return(na.omit(contour_data))
-                               }) %>%
-                                     bind_rows() %>%
-                                     mutate(group = gsub("__", "_", group),
-                                            group = paste0("contour__layer", group))
+                               })
+                               data <- bind_rows(data)
+                               data$group <- paste0("contour__layer", gsub("__", "_", data$group))
 
                                clip_to_limits(data)
                          }
@@ -171,10 +171,13 @@ points_to_contours <- function(data,
       )
 
       bands <- lapply(1:length(breaks), function(i){
-            mutate(as.data.frame(bands[[i]]),
-                   z = breaks[i],
-                   group = paste0(data$group[1], "::", breaks[i]))}) %>% bind_rows() %>%
-            rename(.subgroup = id)
+            band <- as.data.frame(bands[[i]])
+            band$z <- rep(breaks[i], nrow(band))
+            band$group <- rep(paste0(data$group[1], "::", breaks[i]), nrow(band))
+            band
+      })
+      bands <- bind_rows(bands)
+      names(bands)[names(bands) == "id"] <- ".subgroup"
 
       return(bands)
 }

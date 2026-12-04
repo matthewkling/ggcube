@@ -72,6 +72,8 @@ Changes to default behaviors, which alter the rendering of most lit plots relati
 ## Other changes
 
 * ggcube now requires ggplot2 4.0.0 or later, and systemfonts 1.2.0 or later.
+* ggcube no longer depends on dplyr, tidyr, purrr, stringr, or magrittr. Layer data computed by ggcube's stats (e.g. from `layer_data()`) are now plain data frames rather than tibbles.
+* Plots draw faster, especially scatter plots with many overlapping points, and animations, whose frames each have less fixed setup.
 * New `direction()` builds direction vectors from an azimuth and an elevation in degrees.
 * `coord_3d()` gains a `direction` argument, an alternative to `pitch`, `roll`, and `yaw` that specifies the direction the scene is viewed from.
 * `coord_3d()` now warns about arguments it doesn't recognize.

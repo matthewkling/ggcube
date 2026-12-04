@@ -90,7 +90,7 @@ make_scale_grid <- function(visible_faces, scale_info, scales = "free", ratio = 
             grid_data$end_boundaries <- character(0)
       }
 
-      dplyr::as_tibble(grid_data)
+      new_data_frame(grid_data, n)
 }
 
 # Helper function to determine endpoint preference using boundary information

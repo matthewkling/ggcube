@@ -53,7 +53,7 @@ make_residual_segment_rows <- function(data, fitted,
 #' @keywords internal
 #' @noRd
 safe_bind_rows <- function(...) {
-      dfs <- list(...)
+      dfs <- Filter(Negate(is.null), list(...))
       colour_cols <- c("colour", "fill")
       for (col in colour_cols) {
             has_col <- vapply(dfs, function(df) col %in% names(df), logical(1))
@@ -63,7 +63,7 @@ safe_bind_rows <- function(...) {
                   }
             }
       }
-      do.call(bind_rows, dfs)
+      bind_rows(dfs)
 }
 
 
@@ -83,9 +83,6 @@ average_aesthetics <- function(data,
       avg_cols <- setdiff(numeric_cols, exclude)
 
       if (length(avg_cols) > 0) {
-            # As group_by(group) |> mutate(across(...)) |> ungroup(), which
-            # returns a tibble, without dplyr's overhead for each group
-            data <- dplyr::as_tibble(data)
             g <- match(data$group, unique(data$group))
             rows <- split(seq_along(g), g)
             for (col in avg_cols) {
@@ -94,6 +91,206 @@ average_aesthetics <- function(data,
       }
 
       return(data)
+}
+
+
+# Data frame helpers ------------------------------------------------------
+# Joining, stacking, grouping, and sorting rows. Results are plain data
+# frames with automatic row names. Groups and sorted rows follow radix order,
+# as in dplyr, so character values sort in the C locale whatever the session's
+# locale.
+
+#' Data frame from a list of equal-length columns
+#' @keywords internal
+#' @noRd
+new_data_frame <- function(cols, n = if (length(cols)) length(cols[[1]]) else 0L) {
+      structure(cols, class = "data.frame", row.names = .set_row_names(n))
+}
+
+#' Plain data frame with automatic row names
+#' @keywords internal
+#' @noRd
+as_plain_df <- function(x) {
+      x <- as.data.frame(x)
+      attr(x, "row.names") <- .set_row_names(nrow(x))
+      x
+}
+
+#' Combine vectors of compatible types
+#'
+#' Logical vectors of only `NA` take the type of the others. Factors combine
+#' into a factor with the union of their levels, or into character vectors
+#' when mixed with character vectors.
+#'
+#' @param parts List of vectors.
+#' @keywords internal
+#' @noRd
+combine_vectors <- function(parts) {
+      typed <- !vapply(parts, function(p) is.logical(p) && !is.factor(p) && all(is.na(p)), logical(1))
+      if (!any(typed)) return(unlist(parts, use.names = FALSE))
+      template <- parts[[which(typed)[1]]]
+      parts[!typed] <- lapply(parts[!typed], function(p) template[rep(NA_integer_, length(p))])
+      is_factor <- vapply(parts, is.factor, logical(1))
+      if (all(is_factor)) {
+            levels <- unique(unlist(lapply(parts, levels), use.names = FALSE))
+            return(factor(unlist(lapply(parts, as.character), use.names = FALSE), levels = levels))
+      }
+      if (any(is_factor)) parts[is_factor] <- lapply(parts[is_factor], as.character)
+      if (inherits(template, "AsIs")) return(I(combine_vectors(lapply(parts, function(p) {
+            class(p) <- setdiff(class(p), "AsIs")
+            p
+      }))))
+      if (is.list(template) || !is.null(oldClass(template))) return(do.call(c, unname(parts)))
+      unlist(parts, use.names = FALSE)
+}
+
+#' Stack data frames
+#'
+#' Columns appear in order of first appearance, and are `NA` in data frames
+#' lacking them. `NULL` elements are skipped.
+#'
+#' @param dfs List of data frames.
+#' @return A data frame.
+#' @keywords internal
+#' @noRd
+bind_rows <- function(dfs) {
+      dfs <- Filter(Negate(is.null), dfs)
+      if (length(dfs) == 0) return(new_data_frame(list(), 0L))
+      n <- vapply(dfs, nrow, integer(1))
+      cols <- unique(unlist(lapply(dfs, names), use.names = FALSE))
+      out <- lapply(stats::setNames(cols, cols), function(col) {
+            parts <- lapply(seq_along(dfs), function(k) {
+                  dfs[[k]][[col]] %||% rep(NA, n[k])
+            })
+            combine_vectors(parts)
+      })
+      new_data_frame(out, sum(n))
+}
+
+#' Columns of two data frames side by side
+#' @keywords internal
+#' @noRd
+bind_cols <- function(x, y) {
+      out <- c(as.list(x), as.list(y))
+      new_data_frame(out, nrow(x))
+}
+
+#' Row identifiers for join keys
+#'
+#' Rows of `x` and `y` with equal values in all `by` columns get the same
+#' integer. Missing values match each other.
+#' @keywords internal
+#' @noRd
+join_keys <- function(x, y, by) {
+      nx <- nrow(x)
+      ids <- lapply(by, function(col) {
+            v <- c(as.vector(x[[col]]), as.vector(y[[col]]))
+            match(v, unique(v))
+      })
+      key <- if (length(ids) == 1) ids[[1]] else {
+            combined <- do.call(paste, c(ids, sep = "\r"))
+            match(combined, unique(combined))
+      }
+      list(x = key[seq_len(nx)], y = key[-seq_len(nx)])
+}
+
+#' Left join
+#'
+#' Every row of `x`, in order, with the columns of `y` from its matching rows
+#' (in their order; rows matching several are repeated, and rows matching
+#' none get `NA`). Shared columns not used as keys get suffixes `.x` and `.y`.
+#'
+#' @param x,y Data frames.
+#' @param by Names of key columns, present in both.
+#' @keywords internal
+#' @noRd
+left_join <- function(x, y, by) {
+      keys <- join_keys(x, y, by)
+      if (!anyDuplicated(keys$y)) {
+            ix <- seq_len(nrow(x))
+            iy <- match(keys$x, keys$y)
+      } else {
+            matches <- lapply(keys$x, function(k) {
+                  m <- which(keys$y == k)
+                  if (length(m)) m else NA_integer_
+            })
+            ix <- rep(seq_len(nrow(x)), lengths(matches))
+            iy <- unlist(matches, use.names = FALSE)
+      }
+      out <- lapply(as.list(x), slice_vector, ix)
+      extra <- setdiff(names(y), by)
+      clash <- intersect(extra, names(x))
+      if (length(clash)) names(out)[match(clash, names(out))] <- paste0(clash, ".x")
+      for (col in extra) {
+            name <- if (col %in% clash) paste0(col, ".y") else col
+            out[[name]] <- slice_vector(y[[col]], iy)
+      }
+      new_data_frame(out, length(ix))
+}
+
+#' Rows of each group
+#'
+#' Groups are the distinct combinations of the `by` columns, sorted as
+#' dplyr::group_by() sorts them (radix order: character in the C locale,
+#' factors by level, `NA` last). Each group's rows are in their original order.
+#'
+#' @param data Data frame.
+#' @param by Names of grouping columns.
+#' @return List of `keys`, a data frame of each group's values of the `by`
+#'   columns, and `rows`, the row indices of each group.
+#' @keywords internal
+#' @noRd
+group_index <- function(data, by) {
+      key <- join_keys(data, data[0, by, drop = FALSE], by)$x
+      o <- do.call(order_rows, unname(as.list(data[by])))
+      first <- o[!duplicated(key[o])]
+      list(keys = slice_rows(data[by], first),
+           rows = unname(split(seq_along(key), factor(key, levels = key[first]))))
+}
+
+#' Apply a summary function to each group of a vector, keeping its type
+#' @keywords internal
+#' @noRd
+group_summary <- function(v, rows, fun, ...) {
+      if (length(rows) == 0) return(fun(v[0], ...)[0])
+      unlist(lapply(rows, function(i) fun(v[i], ...)), use.names = FALSE)
+}
+
+#' Each group's first row, groups sorted as dplyr::group_by() sorts them
+#' @keywords internal
+#' @noRd
+first_of_groups <- function(group) {
+      first <- which(!duplicated(group))
+      first[order_rows(group[first])]
+}
+
+#' Sum a column within groups
+#'
+#' As `group_by(by) |> summarise(name = sum(value))`.
+#' @keywords internal
+#' @noRd
+sum_by_group <- function(data, by, value, name) {
+      g <- group_index(data, by)
+      out <- g$keys
+      out[[name]] <- group_summary(data[[value]], g$rows, sum)
+      out
+}
+
+#' Distinct rows of a data frame, in order of first appearance
+#' @keywords internal
+#' @noRd
+distinct_rows <- function(data) {
+      slice_rows(data, !duplicated(data))
+}
+
+#' Order of data frame rows by columns
+#'
+#' Sorts as dplyr::arrange() does: radix sorting, so character columns sort
+#' in the C locale, with ties in their original order and `NA` last.
+#' @keywords internal
+#' @noRd
+order_rows <- function(..., decreasing = FALSE) {
+      order(..., method = "radix", na.last = TRUE, decreasing = decreasing)
 }
 
 

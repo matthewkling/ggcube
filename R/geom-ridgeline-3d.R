@@ -50,7 +50,7 @@ GeomRidgeline3D <- ggproto("GeomRidgeline3D", GeomPolygon3D,
                                  }
 
                                  # Cleanup
-                                 if (".direction" %in% names(data)) data <- select(data, -.direction)
+                                 data$.direction <- NULL
 
                                  # Convert to ridgeline polygons, one facet panel
                                  # at a time so panels don't merge.

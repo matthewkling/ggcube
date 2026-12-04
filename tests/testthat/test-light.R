@@ -67,10 +67,9 @@ test_that("voxel camera-anchor lighting matches camera-space ground truth", {
                   scale_z_continuous(expand = c(0, 0))
 
             bf <- built_faces(p)
-            faces <- dplyr::summarise(dplyr::group_by(bf$tr, group),
-                                      face_type = face_type[1],
-                                      light = as.numeric(light)[1],
-                                      .groups = "drop")
+            first <- !duplicated(bf$tr$group)
+            faces <- data.frame(face_type = bf$tr$face_type[first],
+                                light = as.numeric(bf$tr$light)[first])
 
             N <- t(vapply(faces$face_type, axis_normal, numeric(3)))
             N[, 3] <- -N[, 3]
@@ -98,10 +97,9 @@ test_that("voxel scene-anchor lighting is unchanged by the camera path", {
             scale_z_continuous(expand = c(0, 0))
 
       bf <- built_faces(p)
-      faces <- dplyr::summarise(dplyr::group_by(bf$tr, group),
-                                face_type = face_type[1],
-                                light = as.numeric(light)[1],
-                                .groups = "drop")
+      first <- !duplicated(bf$tr$group)
+      faces <- data.frame(face_type = bf$tr$face_type[first],
+                          light = as.numeric(bf$tr$light)[first])
 
       # Scene anchor: normals stay in scene space, direction applied directly.
       N <- t(vapply(faces$face_type, axis_normal, numeric(3)))
@@ -147,10 +145,9 @@ test_that("surface camera-anchor normals are oriented, not sign-forced", {
       pp <- b$layout$panel_params[[1]]
       tr <- coord$transform(d, pp)
 
-      faces <- dplyr::summarise(dplyr::group_by(tr, group),
-                                normal_z = normal_z[1],
-                                light = as.numeric(light)[1],
-                                .groups = "drop")
+      first <- !duplicated(tr$group)
+      faces <- data.frame(normal_z = tr$normal_z[first],
+                          light = as.numeric(tr$light)[first])
 
       # Directly catches the +1 forcing: a rotated surface at this angle must have
       # faces whose camera-space normal points away from the viewer.

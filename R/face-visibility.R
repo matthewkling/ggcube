@@ -1,3 +1,5 @@
+# Cube corners in screen space, rescaled to [0, 1] on each axis, once for
+# each face touching them: 24 rows ordered by face name
 facets <- function(proj, effective_ratios = c(1, 1, 1)){
 
       # Apply aspect ratios to cube corners
@@ -12,76 +14,77 @@ facets <- function(proj, effective_ratios = c(1, 1, 1)){
                                 z = c("zmin", "zmax"),
                                 stringsAsFactors = FALSE)  # Prevent factors
 
-      f <- bind_cols(setNames(facet_grid, c("fx", "fy", "fz")), corners_p) %>%
-            gather(facet, value, fx:fz) %>%
-            mutate(facet = str_remove(facet, "f"),
-                   value = str_remove(value, facet),
-                   x = scales::rescale(x),
-                   y = scales::rescale(y),
-                   z = scales::rescale(z)) %>%
-            unite("facet", facet, value, sep = "") %>%
-            arrange(facet)
-      f
+      n <- nrow(corners_p)
+      f <- slice_rows(corners_p, rep(seq_len(n), 3))
+      f$x <- scales::rescale(f$x)
+      f$y <- scales::rescale(f$y)
+      f$z <- scales::rescale(f$z)
+      f$facet <- c(facet_grid$x, facet_grid$y, facet_grid$z)
+      slice_rows(f, order_rows(f$facet))
 }
 
+# Face corner rows, flagged as lying on the cube's screen-space hull and as
+# belonging to a face touching the nearest or farthest corner. Hull corners
+# are numbered `vert`: rows of distinct hull corners first, then the rest.
 vertices <- function(proj, effective_ratios = c(1, 1, 1)){
-      f <- facets(proj, effective_ratios)
+      v <- facets(proj, effective_ratios)
 
-      v <- f %>%
-            mutate(on_hull = 1:nrow(.) %in% chull(x, y)) %>%
-            group_by(x,y,z) %>%
-            mutate(on_hull = any(on_hull)) %>%
-            group_by(facet) %>%
-            mutate(far_corner = any(z == 1),
-                   near_corner = any(z == 0)) %>%
-            ungroup()
-      v <- v %>%
-            select(-facet) %>%
-            filter(on_hull) %>%
-            distinct() %>%
-            mutate(vert = 1:nrow(.)) %>%
-            full_join(v, by = join_by(x, y, z, on_hull,
-                                      near_corner, far_corner))
-      v
+      # A corner is on the hull if any of its copies is
+      on_hull <- seq_len(nrow(v)) %in% chull(v$x, v$y)
+      corner <- join_keys(v, v, c("x", "y", "z"))$x
+      v$on_hull <- ave(on_hull, corner, FUN = any)
+      v$far_corner <- ave(v$z == 1, v$facet, FUN = any)
+      v$near_corner <- ave(v$z == 0, v$facet, FUN = any)
+
+      hull <- slice_rows(v[setdiff(names(v), "facet")], v$on_hull)
+      hull <- slice_rows(hull, !duplicated(hull))
+      keys <- join_keys(hull, v, c("x", "y", "z", "on_hull", "near_corner", "far_corner"))
+      matched <- lapply(keys$x, function(k) which(keys$y == k))
+      rows <- unlist(matched, use.names = FALSE)
+      unmatched <- setdiff(seq_len(nrow(v)), rows)
+      out <- slice_rows(v, c(rows, unmatched))
+      out$vert <- c(rep(seq_len(nrow(hull)), lengths(matched)), rep(NA_integer_, length(unmatched)))
+      out
 }
 
 face_info <- function(proj, effective_ratios = c(1, 1, 1)){
 
       v <- vertices(proj, effective_ratios)
-      h <- v %>%
-            group_by(facet) %>%
-            summarize(xmin = min(x), xmean = mean(x), xmax = max(x),
-                      ymin = min(y), ymean = mean(y), ymax = max(y),
-                      zmin = min(z), zmean = mean(z), zmax = max(z),
+      facet <- sorted_groups(v$facet)
+      rows <- split(seq_len(nrow(v)), match(v$facet, facet))
+      per_face <- function(fun) unname(vapply(rows, function(i) fun(v[i, , drop = FALSE]), numeric(1)))
+      h <- data.frame(
+            facet = facet,
+            xmin = per_face(function(d) min(d$x)), xmean = per_face(function(d) mean(d$x)),
+            xmax = per_face(function(d) max(d$x)),
+            ymin = per_face(function(d) min(d$y)), ymean = per_face(function(d) mean(d$y)),
+            ymax = per_face(function(d) max(d$y)),
+            zmin = per_face(function(d) min(d$z)), zmean = per_face(function(d) mean(d$z)),
+            zmax = per_face(function(d) max(d$z)),
 
-                      xfar = mean(x[z == min(z)]), # x' coordinate of facet corner farthest from viewer
-                      xnear = mean(x[z == max(z)]),
-                      yfar = mean(y[z == min(z)]),
-                      ynear = mean(y[z == max(z)]),
+            xfar = per_face(function(d) mean(d$x[d$z == min(d$z)])), # x' coordinate of facet corner farthest from viewer
+            xnear = per_face(function(d) mean(d$x[d$z == max(d$z)])),
+            yfar = per_face(function(d) mean(d$y[d$z == min(d$z)])),
+            ynear = per_face(function(d) mean(d$y[d$z == max(d$z)])),
 
-                      nvchull = length(unique(na.omit(vert))),
-                      near = any(near_corner),
-                      far = any(far_corner),
-                      .groups = "drop")
+            nvchull = per_face(function(d) length(unique(na.omit(d$vert)))),
+            near = as.logical(per_face(function(d) any(d$near_corner))),
+            far = as.logical(per_face(function(d) any(d$far_corner)))
+      )
 
       # Foreground/background logic:
       # -FACE VIEW (hull has 4 corners): nearest face is fg, all others bg
       # -EDGE VIEW (hull has 6 corners, two faces have 4 hull corners): faces with 4 hull corners are fg, all others bg
       # -CORNER VIEW (hull has 6 corners, all faces have 3 hull corners):
       #       faces touching near corner are fg, faces touching far corner are bg
-      view <- case_when((sum(v$on_hull) / 3) == 4 ~ "face",
-                        length(unique(h$nvchull)) == 1 ~ "corner",
-                        TRUE ~ "edge")
+      view <- if ((sum(v$on_hull) / 3) == 4) "face" else if (length(unique(h$nvchull)) == 1) "corner" else "edge"
 
-      h <- h %>%
-            mutate(foreground = case_when(
-                  view == "face" & zmean == min(zmean) ~ TRUE,
-                  view == "edge" & nvchull == 4 ~ TRUE,
-                  view == "edge" & nvchull != 4 ~ FALSE,
-                  view == "corner" & zmin == min(zmin) ~ TRUE,
-                  TRUE ~ FALSE))
+      h$foreground <- switch(view,
+                             face = h$zmean == min(h$zmean),
+                             edge = h$nvchull == 4,
+                             corner = h$zmin == min(h$zmin))
 
-      h %>% arrange(zmean, foreground) # rendering order
+      slice_rows(h, order_rows(h$zmean, h$foreground)) # rendering order
 }
 
 select_visible_faces <- function(faces_param, proj, effective_ratios = c(1, 1, 1)){

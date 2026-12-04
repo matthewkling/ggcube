@@ -75,11 +75,9 @@ StatCol3D <- ggproto("StatCol3D", Stat,
                                  ))
                            }
 
-                           col_faces %>%
-                                 average_aesthetics() %>%
-                                 mutate(cull_backfaces = cull_backfaces) %>%
-                                 attach_light(light) %>%
-                                 return()
+                           col_faces <- average_aesthetics(col_faces)
+                           col_faces$cull_backfaces <- rep(cull_backfaces, length.out = nrow(col_faces))
+                           attach_light(col_faces, light)
                      }
 )
 

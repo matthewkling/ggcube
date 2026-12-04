@@ -150,9 +150,9 @@ had missing values; \code{na.rm = TRUE} silences it.
 # Regular grid data ------------------------------------------
 
 # simulated data and base plot for basic surface
-d <- dplyr::mutate(tidyr::expand_grid(x = -10:10, y = -10:10),
-                   z = sqrt(x^2 + y^2) / 1.5,
-                   z = cos(z) - z)
+d <- expand.grid(x = -10:10, y = -10:10)
+d$z <- sqrt(d$x^2 + d$y^2) / 1.5
+d$z <- cos(d$z) - d$z
 p <- ggplot(d, aes(x, y, z)) +
       coord_3d(light = light(direction = c(1, 0, 0)))
 

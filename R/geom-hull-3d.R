@@ -445,9 +445,7 @@ StatHull3D <- ggproto("StatHull3D", Stat,
                             }
 
                             # add computed variables and lighting info
-                            data <- data %>%
-                                  average_aesthetics() %>%
-                                  attach_light(light)
+                            data <- attach_light(average_aesthetics(data), light)
                             return(data)
                       }
 )

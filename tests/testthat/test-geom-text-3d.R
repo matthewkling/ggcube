@@ -1,65 +1,40 @@
-test_that("text_outlines produces net-CCW winding per glyph", {
-      # Helper: signed area via shoelace formula (positive = CCW)
-      signed_area <- function(x, y) {
-            sum(x * dplyr::lead(y, default = y[1]) -
-                      dplyr::lead(x, default = x[1]) * y)
-      }
+# Signed area of each contour (positive = CCW), with the glyph it belongs to
+contour_areas <- function(outlines) {
+      signed_area <- function(x, y) sum(x * c(y[-1], y[1]) - c(x[-1], x[1]) * y)
+      ids <- unique(outlines$poly_id)
+      area <- vapply(ids, function(id) {
+            i <- outlines$poly_id == id
+            signed_area(outlines$x[i], outlines$y[i])
+      }, numeric(1))
+      data.frame(poly_id = ids, glyph = sub("_.*", "", ids), area = unname(area))
+}
 
+test_that("text_outlines produces net-CCW winding per glyph", {
       # Word with holes (letters like "a", "o" have interior contours)
       # Individual hole contours may be CW (negative area), but the net
       # signed area per glyph (outer + holes) should be positive (CCW dominant)
-      outlines_holes <- text_outlines("ao", family = "sans", size = 24)
-      net_areas_holes <- outlines_holes %>%
-            dplyr::group_by(poly_id) %>%
-            dplyr::summarise(area = signed_area(x, y), .groups = "drop") %>%
-            dplyr::mutate(glyph = sub("_.*", "", poly_id)) %>%
-            dplyr::group_by(glyph) %>%
-            dplyr::summarise(net_area = sum(area), .groups = "drop")
-      expect_true(all(net_areas_holes$net_area > 0),
+      areas_holes <- contour_areas(text_outlines("ao", family = "sans", size = 24))
+      expect_true(all(tapply(areas_holes$area, areas_holes$glyph, sum) > 0),
                   info = "Net signed area per glyph in 'ao' should be positive (CCW dominant)")
 
       # Word without holes — all contours should be CCW
-      outlines_no_holes <- text_outlines("xx", family = "sans", size = 24)
-      areas_no_holes <- outlines_no_holes %>%
-            dplyr::group_by(poly_id) %>%
-            dplyr::summarise(area = signed_area(x, y), .groups = "drop")
+      areas_no_holes <- contour_areas(text_outlines("xx", family = "sans", size = 24))
       expect_true(all(areas_no_holes$area > 0),
                   info = "All contours in 'xx' should be CCW (positive signed area)")
 
       # Multi-word: net area per glyph should be positive
-      outlines_mixed <- text_outlines("Hello World", family = "sans", size = 24)
-      net_areas_mixed <- outlines_mixed %>%
-            dplyr::group_by(poly_id) %>%
-            dplyr::summarise(area = signed_area(x, y), .groups = "drop") %>%
-            dplyr::mutate(glyph = sub("_.*", "", poly_id)) %>%
-            dplyr::group_by(glyph) %>%
-            dplyr::summarise(net_area = sum(area), .groups = "drop")
-      expect_true(all(net_areas_mixed$net_area > 0),
+      areas_mixed <- contour_areas(text_outlines("Hello World", family = "sans", size = 24))
+      expect_true(all(tapply(areas_mixed$area, areas_mixed$glyph, sum) > 0),
                   info = "Net signed area per glyph in 'Hello World' should be positive")
 })
 
 
 test_that("text_outlines outer contours are CCW", {
-      signed_area <- function(x, y) {
-            sum(x * dplyr::lead(y, default = y[1]) -
-                      dplyr::lead(x, default = x[1]) * y)
-      }
-
       # For letters with holes, the outer contour should have the largest
       # absolute area, and it should be positive (CCW)
-      outlines <- text_outlines("ao", family = "sans", size = 24)
-      contour_areas <- outlines %>%
-            dplyr::group_by(poly_id) %>%
-            dplyr::summarise(area = signed_area(x, y), .groups = "drop") %>%
-            dplyr::mutate(glyph = sub("_.*", "", poly_id))
-
-      # Within each glyph, the contour with largest absolute area (the outer)
-      # should be positive
-      outer_areas <- contour_areas %>%
-            dplyr::group_by(glyph) %>%
-            dplyr::slice_max(abs(area), n = 1, with_ties = FALSE) %>%
-            dplyr::ungroup()
-      expect_true(all(outer_areas$area > 0),
+      areas <- contour_areas(text_outlines("ao", family = "sans", size = 24))
+      outer <- vapply(split(areas$area, areas$glyph), function(a) a[which.max(abs(a))], numeric(1))
+      expect_true(all(outer > 0),
                   info = "Outer contours should be CCW (positive signed area)")
 })
 

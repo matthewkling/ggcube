@@ -158,7 +158,7 @@ expand_flat_markers <- function(rows, panel_pt, proj, plot_bounds) {
       new$.flat_stroke <- rep(stroke * rows$depth_scale[idx], n)
 
       if (!".prim" %in% names(rows)) rows$.prim <- NA_character_
-      out <- dplyr::bind_rows(rows[!flat, , drop = FALSE], new)
+      out <- bind_rows(list(rows[!flat, , drop = FALSE], new))
       out <- out[order(c(which(!flat), rep(idx, n))), , drop = FALSE]
       rownames(out) <- NULL
       out

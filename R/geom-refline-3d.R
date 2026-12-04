@@ -82,7 +82,7 @@ refline_rows <- function(data, point, limits) {
                        group = sprintf("refline__%06d", k),
                        point_type = c("start", "end"), segment_id = k, .row = k)
       })
-      rows <- dplyr::bind_rows(segs)
+      rows <- bind_rows(segs)
       if (nrow(rows) == 0) return(data.frame())
 
       style <- data[rows$.row, setdiff(names(data), c("x", "y", "z", "group", "dx", "dy", "dz")),

@@ -4,8 +4,7 @@ test_that("continuous and discrete scales run without error for various stats", 
       mix <- expand.grid(a = 1:3, b = letters[1:3], c = letters[1:3])
 
       test <- function(d, layer, scl = "fixed"){
-            cont %>%
-                  ggplot(aes(a, b, c)) +
+            ggplot(cont, aes(a, b, c)) +
                   layer +
                   coord_3d(scales = scl)
       }

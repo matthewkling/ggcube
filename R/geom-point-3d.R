@@ -376,46 +376,41 @@ generate_point_elements <- function(data, raw_points,
       # Build result data frame
       result <- data.frame()
       id <- 1:nrow(data)
+      elements <- function(element_type, group, project_to_face,
+                           ref_circle_radius = NA_real_, ref_circle_vertices = NA_integer_) {
+            d <- data
+            d$element_type <- element_type
+            d$group <- group
+            d$project_to_face <- project_to_face
+            d$ref_circle_radius <- ref_circle_radius
+            d$ref_circle_vertices <- ref_circle_vertices
+            d
+      }
 
       # Add primary points if requested
       if(raw_points) {
-            result <- data %>%
-                  mutate(element_type = "raw_point",
-                         group = paste0("point_raw_", id, "__grouped"),
-                         project_to_face = NA_character_,
-                         ref_circle_radius = NA_real_,
-                         ref_circle_vertices = NA_integer_) %>%
-                  bind_rows(result)
+            result <- bind_rows(list(elements("raw_point", paste0("point_raw_", id, "__grouped"),
+                                              NA_character_),
+                                     result))
       }
 
       for(face in ref_faces){
             if(ref_points == "circles"){
-                  result <- data %>%
-                        mutate(element_type = "ref_circle",
-                               group = paste0("circle_", face, "_", id, "__grouped"),
-                               project_to_face = face,
-                               ref_circle_radius = ref_circle_radius,
-                               ref_circle_vertices = as.integer(ref_circle_vertices)) %>%
-                        bind_rows(result)
+                  result <- bind_rows(list(elements("ref_circle", paste0("circle_", face, "_", id, "__grouped"),
+                                                    face, ref_circle_radius, as.integer(ref_circle_vertices)),
+                                           result))
             } else if(ref_points == "points") {
-                  result <- data %>%
-                        mutate(element_type = "ref_point",
-                               group = paste0("point_", face, "_", id, "__grouped"),
-                               project_to_face = face,
-                               ref_circle_radius = NA_real_,
-                               ref_circle_vertices = NA_integer_) %>%
-                        bind_rows(result)
+                  result <- bind_rows(list(elements("ref_point", paste0("point_", face, "_", id, "__grouped"),
+                                                    face),
+                                           result))
             }
 
             if(ref_lines){
-                  result <- data %>%
-                        mutate(element_type = "ref_line",
-                               group = paste0("segment_", face, "_", id, "__grouped"),
-                               project_to_face = NA_character_,
-                               ref_circle_radius = NA_real_,
-                               ref_circle_vertices = NA_integer_) %>%
-                        bind_rows(mutate(., project_to_face = face)) %>%
-                        bind_rows(result)
+                  lines <- elements("ref_line", paste0("segment_", face, "_", id, "__grouped"),
+                                    NA_character_)
+                  ends <- lines
+                  ends$project_to_face <- face
+                  result <- bind_rows(list(lines, ends, result))
             }
       }
 

@@ -80,15 +80,12 @@ StatDensity3D <- ggproto("StatDensity3D", Stat,
                                # retained so the geom can tile the surviving sparse grid without
                                # falling back to Delaunay triangulation.
                                if(min_ndensity > 0){
-                                     d <- filter(d, ndensity >= min_ndensity)
+                                     d <- slice_rows(d, d$ndensity >= min_ndensity)
                                }
 
                                # Add computed variables and light info
-                               d <- d %>%
-                                     # compute_surface_vars() %>%
-                                     # average_aesthetics() %>%
-                                     mutate(cull_backfaces = cull_backfaces) %>%
-                                     attach_light(light)
+                               d$cull_backfaces <- rep(cull_backfaces, length.out = nrow(d))
+                               d <- attach_light(d, light)
 
                                return(d)
                          }

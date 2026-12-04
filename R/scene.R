@@ -210,8 +210,8 @@ scene_rows <- function(layers, panel_pt = NULL) {
       on_top <- vapply(layers, function(l) isTRUE(l$on_top), logical(1))
       top <- on_top[merged$.layer]
       split <- if (any(top) && !all(top)) {
-            dplyr::bind_rows(split_for_sorting(merged[!top, , drop = FALSE], proj, plot_bounds),
-                             split_for_sorting(merged[top, , drop = FALSE], proj, plot_bounds))
+            bind_rows(list(split_for_sorting(merged[!top, , drop = FALSE], proj, plot_bounds),
+                           split_for_sorting(merged[top, , drop = FALSE], proj, plot_bounds)))
       } else {
             split_for_sorting(merged, proj, plot_bounds)
       }
@@ -237,7 +237,7 @@ scene_rows <- function(layers, panel_pt = NULL) {
       names(styled) <- vapply(styled, function(d) as.character(d$.layer[1]), character(1))
 
       # Drawn extents of point markers and lines, then the order
-      ext <- dplyr::bind_rows(lapply(styled, function(d) {
+      ext <- bind_rows(lapply(styled, function(d) {
             e <- drawn_extents(d)
             data.frame(.key = d$.key, radius = e$radius, halfwidth = e$halfwidth)
       }))
@@ -246,8 +246,8 @@ scene_rows <- function(layers, panel_pt = NULL) {
       split$.halfwidth_pt <- ext$halfwidth[at]
       top <- on_top[split$.layer]
       ordered <- if (any(top) && !all(top)) {
-            dplyr::bind_rows(order_by_depth(split[!top, , drop = FALSE], proj, plot_bounds, panel_pt),
-                             order_by_depth(split[top, , drop = FALSE], proj, plot_bounds, panel_pt))
+            bind_rows(list(order_by_depth(split[!top, , drop = FALSE], proj, plot_bounds, panel_pt),
+                           order_by_depth(split[top, , drop = FALSE], proj, plot_bounds, panel_pt)))
       } else {
             order_by_depth(split, proj, plot_bounds, panel_pt)
       }
@@ -293,7 +293,7 @@ bind_layer_rows <- function(frames) {
                   })
             }
       }
-      dplyr::bind_rows(frames)
+      bind_rows(frames)
 }
 
 #' Drawn extents of styled rows, in points
