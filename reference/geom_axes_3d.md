@@ -47,9 +47,9 @@ geom_axes_3d(
 
 - arrow.fill:
 
-  Fill colour for closed arrowheads from
+  Fill color for closed arrowheads from
   [`grid::arrow()`](https://rdrr.io/r/grid/arrow.html). `NULL` (the
-  default) uses each axis's colour.
+  default) uses each axis's color.
 
 - ...:
 

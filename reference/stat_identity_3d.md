@@ -3,7 +3,7 @@
 This stat performs identity transformation (passes data through
 unchanged) while properly handling discrete scales and lighting
 specifications for 3D coordinate systems. It also converts group values
-to hierarchical format to prevent reordering withing groups during depth
+to hierarchical format to prevent reordering within groups during depth
 sorting.
 
 ## Usage

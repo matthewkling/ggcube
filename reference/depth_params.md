@@ -4,7 +4,7 @@ Generic wording for layers whose depth-scaled property is something
 other than polygon linewidth. Polygon layers document `scale_depth`
 through
 [polygon_params](https://matthewkling.github.io/ggcube/reference/polygon_params.md)
-instead, which describes the mean-depth behaviour specific to them. Keep
+instead, which describes the mean-depth behavior specific to them. Keep
 the two in step when the semantics change.
 
 ## Arguments

@@ -178,6 +178,22 @@ plots relative to the prior version:
   cut cleanly at scale limits, and can be closed there with flat caps
   (`cap = TRUE`).
 
+### Contour lines
+
+- [`geom_contour_3d()`](https://matthewkling.github.io/ggcube/reference/geom_contour_3d.md)
+  and
+  [`stat_contour_3d()`](https://matthewkling.github.io/ggcube/reference/geom_contour_3d.md)
+  gain `filled = FALSE`, which draws contour lines lying on a surface
+  instead of filled bands. Lines are cut from the same tiles that
+  [`geom_surface_3d()`](https://matthewkling.github.io/ggcube/reference/stat_surface_3d.md)
+  draws from the same data and `grid`, so a contour line layer drapes
+  over a surface layer. Lines are lit like the tiles they lie on, as if
+  painted on the surface (use `light = "none"` for lines in their exact
+  color; copies on cube faces aren’t lit). Lines can also be copied onto
+  the floor with `position_on_face(c("3D", "zmin"))`, and drawn from
+  other surface stats with
+  e.g. `stat_function_3d(geom = "contour_3d", filled = FALSE)`.
+
 ### Scale limits
 
 - Limits on the z scale, e.g. from
@@ -289,8 +305,15 @@ plots relative to the prior version:
   sizes under perspective.
 - [`geom_path_3d()`](https://matthewkling.github.io/ggcube/reference/geom_path_3d.md)
   now draws arrowheads only at a path’s ends, not at every vertex.
-- Points, segments, and text lying in the plane of a polygon are now
-  drawn on top of it rather than hidden behind it.
+- Points, segments, and text lying in the plane of a polygon, or on the
+  edges of a non-planar polygon such as a curved surface tile, are now
+  drawn on top of it rather than hidden behind it. These constraints are
+  now the last to be dropped when depth sorting finds cyclic overlaps,
+  and segments lying along a polygon’s edge are now ordered against it.
+  Lines are also ordered against polygons their drawn width reaches
+  over, and a line ending on the edge of a polygon it doesn’t otherwise
+  cross is drawn over it, so neighboring polygons no longer cover line
+  ends.
 - Depth sorting now treats the reference lines of point layers as
   segments rather than degenerate polygons.
 - Depth sorting is more accurate under perspective: polygons are ordered

@@ -108,9 +108,9 @@ stat_segment_3d(
 
 - arrow.fill:
 
-  Fill colour for closed arrowheads from
+  Fill color for closed arrowheads from
   [`arrow()`](https://rdrr.io/r/grid/arrow.html). Defaults to the
-  segment colour.
+  segment color.
 
 - lineend:
 

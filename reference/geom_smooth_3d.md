@@ -204,8 +204,8 @@ stat_smooth_3d(
 
 - se_fill:
 
-  Fill colour for confidence interval bands. If `NULL`, inherits from
-  the main surface `fill` aesthetic.
+  Fill color for confidence interval bands. If `NULL`, inherits from the
+  main surface `fill` aesthetic.
 
 - se_colour, se_color:
 

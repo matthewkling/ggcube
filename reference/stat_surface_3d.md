@@ -4,7 +4,7 @@ Takes user-provided (x, y, z) point data and prepares it for surface
 rendering. If data form a regular grid, can render either a
 GeomSurface3D of rectangular or right-triangular tiles, or a
 GeomRidgeline3D or GeomContour3D set of surface slices; otherwise,
-renders irregular triangular tiles via Delaunay trianuglation. (For
+renders irregular triangular tiles via Delaunay triangulation. (For
 surfaces of 4D x-y-z-value data, use
 [`geom_isosurface_3d()`](https://matthewkling.github.io/ggcube/reference/geom_isosurface_3d.md).)
 

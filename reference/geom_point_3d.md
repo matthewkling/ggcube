@@ -142,7 +142,7 @@ stat_point_3d(
   [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
   are drawn as markers lying flat in that face, like shadows, rather
   than as symbols facing the viewer. Flat markers match the size of
-  ordinary markers at the centre of the panel, and are drawn in true
+  ordinary markers at the center of the panel, and are drawn in true
   perspective, outlines included, whatever `scale_depth` is. They can be
   open, solid, or filled circles, squares, diamonds, or triangles
   (shapes 0, 1, 2, 5, 6, and 15 to 25). Points not on a face (e.g. with

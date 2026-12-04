@@ -70,7 +70,7 @@ arrow specification created by
 [`grid::arrow()`](https://rdrr.io/r/grid/arrow.html) or
 [`ggarrow_3d()`](https://matthewkling.github.io/ggcube/reference/ggarrow_3d.md).
 Closed [`grid::arrow()`](https://rdrr.io/r/grid/arrow.html) arrowheads
-are filled with the segment colour, unless `arrow.fill` is given. When a
+are filled with the segment color, unless `arrow.fill` is given. When a
 segment passes through a polygon and is split, its arrowheads stay at
 the segment's original ends.
 

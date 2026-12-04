@@ -23,7 +23,8 @@ currently includes three surface geoms:
 - [`geom_surface_3d()`](https://matthewkling.github.io/ggcube/reference/stat_surface_3d.md):
   tessellated mesh, rendered as a solid surface or a wireframe
 - [`geom_contour_3d()`](https://matthewkling.github.io/ggcube/reference/geom_contour_3d.md):
-  stacks of elevation contour polygons
+  stacks of elevation contour polygons, or contour lines draped over a
+  surface (`filled = FALSE`)
 - [`geom_ridgeline_3d()`](https://matthewkling.github.io/ggcube/reference/geom_ridgeline_3d.md):
   arrays of horizontal cross-section polygons
 
@@ -54,8 +55,8 @@ Surface data comes in two forms:
 auto-detects which type of data it receives and handles both. All three
 surface geoms work with regular grid data, but only
 [`geom_surface_3d()`](https://matthewkling.github.io/ggcube/reference/stat_surface_3d.md)
-supports irregular points (since ridgelines and contours require an
-underlying grid structure).
+and contour lines support irregular points (since ridgelines and contour
+bands require an underlying grid structure).
 
 ## Surface geoms
 
@@ -96,6 +97,54 @@ p + geom_contour_3d(bins = 12, color = "white")
 
 ![](surfaces_files/figure-html/geom_contour-1.png)
 
+With `filled = FALSE`,
+[`geom_contour_3d()`](https://matthewkling.github.io/ggcube/reference/geom_contour_3d.md)
+instead draws contour lines. Add them alongside a surface layer to drape
+contours over it. The lines are cut from the same tiles the surface is
+drawn with, so they lie exactly on it and are drawn on top of it; if you
+change the surface’s `grid` (or `method`), use the same value for the
+contour lines. Like the surface, the lines are lit, as if painted on;
+use `light = "none"` on the line layer to keep them in their exact
+color.
+
+``` r
+
+p + geom_surface_3d(linewidth = .2) +
+  geom_contour_3d(filled = FALSE, binwidth = 5, color = "white", linewidth = .3)
+```
+
+![](surfaces_files/figure-html/geom_contour_lines-1.png)
+
+Contour lines work with any of the surface stats, and like other 3D
+layers, they can be copied onto the faces of the cube with
+[`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md).
+Copies on a face aren’t lit. Here, a function surface gets the same
+contours on its surface and on the floor:
+
+``` r
+
+saddle <- function(x, y) x^3 - 3 * x * y^2
+ggplot() +
+  geom_function_3d(fun = saddle, xlim = c(-1, 1), ylim = c(-1, 1),
+                   grid = "right2", fill = "black") +
+  stat_function_3d(aes(color = after_stat(z)),
+                   fun = saddle, xlim = c(-1, 1), ylim = c(-1, 1),
+                   grid = "right2", geom = "contour_3d", filled = FALSE,
+                   breaks = seq(-2, 2, by = .25), linewidth = .5,
+                   position = position_on_face(c("3D", "zmin"))) +
+  scale_color_viridis_c() +
+  coord_3d()
+```
+
+![](surfaces_files/figure-html/contour_lines_floor-1.png)
+
+Contour lines lie on the surface’s tiles, which on a rectangular grid
+are generally not flat. On coarse grids of strongly curved surfaces,
+these tiles can fold over one another where the surface turns away from
+the viewer, showing artifacts in both the surface and its contours; a
+finer grid or a triangular one (see [grid types](#grid-types)) avoids
+this.
+
 ### Ridgelines
 
 [`geom_ridgeline_3d()`](https://matthewkling.github.io/ggcube/reference/geom_ridgeline_3d.md)
@@ -114,8 +163,9 @@ p + stat_surface_3d(geom = "ridgeline_3d", direction = "y",
 
 Each of these geoms can be paired with any of the surface stats
 described below. For example, `stat_function_3d(geom = "contour_3d")`
-renders a mathematical function as contour bands, and
-`stat_function_3d(geom = "ridgeline_3d")` renders it as ridgelines.
+renders a mathematical function as contour bands,
+`stat_function_3d(geom = "contour_3d", filled = FALSE)` as contour
+lines, and `stat_function_3d(geom = "ridgeline_3d")` as ridgelines.
 
 ## Surface stats
 
@@ -266,8 +316,9 @@ p + geom_surface_3d(aes(fill = after_stat(slope)), grid = "right2") +
 
 Surfaces often benefit from ggcube’s lighting system, which modifies
 polygon face colors based on their orientation relative to a light
-source. Note that since contours and ridgelines have uniform polygon
-orientation, they typically do not benefit from lighting. See the
+source. Note that since contour bands and ridgelines have uniform
+polygon orientation, they typically do not benefit from lighting, while
+contour lines are lit like the surface tiles they lie on. See the
 [lighting](https://matthewkling.github.io/ggcube/articles/lighting.md)
 article for details.
 

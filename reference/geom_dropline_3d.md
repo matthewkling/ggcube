@@ -119,7 +119,7 @@ p + geom_dropline_3d(faces = c("xmax", "ymax")) +
   geom_point_3d()
 
 
-# Styled, with colour mapped
+# Styled, with color mapped
 p + geom_dropline_3d(aes(colour = factor(cyl)), linetype = "dotted", alpha = 1) +
   geom_point_3d(aes(colour = factor(cyl)))
 ```

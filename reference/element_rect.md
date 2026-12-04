@@ -20,7 +20,7 @@ element_rect(fill = NULL, alpha = NA, ...)
 
 - fill:
 
-  Fill colour for the rectangle.
+  Fill color for the rectangle.
 
 - alpha:
 

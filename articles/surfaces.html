@@ -92,7 +92,8 @@ currently includes three surface geoms:</p>
 solid surface or a wireframe</li>
 <li>
 <code><a href="../reference/geom_contour_3d.html">geom_contour_3d()</a></code>: stacks of elevation contour
-polygons</li>
+polygons, or contour lines draped over a surface
+(<code>filled = FALSE</code>)</li>
 <li>
 <code><a href="../reference/geom_ridgeline_3d.html">geom_ridgeline_3d()</a></code>: arrays of horizontal cross-section
 polygons</li>
@@ -127,9 +128,9 @@ tessellation to produce a surface mesh.</li>
 </ul>
 <p><code><a href="../reference/stat_surface_3d.html">stat_surface_3d()</a></code> auto-detects which type of data it
 receives and handles both. All three surface geoms work with regular
-grid data, but only <code><a href="../reference/stat_surface_3d.html">geom_surface_3d()</a></code> supports irregular
-points (since ridgelines and contours require an underlying grid
-structure).</p>
+grid data, but only <code><a href="../reference/stat_surface_3d.html">geom_surface_3d()</a></code> and contour lines
+support irregular points (since ridgelines and contour bands require an
+underlying grid structure).</p>
 </div>
 <div class="section level2">
 <h2 id="surface-geoms">Surface geoms<a class="anchor" aria-label="anchor" href="#surface-geoms"></a>
@@ -163,6 +164,42 @@ levels:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">p</span> <span class="op">+</span> <span class="fu"><a href="../reference/geom_contour_3d.html">geom_contour_3d</a></span><span class="op">(</span>bins <span class="op">=</span> <span class="fl">12</span>, color <span class="op">=</span> <span class="st">"white"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="surfaces_files/figure-html/geom_contour-1.png" class="r-plt" alt="" width="1050"></p>
+<p>With <code>filled = FALSE</code>, <code><a href="../reference/geom_contour_3d.html">geom_contour_3d()</a></code>
+instead draws contour lines. Add them alongside a surface layer to drape
+contours over it. The lines are cut from the same tiles the surface is
+drawn with, so they lie exactly on it and are drawn on top of it; if you
+change the surface’s <code>grid</code> (or <code>method</code>), use the
+same value for the contour lines. Like the surface, the lines are lit,
+as if painted on; use <code>light = "none"</code> on the line layer to
+keep them in their exact color.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">p</span> <span class="op">+</span> <span class="fu"><a href="../reference/stat_surface_3d.html">geom_surface_3d</a></span><span class="op">(</span>linewidth <span class="op">=</span> <span class="fl">.2</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/geom_contour_3d.html">geom_contour_3d</a></span><span class="op">(</span>filled <span class="op">=</span> <span class="cn">FALSE</span>, binwidth <span class="op">=</span> <span class="fl">5</span>, color <span class="op">=</span> <span class="st">"white"</span>, linewidth <span class="op">=</span> <span class="fl">.3</span><span class="op">)</span></span></code></pre></div>
+<p><img src="surfaces_files/figure-html/geom_contour_lines-1.png" class="r-plt" alt="" width="1050"></p>
+<p>Contour lines work with any of the surface stats, and like other 3D
+layers, they can be copied onto the faces of the cube with
+<code><a href="../reference/position_on_face.html">position_on_face()</a></code>. Copies on a face aren’t lit. Here, a
+function surface gets the same contours on its surface and on the
+floor:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">saddle</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span><span class="op">)</span> <span class="va">x</span><span class="op">^</span><span class="fl">3</span> <span class="op">-</span> <span class="fl">3</span> <span class="op">*</span> <span class="va">x</span> <span class="op">*</span> <span class="va">y</span><span class="op">^</span><span class="fl">2</span></span>
+<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/stat_function_3d.html">geom_function_3d</a></span><span class="op">(</span>fun <span class="op">=</span> <span class="va">saddle</span>, xlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>, ylim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>,</span>
+<span>                   grid <span class="op">=</span> <span class="st">"right2"</span>, fill <span class="op">=</span> <span class="st">"black"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/stat_function_3d.html">stat_function_3d</a></span><span class="op">(</span><span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span>color <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes_eval.html" class="external-link">after_stat</a></span><span class="op">(</span><span class="va">z</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                   fun <span class="op">=</span> <span class="va">saddle</span>, xlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>, ylim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>,</span>
+<span>                   grid <span class="op">=</span> <span class="st">"right2"</span>, geom <span class="op">=</span> <span class="st">"contour_3d"</span>, filled <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>                   breaks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="op">-</span><span class="fl">2</span>, <span class="fl">2</span>, by <span class="op">=</span> <span class="fl">.25</span><span class="op">)</span>, linewidth <span class="op">=</span> <span class="fl">.5</span>,</span>
+<span>                   position <span class="op">=</span> <span class="fu"><a href="../reference/position_on_face.html">position_on_face</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"3D"</span>, <span class="st">"zmin"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_color_viridis_c</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/coord_3d.html">coord_3d</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<p><img src="surfaces_files/figure-html/contour_lines_floor-1.png" class="r-plt" alt="" width="1050"></p>
+<p>Contour lines lie on the surface’s tiles, which on a rectangular grid
+are generally not flat. On coarse grids of strongly curved surfaces,
+these tiles can fold over one another where the surface turns away from
+the viewer, showing artifacts in both the surface and its contours; a
+finer grid or a triangular one (see <a href="#grid-types">grid
+types</a>) avoids this.</p>
 </div>
 <div class="section level3">
 <h3 id="ridgelines">Ridgelines<a class="anchor" aria-label="anchor" href="#ridgelines"></a>
@@ -170,7 +207,7 @@ levels:</p>
 <p><code><a href="../reference/geom_ridgeline_3d.html">geom_ridgeline_3d()</a></code> slices a surface into
 cross-sections, producing a ridgeline view. The <code>direction</code>
 parameter controls the slicing axis:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">p</span> <span class="op">+</span> <span class="fu"><a href="../reference/stat_surface_3d.html">stat_surface_3d</a></span><span class="op">(</span>geom <span class="op">=</span> <span class="st">"ridgeline_3d"</span>, direction <span class="op">=</span> <span class="st">"y"</span>,</span>
 <span>                    fill <span class="op">=</span> <span class="st">"black"</span>, color <span class="op">=</span> <span class="st">"white"</span>, linewidth <span class="op">=</span> <span class="fl">.1</span><span class="op">)</span></span></code></pre></div>
 <p><img src="surfaces_files/figure-html/geom_ridgeline-1.png" class="r-plt" alt="" width="1050"></p>
@@ -181,9 +218,10 @@ parameter controls the slicing axis:</p>
 <p>Each of these geoms can be paired with any of the surface stats
 described below. For example,
 <code>stat_function_3d(geom = "contour_3d")</code> renders a
-mathematical function as contour bands, and
-<code>stat_function_3d(geom = "ridgeline_3d")</code> renders it as
-ridgelines.</p>
+mathematical function as contour bands,
+<code>stat_function_3d(geom = "contour_3d", filled = FALSE)</code> as
+contour lines, and <code>stat_function_3d(geom = "ridgeline_3d")</code>
+as ridgelines.</p>
 </div>
 </div>
 <div class="section level2">
@@ -200,7 +238,7 @@ covered in the <a href="volumes.html">volumes</a> article.)</p>
 <code><a href="../reference/stat_surface_3d.html">geom_surface_3d()</a></code>. It works with regular grids, and with
 irregular point data for which it performs Delaunay triangulation as
 shown here:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
 <span><span class="va">pts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">200</span>, <span class="op">-</span><span class="fl">2</span>, <span class="fl">2</span><span class="op">)</span>, y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">200</span>, <span class="op">-</span><span class="fl">2</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">pts</span><span class="op">$</span><span class="va">z</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/with.html" class="external-link">with</a></span><span class="op">(</span><span class="va">pts</span>, <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">sin</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">cos</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span><span class="op">)</span></span>
@@ -217,7 +255,7 @@ shown here:</p>
 <p><code><a href="../reference/stat_function_3d.html">stat_function_3d()</a></code> evaluates a function f(x, y) over a
 grid. (4D functions f(x, y, z) can instead be visualized with
 <code><a href="../reference/geom_isosurface_3d.html">geom_isosurface_3d()</a></code>.)</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span>mapping <span class="op">=</span> <span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span>color <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes_eval.html" class="external-link">after_stat</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/stat_function_3d.html">geom_function_3d</a></span><span class="op">(</span>fun <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">sin</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">cos</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span>,</span>
 <span>                   xlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="va">pi</span>, <span class="va">pi</span><span class="op">)</span>, ylim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="va">pi</span>, <span class="va">pi</span><span class="op">)</span>,</span>
@@ -233,7 +271,7 @@ a model to scattered (x, y, z) data and renders the fitted surface. It
 has options for different model types, for overlaying data point and
 residual lines, and for adding confidence interval surfaces as shown
 here:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">mtcars</span>, <span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span><span class="va">qsec</span>, <span class="va">disp</span>, <span class="va">mpg</span>, fill <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes_eval.html" class="external-link">after_stat</a></span><span class="op">(</span><span class="va">level</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>      <span class="fu"><a href="../reference/geom_smooth_3d.html">geom_smooth_3d</a></span><span class="op">(</span>domain <span class="op">=</span> <span class="st">"chull"</span>, se <span class="op">=</span> <span class="cn">TRUE</span>, color <span class="op">=</span> <span class="st">"black"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>      <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_fill_manual</a></span><span class="op">(</span>values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"red"</span>, <span class="st">"darkorchid4"</span>, <span class="st">"steelblue"</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
@@ -248,7 +286,7 @@ compute a 2D kernel density estimate. (For contours of
 <strong>3D</strong> kernel densities, see
 <code><a href="../reference/geom_isodensity_3d.html">geom_isodensity_3d()</a></code>.) It has options for modifying
 bandwidth, resolution, etc.:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">faithful</span>, <span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span><span class="va">eruptions</span>, <span class="va">waiting</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/stat_density_3d.html">geom_density_3d</a></span><span class="op">(</span>min_ndensity <span class="op">=</span> <span class="fl">.01</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/coord_3d.html">coord_3d</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
@@ -271,7 +309,7 @@ into right triangles along opposite diagonals, and
 <code>"equilateral"</code> produces an equilateral triangular lattice.
 Triangulated grids can prevent lighting artifacts on sharply curving
 surfaces:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu">tidyr</span><span class="fu">::</span><span class="fu"><a href="https://tidyr.tidyverse.org/reference/expand_grid.html" class="external-link">expand_grid</a></span><span class="op">(</span>x <span class="op">=</span> <span class="op">-</span><span class="fl">10</span><span class="op">:</span><span class="fl">10</span>, y <span class="op">=</span> <span class="op">-</span><span class="fl">10</span><span class="op">:</span><span class="fl">10</span><span class="op">)</span>,</span>
 <span>                   z <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">x</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="va">y</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span> <span class="op">/</span> <span class="fl">1.5</span>,</span>
 <span>                   z <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">cos</a></span><span class="op">(</span><span class="va">z</span><span class="op">)</span> <span class="op">-</span> <span class="va">z</span><span class="op">)</span></span>
@@ -302,7 +340,7 @@ available via <code><a href="https://ggplot2.tidyverse.org/reference/aes_eval.ht
 (<code>dzdx</code>, <code>dzdy</code>), gradient magnitude
 (<code>slope</code>), and direction of steepest ascent
 (<code>aspect</code>):</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">p</span> <span class="op">+</span> <span class="fu"><a href="../reference/stat_surface_3d.html">geom_surface_3d</a></span><span class="op">(</span><span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes_eval.html" class="external-link">after_stat</a></span><span class="op">(</span><span class="va">slope</span><span class="op">)</span><span class="op">)</span>, grid <span class="op">=</span> <span class="st">"right2"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_fill_viridis_c</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p><img src="surfaces_files/figure-html/computed_vars-1.png" class="r-plt" alt="" width="1050"></p>
@@ -312,9 +350,10 @@ available via <code><a href="https://ggplot2.tidyverse.org/reference/aes_eval.ht
 </h3>
 <p>Surfaces often benefit from ggcube’s lighting system, which modifies
 polygon face colors based on their orientation relative to a light
-source. Note that since contours and ridgelines have uniform polygon
-orientation, they typically do not benefit from lighting. See the <a href="../articles/lighting.html">lighting</a> article for details.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+source. Note that since contour bands and ridgelines have uniform
+polygon orientation, they typically do not benefit from lighting, while
+contour lines are lit like the surface tiles they lie on. See the <a href="../articles/lighting.html">lighting</a> article for details.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">mountain</span>, <span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, <span class="va">z</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/coord_3d.html">coord_3d</a></span><span class="op">(</span>ratio <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1.5</span>, <span class="fl">.75</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_fill_viridis_c</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
