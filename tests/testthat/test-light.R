@@ -263,6 +263,26 @@ test_that("the last `+ light()` wins", {
 })
 
 
+test_that("the last `+ light()` wins wherever coord_3d() falls between them", {
+      a <- light(direction = c(1, 0, 0))
+      b <- light(direction = c(0, 1, 0))
+      orders <- list(
+            coord_a_b = function(p) p + coord_3d() + a + b,
+            a_b_coord = function(p) p + a + b + coord_3d(),
+            a_coord_b = function(p) p + a + coord_3d() + b,
+            b_coord_a = function(p) p + b + coord_3d() + a
+      )
+      last <- list(coord_a_b = b, a_b_coord = b, a_coord_b = b, b_coord_a = a)
+      for (nm in names(orders)) {
+            p <- suppressMessages(orders[[nm]](light_test_plot()))
+            expect_equal(resolved_light(p)$direction, last[[nm]]$direction, info = nm)
+      }
+
+      # A light stashed before the coord is reported as replaced, too
+      expect_message(light_test_plot() + a + coord_3d() + b, "already present")
+})
+
+
 test_that("light('none') matches the bare string and the fill/color form", {
       expect_identical(light("none"), light(fill = FALSE, color = FALSE))
       expect_equal(light("none")$shade, "neither")

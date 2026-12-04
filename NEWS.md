@@ -93,6 +93,7 @@ Changes to default behaviors, which alter the rendering of most lit plots relati
 
 ## Bug fixes
 
+* With `coord_3d()` between two `+ light()`s, e.g. `p + light(A) + coord_3d() + light(B)`, the first light was used. The last one now is, as for any other repeated component, with the usual message that it replaces the first.
 * `geom_text_3d(method = "polygon")` now uses the `ratio`, `scales`, and view of the `coord` it's given, which were previously ignored. `camera_facing(coord = )` also accepts a plot's `$coordinates`.
 * Missing `z` values in gridded surface data now leave holes in `geom_surface_3d()` and in contour lines. Previously their rows were removed, so the remaining points were no longer recognized as a grid, and Delaunay triangles were drawn across the gap.
 * `geom_polygon_3d()` now lights each polygon using the normal of its own plane, rather than as a tile of a surface `z = f(x, y)`.

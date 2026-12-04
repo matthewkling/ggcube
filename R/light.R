@@ -1434,10 +1434,16 @@ inform_light_replaced <- function() {
 ggplot_add.light <- function(object, plot, ...) {
       if (inherits(plot$coordinates, "Coord3D")) {
             if (isTRUE(plot$coordinates$light_explicit)) abort_double_light()
-            # A light already written to the coord by an earlier `+ light()` is
-            # about to be discarded. An unresolved `waiver()` is not a
-            # replacement: it means no lighting has been specified yet.
-            if (!inherits(plot$coordinates$light, "waiver")) inform_light_replaced()
+            # A light already written to the coord by an earlier `+ light()`, or
+            # stashed by one added before the coord, is about to be discarded.
+            # An unresolved `waiver()` is not a replacement: it means no
+            # lighting has been specified yet. The stash is cleared, since
+            # setup_panel_params() would otherwise prefer it to this light.
+            if (!inherits(plot$coordinates$light, "waiver") ||
+                !is.null(attr(plot, "ggcube_pending_light"))) {
+                  inform_light_replaced()
+            }
+            attr(plot, "ggcube_pending_light") <- NULL
             plot <- own_coord_3d(plot)
             plot$coordinates$light <- object
       } else {
