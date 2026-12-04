@@ -217,8 +217,17 @@ plots relative to the prior version:
 
 ### Other changes
 
+- [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md)
+  now returns a coord, like ggplot2’s coordinate functions, rather than
+  a list containing one.
 - ggcube now requires ggplot2 4.0.0 or later, and systemfonts 1.2.0 or
   later.
+- ggcube no longer depends on dplyr, tidyr, purrr, stringr, or magrittr.
+  Layer data computed by ggcube’s stats (e.g. from
+  [`layer_data()`](https://ggplot2.tidyverse.org/reference/ggplot_build.html))
+  are now plain data frames rather than tibbles.
+- Plots draw faster, especially scatter plots with many overlapping
+  points, and animations, whose frames each have less fixed setup.
 - New
   [`direction()`](https://matthewkling.github.io/ggcube/reference/direction.md)
   builds direction vectors from an azimuth and an elevation in degrees.
@@ -277,6 +286,14 @@ plots relative to the prior version:
 
 ### Bug fixes
 
+- With
+  [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md)
+  between two `+ light()`s, e.g. `p + light(A) + coord_3d() + light(B)`,
+  the first light was used. The last one now is, as for any other
+  repeated component, with the usual message that it replaces the first.
+- `geom_text_3d(method = "polygon")` now uses the `ratio`, `scales`, and
+  view of the `coord` it’s given, which were previously ignored.
+  `camera_facing(coord = )` also accepts a plot’s `$coordinates`.
 - Missing `z` values in gridded surface data now leave holes in
   [`geom_surface_3d()`](https://matthewkling.github.io/ggcube/reference/stat_surface_3d.md)
   and in contour lines. Previously their rows were removed, so the

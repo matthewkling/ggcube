@@ -123,7 +123,11 @@
 </ul></div>
 <div class="section level3">
 <h3 id="other-changes-development-version">Other changes<a class="anchor" aria-label="anchor" href="#other-changes-development-version"></a></h3>
-<ul><li>ggcube now requires ggplot2 4.0.0 or later, and systemfonts 1.2.0 or later.</li>
+<ul><li>
+<code><a href="../reference/coord_3d.html">coord_3d()</a></code> now returns a coord, like ggplot2’s coordinate functions, rather than a list containing one.</li>
+<li>ggcube now requires ggplot2 4.0.0 or later, and systemfonts 1.2.0 or later.</li>
+<li>ggcube no longer depends on dplyr, tidyr, purrr, stringr, or magrittr. Layer data computed by ggcube’s stats (e.g. from <code><a href="https://ggplot2.tidyverse.org/reference/ggplot_build.html" class="external-link">layer_data()</a></code>) are now plain data frames rather than tibbles.</li>
+<li>Plots draw faster, especially scatter plots with many overlapping points, and animations, whose frames each have less fixed setup.</li>
 <li>New <code><a href="../reference/direction.html">direction()</a></code> builds direction vectors from an azimuth and an elevation in degrees.</li>
 <li>
 <code><a href="../reference/coord_3d.html">coord_3d()</a></code> gains a <code>direction</code> argument, an alternative to <code>pitch</code>, <code>roll</code>, and <code>yaw</code> that specifies the direction the scene is viewed from.</li>
@@ -150,7 +154,10 @@
 </ul></div>
 <div class="section level3">
 <h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
-<ul><li>Missing <code>z</code> values in gridded surface data now leave holes in <code><a href="../reference/stat_surface_3d.html">geom_surface_3d()</a></code> and in contour lines. Previously their rows were removed, so the remaining points were no longer recognized as a grid, and Delaunay triangles were drawn across the gap.</li>
+<ul><li>With <code><a href="../reference/coord_3d.html">coord_3d()</a></code> between two <code>+ light()</code>s, e.g. <code>p + light(A) + coord_3d() + light(B)</code>, the first light was used. The last one now is, as for any other repeated component, with the usual message that it replaces the first.</li>
+<li>
+<code>geom_text_3d(method = "polygon")</code> now uses the <code>ratio</code>, <code>scales</code>, and view of the <code>coord</code> it’s given, which were previously ignored. <code>camera_facing(coord = )</code> also accepts a plot’s <code>$coordinates</code>.</li>
+<li>Missing <code>z</code> values in gridded surface data now leave holes in <code><a href="../reference/stat_surface_3d.html">geom_surface_3d()</a></code> and in contour lines. Previously their rows were removed, so the remaining points were no longer recognized as a grid, and Delaunay triangles were drawn across the gap.</li>
 <li>
 <code><a href="../reference/geom_polygon_3d.html">geom_polygon_3d()</a></code> now lights each polygon using the normal of its own plane, rather than as a tile of a surface <code>z = f(x, y)</code>.</li>
 <li>Plots in which no layer has data now draw an empty cube rather than failing.</li>

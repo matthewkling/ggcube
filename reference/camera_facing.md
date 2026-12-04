@@ -20,9 +20,11 @@ camera_facing(
 
 - coord:
 
-  Optional objected created by `coord_3d`. If provided, coord parameters
-  are drawn from this and the `pitch`, `roll`, `yaw`, `dist` arguments
-  are ignored.
+  Optional coordinate system created by
+  [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md),
+  or a plot's `$coordinates`. If provided, coord parameters are drawn
+  from this and the `pitch`, `roll`, `yaw`, `dist` arguments are
+  ignored.
 
 - pitch, roll, yaw:
 
