@@ -96,14 +96,9 @@ StatCol3D <- ggproto("StatCol3D", Stat,
 create_cols <- function(data, x_spacing, y_spacing, width, selected_faces) {
 
       # Calculate actual column dimensions
-      col_width_x <- x_spacing * width
-      col_width_y <- y_spacing * width
-      half_x <- col_width_x / 2
-      half_y <- col_width_y / 2
+      half_x <- x_spacing * width / 2
+      half_y <- y_spacing * width / 2
 
-      all_faces <- list()
-
-      # Debug: check inputs
       if (nrow(data) == 0) {
             warning("create_cols: No data points provided")
             return(data.frame())
@@ -114,85 +109,39 @@ create_cols <- function(data, x_spacing, y_spacing, width, selected_faces) {
             return(data.frame())
       }
 
-      for (i in 1:nrow(data)) {
-            point <- data[i, ]
-            cx <- point$x  # Center x
-            cy <- point$y  # Center y
+      # The 8 corners of a column, as offsets from its center (-1 or 1 times the
+      # half widths) and whether they're at its bottom (zmin) or top (z):
+      # 1 left-front-bottom, 2 right-front, 3 right-back, 4 left-back, then 5-8
+      # the same on top
+      corner_x <- c(-1, 1, 1, -1, -1, 1, 1, -1)
+      corner_y <- c(-1, -1, 1, 1, -1, -1, 1, 1)
+      corner_bottom <- rep(c(TRUE, FALSE), each = 4)
 
-            # Define bounds
-            # xmin_bound = left, xmax_bound = right
-            # ymin_bound = front (smaller y), ymax_bound = back (larger y)
-            # zmin_bound = bottom, zmax_bound = top
-            xmin_bound <- cx - half_x
-            xmax_bound <- cx + half_x
-            ymin_bound <- cy - half_y
-            ymax_bound <- cy + half_y
-            zmin_bound <- point$zmin
-            zmax_bound <- point$z
+      # Faces as corner indices (order: ccw when viewed from outside). Each face
+      # uses corners that share the same value on that axis.
+      face_definitions <- list(
+            zmin = c(1, 4, 3, 2),  # Bottom face, ccw from below
+            zmax = c(5, 6, 7, 8),  # Top face, ccw from above
+            xmin = c(1, 5, 8, 4),  # Left face, ccw from left
+            xmax = c(2, 3, 7, 6),  # Right face, ccw from right
+            ymin = c(1, 2, 6, 5),  # Front face, ccw from front
+            ymax = c(4, 8, 7, 3)   # Back face, ccw from back
+      )
 
-            # Define the 8 corners of the column
-            # Using consistent naming: corners indexed by (x, y, z) position
-            corners <- list(
-                  c(xmin_bound, ymin_bound, zmin_bound),  # 1: left-front-bottom
-                  c(xmax_bound, ymin_bound, zmin_bound),  # 2: right-front-bottom
-                  c(xmax_bound, ymax_bound, zmin_bound),  # 3: right-back-bottom
-                  c(xmin_bound, ymax_bound, zmin_bound),  # 4: left-back-bottom
-                  c(xmin_bound, ymin_bound, zmax_bound),  # 5: left-front-top
-                  c(xmax_bound, ymin_bound, zmax_bound),  # 6: right-front-top
-                  c(xmax_bound, ymax_bound, zmax_bound),  # 7: right-back-top
-                  c(xmin_bound, ymax_bound, zmax_bound)   # 8: left-back-top
-            )
+      v <- box_face_vertices(nrow(data), selected_faces, face_definitions)
+      if (is.null(v)) return(data.frame())
+      i <- v$item
 
-            # Define faces using corner indices (order: ccw when viewed from outside)
-            # Each face uses corners that share the same value on that axis
-            face_definitions <- list(
-                  zmin = c(1, 4, 3, 2),  # Bottom face (all corners with z = zmin_bound), ccw from below
-                  zmax = c(5, 6, 7, 8),  # Top face (all corners with z = zmax_bound), ccw from above
-                  xmin = c(1, 5, 8, 4),  # Left face (all corners with x = xmin_bound), ccw from left
-                  xmax = c(2, 3, 7, 6),  # Right face (all corners with x = xmax_bound), ccw from right
-                  ymin = c(1, 2, 6, 5),  # Front face (all corners with y = ymin_bound), ccw from front
-                  ymax = c(4, 8, 7, 3)   # Back face (all corners with y = ymax_bound), ccw from back
-            )
-
-            # Create requested faces
-            for (face_name in selected_faces) {
-                  if (face_name %in% names(face_definitions)) {
-                        corner_indices <- face_definitions[[face_name]]
-
-                        # Create 2-level hierarchical group ID: col_id__face_type
-                        hierarchical_group <- paste0("col", i, "__", face_name)
-
-                        # Create face vertices with hierarchical grouping
-                        face_vertices <- data.frame(
-                              x = sapply(corner_indices, function(idx) corners[[idx]][1]),
-                              y = sapply(corner_indices, function(idx) corners[[idx]][2]),
-                              z = sapply(corner_indices, function(idx) corners[[idx]][3]),
-                              z_raw = point$z_raw,
-                              group = hierarchical_group,
-                              col_id = i,
-                              face_type = face_name
-                        )
-
-                        # Preserve all non-coordinate columns
-                        non_coord_cols <- setdiff(names(point), names(face_vertices))
-                        for (col_name in non_coord_cols) {
-                              face_vertices[[col_name]] <- rep(point[[col_name]], 4)
-                        }
-
-                        all_faces[[length(all_faces) + 1]] <- face_vertices
-                  }
-            }
-      }
-
-      if (length(all_faces) == 0) {
-            return(data.frame())
-      }
-
-      # Combine all faces
-      result <- do.call(rbind, all_faces)
-      rownames(result) <- NULL
-
-      return(result)
+      result <- data.frame(
+            x = data$x[i] + corner_x[v$corner] * half_x,
+            y = data$y[i] + corner_y[v$corner] * half_y,
+            z = as.double(ifelse(corner_bottom[v$corner], data$zmin[i], data$z[i]))
+      )
+      result$z_raw <- data$z_raw[i]
+      result$group <- paste0("col", i, "__", v$face)
+      result$col_id <- i
+      result$face_type <- v$face
+      box_face_columns(result, data, i)
 }
 
 

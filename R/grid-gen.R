@@ -270,9 +270,15 @@ compute_irregular_point_gradients <- function(data) {
       point_dzdx <- numeric(n_points)
       point_dzdy <- numeric(n_points)
 
+      # Triangles containing each point, in increasing order
+      vertex <- as.vector(triangles)
+      triangle <- rep(seq_len(n_triangles), times = ncol(triangles))
+      o <- order(vertex, triangle)
+      adjacency <- split(triangle[o], factor(vertex[o], levels = seq_len(n_points)))
+
       for (i in seq_len(n_points)) {
             # Find triangles containing this point
-            adj_triangles <- which(apply(triangles, 1, function(tri) i %in% tri))
+            adj_triangles <- adjacency[[i]]
 
             if (length(adj_triangles) == 0) {
                   point_dzdx[i] <- NA

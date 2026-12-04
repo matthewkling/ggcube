@@ -117,15 +117,15 @@ render_mixed_grobs <- function(data, rule = "evenodd",
       # Identify runs of consecutive same-type primitives
       runs <- compute_prim_runs(data)
 
-      if (nrow(runs) == 1) {
+      if (length(runs$.prim) == 1) {
             # Single type: fast path
             return(render_single_type(data, runs$.prim[1], rule, arrow, arrow.fill, lineend, view))
       }
 
       # Multiple types: render each run, assemble into grobTree
-      grobs <- vector("list", nrow(runs))
-      for (i in seq_len(nrow(runs))) {
-            run_data <- data[runs$start[i]:runs$end[i], ]
+      grobs <- vector("list", length(runs$.prim))
+      for (i in seq_along(runs$.prim)) {
+            run_data <- slice_rows(data, runs$start[i]:runs$end[i])
             grobs[[i]] <- render_single_type(run_data, runs$.prim[i],
                                              rule, arrow, arrow.fill, lineend, view)
       }
@@ -145,22 +145,38 @@ render_mixed_grobs <- function(data, rule = "evenodd",
 #' consecutive rows (groups are contiguous after depth sorting).
 #'
 #' @param data Data frame with `.prim` and `group` columns.
-#' @return Data frame with columns `.prim`, `start`, `end` (row indices).
+#' @return List of `.prim`, `start`, and `end` (row indices), one element of
+#'   each per run. A list rather than a data frame, since this is called for
+#'   every run of a scene's layers.
 #' @keywords internal
 #' @noRd
 compute_prim_runs <- function(data) {
       prims <- data$.prim
       # Detect where .prim changes
       changes <- c(TRUE, prims[-1] != prims[-length(prims)])
-      run_id <- cumsum(changes)
 
-      # Build run table
       run_starts <- which(changes)
       run_ends <- c(run_starts[-1] - 1L, nrow(data))
-      run_types <- prims[run_starts]
+      list(.prim = prims[run_starts], start = run_starts, end = run_ends)
+}
 
-      data.frame(.prim = run_types, start = run_starts, end = run_ends,
-                 stringsAsFactors = FALSE)
+
+#' Rows of a data frame
+#'
+#' `data[i, , drop = FALSE]` for a data frame without meaningful row names,
+#' subsetting each column directly. Scenes are drawn in many short runs, and
+#' `[.data.frame`'s overhead per call dominates the time spent on them.
+#'
+#' @param data A data frame.
+#' @param i Row indices.
+#' @return A data frame of those rows, with automatic row names.
+#' @keywords internal
+#' @noRd
+slice_rows <- function(data, i) {
+      out <- lapply(data, `[`, i)
+      attr(out, "row.names") <- .set_row_names(length(i))
+      class(out) <- "data.frame"
+      out
 }
 
 
@@ -504,10 +520,12 @@ render_segments <- function(data, arrow = NULL, arrow.fill = NULL, lineend = "bu
       # Identify start/end using point_type column if present,
       # otherwise use first/second row of each group
       if ("point_type" %in% names(data) && !anyNA(data$point_type)) {
-            start_rows <- data[data$point_type == "start", ]
-            end_rows <- data[data$point_type == "end", ]
+            start_idx <- which(data$point_type == "start")
+            end_idx <- which(data$point_type == "end")
             # Match end rows to start rows by group, preserving start row order
-            end_rows <- end_rows[match(start_rows$group, end_rows$group), ]
+            end_idx <- end_idx[match(data$group[start_idx], data$group[end_idx])]
+            start_rows <- slice_rows(data, start_idx)
+            end_rows <- slice_rows(data, end_idx)
       } else {
             # Generic: first row = start, second row = end within each group
             groups <- unique(data$group)

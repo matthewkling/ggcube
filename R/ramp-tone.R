@@ -350,9 +350,18 @@ tone_colors <- function(tone, colors, amount, normals = NULL, direction = NULL) 
       ok <- !is.na(colors) & !is.na(amount)
       if (!any(ok)) return(out)
 
+      # Rows repeating the previous row's color and amount, as the vertices of
+      # a polygon do, are toned with it. (This keeps each distinct color and
+      # amount's first row, so the colors toned below are unchanged.)
+      colors_ok <- colors[ok]
+      amount_ok <- amount[ok]
+      n <- length(colors_ok)
+      kept <- c(TRUE, colors_ok[-1] != colors_ok[-n] | amount_ok[-1] != amount_ok[-n])
+      row <- cumsum(kept)
+
       # Tone each distinct color and amount once
-      rgba <- col2rgb(colors[ok], alpha = TRUE)
-      a <- amount[ok]
+      rgba <- col2rgb(colors_ok[kept], alpha = TRUE)
+      a <- amount_ok[kept]
       key <- paste(rgba[1, ], rgba[2, ], rgba[3, ], a)
       first <- !duplicated(key)
       rgb_first <- rgba[1:3, first, drop = FALSE]
@@ -367,7 +376,7 @@ tone_colors <- function(tone, colors, amount, normals = NULL, direction = NULL) 
       alpha <- rgba[4, ]
       translucent <- alpha < 255
       lit[translucent] <- paste0(lit[translucent], sprintf("%02X", alpha[translucent]))
-      out[ok] <- lit
+      out[ok] <- lit[row]
       out
 }
 

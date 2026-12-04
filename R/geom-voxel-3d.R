@@ -58,16 +58,10 @@ StatVoxel3D <- ggproto("StatVoxel3D", Stat,
 #' @noRd
 create_voxels <- function(data, x_spacing, y_spacing, z_spacing, width, selected_faces) {
 
-      voxel_width_x <- x_spacing * width
-      voxel_width_y <- y_spacing * width
-      voxel_width_z <- z_spacing * width
-      half_x <- voxel_width_x / 2
-      half_y <- voxel_width_y / 2
-      half_z <- voxel_width_z / 2
+      half_x <- x_spacing * width / 2
+      half_y <- y_spacing * width / 2
+      half_z <- z_spacing * width / 2
 
-      all_faces <- list()
-
-      # Debug: check inputs
       if (nrow(data) == 0) {
             warning("create_voxels: No data points provided")
             return(data.frame())
@@ -78,80 +72,37 @@ create_voxels <- function(data, x_spacing, y_spacing, z_spacing, width, selected
             return(data.frame())
       }
 
-      for (i in 1:nrow(data)) {
-            point <- data[i, ]
-            cx <- point$x  # Center x
-            cy <- point$y  # Center y
-            cz <- point$z  # Center z
+      # The 8 corners of a voxel, as offsets from its center (-1 or 1 times the
+      # half widths): 1 left-back-bottom, 2 right-back, 3 right-front,
+      # 4 left-front, then 5-8 the same on top
+      corner_x <- c(-1, 1, 1, -1, -1, 1, 1, -1)
+      corner_y <- c(1, 1, -1, -1, 1, 1, -1, -1)
+      corner_z <- c(-1, -1, -1, -1, 1, 1, 1, 1)
 
-            l <- cx - half_x
-            r <- cx + half_x
-            f <- cy - half_y
-            k <- cy + half_y
-            t <- cz + half_z
-            b <- cz - half_z
+      # Faces as corner indices (order: ccw from outside)
+      face_definitions <- list(
+            zmin = c(1, 2, 3, 4),  # Bottom
+            zmax = c(5, 8, 7, 6),  # Top
+            xmin = c(1, 4, 8, 5),  # Left
+            xmax = c(3, 2, 6, 7),  # Right
+            ymin = c(1, 5, 6, 2),  # Back
+            ymax = c(4, 3, 7, 8)   # Front
+      )
 
-            # Define the 8 corners of the voxel
-            corners <- list(
-                  c(l, k, b),  # 1: left-back-bottom
-                  c(r, k, b),  # 2: right-back
-                  c(r, f, b),  # 3: right-front
-                  c(l, f, b),  # 4: left-front
-                  c(l, k, t),  # 5: left-back-top
-                  c(r, k, t),  # 6: right-back
-                  c(r, f, t),  # 7: right-front
-                  c(l, f, t)  # 8: left-front
-            )
+      v <- box_face_vertices(nrow(data), selected_faces, face_definitions)
+      if (is.null(v)) return(data.frame())
+      i <- v$item
 
-            # Define faces using corner indices (order: ccw from outside)
-            face_definitions <- list(
-                  zmin = c(1, 2, 3, 4),  # Bottom
-                  zmax = c(5, 8, 7, 6),  # Top
-                  xmin = c(1, 4, 8, 5),  # Left
-                  xmax = c(3, 2, 6, 7),  # Right
-                  ymin = c(1, 5, 6, 2),  # Back
-                  ymax = c(4, 3, 7, 8)   # Front
-            )
-
-            # Create requested faces
-            for (face_name in selected_faces) {
-                  if (face_name %in% names(face_definitions)) {
-                        corner_indices <- face_definitions[[face_name]]
-
-                        # Create 2-level hierarchical group ID: voxel_id__face_type
-                        hierarchical_group <- paste0("voxel", i, "__", face_name)
-
-                        # Create face vertices with hierarchical grouping
-                        face_vertices <- data.frame(
-                              x = sapply(corner_indices, function(idx) corners[[idx]][1]),
-                              y = sapply(corner_indices, function(idx) corners[[idx]][2]),
-                              z = sapply(corner_indices, function(idx) corners[[idx]][3]),
-                              z_raw = point$z_raw,
-                              group = hierarchical_group,
-                              voxel_id = i,
-                              face_type = face_name
-                        )
-
-                        # Preserve all non-coordinate columns
-                        non_coord_cols <- setdiff(names(point), names(face_vertices))
-                        for (col_name in non_coord_cols) {
-                              face_vertices[[col_name]] <- rep(point[[col_name]], 4)
-                        }
-
-                        all_faces[[length(all_faces) + 1]] <- face_vertices
-                  }
-            }
-      }
-
-      if (length(all_faces) == 0) {
-            return(data.frame())
-      }
-
-      # Combine all faces
-      result <- do.call(rbind, all_faces)
-      rownames(result) <- NULL
-
-      return(result)
+      result <- data.frame(
+            x = data$x[i] + corner_x[v$corner] * half_x,
+            y = data$y[i] + corner_y[v$corner] * half_y,
+            z = data$z[i] + corner_z[v$corner] * half_z
+      )
+      result$z_raw <- data$z_raw[i]
+      result$group <- paste0("voxel", i, "__", v$face)
+      result$voxel_id <- i
+      result$face_type <- v$face
+      box_face_columns(result, data, i)
 }
 
 # Validate and process faces parameter
@@ -171,6 +122,28 @@ select_faces <- function(faces) {
             selected_faces <- faces
       }
       return(selected_faces)
+}
+
+# Vertices of the faces of boxes (voxels or columns), one per row: for each
+# box in turn, each selected face in turn, its four corners
+# (Helper used by multiple stats)
+box_face_vertices <- function(n, selected_faces, face_definitions) {
+      faces <- selected_faces[selected_faces %in% names(face_definitions)]
+      if (length(faces) == 0) return(NULL)
+      corner <- unlist(face_definitions[faces], use.names = FALSE)
+      list(item = rep(seq_len(n), each = length(corner)),
+           corner = rep(corner, times = n),
+           face = rep(rep(faces, each = 4), times = n))
+}
+
+# Add the other columns of each box's data to its face vertices, after the
+# columns already built
+# (Helper used by multiple stats)
+box_face_columns <- function(result, data, i) {
+      for (col_name in setdiff(names(data), names(result))) {
+            result[[col_name]] <- data[[col_name]][i]
+      }
+      result
 }
 
 # Convert categorical position columns to numeric positions

@@ -846,10 +846,10 @@ compute_light_in_coord <- function(data, standardized_coords, scale_ranges, scal
       poly_data$z <- poly_coords$z
 
       # Get unique faces for normal/lighting computation
-      faces <- poly_data %>%
-            group_by(group) %>%
-            slice(1) %>%  # One row per face
-            ungroup()
+      # One row per face, in the order group_by() sorts them
+      first <- which(!duplicated(poly_data$group))
+      first <- first[order(poly_data$group[first], method = "radix", na.last = TRUE)]
+      faces <- dplyr::as_tibble(poly_data[first, , drop = FALSE])
 
       # Compute normals based on data type
       has_precomputed_normals <- all(c("normal_x", "normal_y", "normal_z") %in% names(faces))
@@ -1286,16 +1286,12 @@ compute_axis_aligned_normals <- function(faces) {
 #' @keywords internal
 #' @noRd
 calculate_face_centers <- function(data) {
-      centers <- data %>%
-            group_by(group) %>%
-            summarise(
-                  center_x = mean(x, na.rm = TRUE),
-                  center_y = mean(y, na.rm = TRUE),
-                  center_z = mean(z, na.rm = TRUE),
-                  .groups = "drop"
-            )
-
-      as.matrix(centers[, c("center_x", "center_y", "center_z")])
+      # Faces in the order group_by() sorts them, as other face-level results
+      g <- match(data$group, sorted_groups(data$group))
+      rows <- split(seq_along(g), g)
+      cbind(center_x = group_apply(data$x, rows, mean, na.rm = TRUE),
+            center_y = group_apply(data$y, rows, mean, na.rm = TRUE),
+            center_z = group_apply(data$z, rows, mean, na.rm = TRUE))
 }
 
 #' Apply lighting models to surface normals

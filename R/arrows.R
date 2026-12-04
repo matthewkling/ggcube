@@ -308,8 +308,9 @@ ornament_sizes <- function(start_rows, end_rows, arrow, view, width_start, width
 #' @keywords internal
 #' @noRd
 grid_arrow_sizes <- function(start_rows, end_rows, arrow, view) {
+      if (is.null(arrow) || is.null(view)) return(NULL)
       ends <- cube_ends(start_rows, end_rows)
-      if (is.null(arrow) || is.null(view) || is.null(ends)) return(NULL)
+      if (is.null(ends)) return(NULL)
       n <- nrow(start_rows)
       barb <- grid::convertWidth(arrow$length[1], "mm", valueOnly = TRUE)
       angle <- arrow$angle[1] * pi / 180

@@ -83,14 +83,50 @@ average_aesthetics <- function(data,
       avg_cols <- setdiff(numeric_cols, exclude)
 
       if (length(avg_cols) > 0) {
-            data <- data %>%
-                  group_by(group) %>%
-                  mutate(across(all_of(avg_cols),
-                                ~ if(is.numeric(.x)) mean(.x, na.rm = TRUE) else .x)) %>%
-                  ungroup()
+            # As group_by(group) |> mutate(across(...)) |> ungroup(), which
+            # returns a tibble, without dplyr's overhead for each group
+            data <- dplyr::as_tibble(data)
+            g <- match(data$group, unique(data$group))
+            rows <- split(seq_along(g), g)
+            for (col in avg_cols) {
+                  data[[col]] <- group_apply(data[[col]], rows, mean, na.rm = TRUE)[g]
+            }
       }
 
       return(data)
+}
+
+
+#' Apply a summary function to each group of a vector
+#'
+#' `vapply(split(v, g), fun, numeric(1), ...)` without names: the function is
+#' called on each group's values in their original order, so results match
+#' those computed group by group (e.g. by dplyr's `summarise()`) exactly.
+#'
+#' @param v Numeric vector.
+#' @param rows Row indices of each group, in order, as from
+#'   `split(seq_along(g), g)` for integer group indices `g`; computed once
+#'   for several vectors.
+#' @param fun Summary function returning one number.
+#' @param ... Further arguments to `fun`.
+#' @return Numeric vector of one value per group, in order.
+#' @keywords internal
+#' @noRd
+group_apply <- function(v, rows, fun, ...) {
+      unname(vapply(rows, function(i) fun(v[i], ...), numeric(1)))
+}
+
+
+#' Groups in the order `dplyr::group_by()` sorts them
+#'
+#' dplyr sorts group keys in the C locale, as radix sorting does.
+#'
+#' @param group Group values.
+#' @return Sorted unique values.
+#' @keywords internal
+#' @noRd
+sorted_groups <- function(group) {
+      sort(unique(group), method = "radix", na.last = TRUE)
 }
 
 get_proto <- function(x, type = c("geom", "stat"), params = list()){

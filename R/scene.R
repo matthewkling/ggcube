@@ -149,7 +149,7 @@ scene_children <- function(layers, cache = NULL) {
             for (idx in split(seq_len(nrow(rows)), run)) {
                   l <- as.character(rows$.layer[idx[1]])
                   layer <- layers[[rows$.layer[idx[1]]]]
-                  own <- own_rows[[l]][at[idx], , drop = FALSE]
+                  own <- slice_rows(own_rows[[l]], at[idx])
                   grobs[[length(grobs) + 1]] <- do.call(render_mixed_grobs,
                                                         c(list(own), layer$render,
                                                           list(view = list(proj = layer$proj,

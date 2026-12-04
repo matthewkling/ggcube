@@ -1477,9 +1477,26 @@ validate_coord3d <- function(coord){
 }
 
 # Identify backfaces using signed area test
-is_backface <- function(x, y){
-      sum(x * lead(y, default = first(y)) -
-                lead(x, default = first(x)) * y) < 0
+#' Index of the next row of each row's group, wrapping to the group's first
+#'
+#' As `dplyr::lead(v, default = first(v))` within groups, for rows of a group
+#' that needn't be contiguous.
+#'
+#' @param g Integer group index of each row.
+#' @return Integer row indices.
+#' @keywords internal
+#' @noRd
+next_in_group <- function(g) {
+      n <- length(g)
+      if (n == 0) return(integer(0))
+      ord <- order(g)
+      gs <- g[ord]
+      last <- c(gs[-1] != gs[-n], TRUE)
+      nxt <- c(ord[-1], NA_integer_)
+      nxt[last] <- ord[match(gs[last], gs)]
+      out <- integer(n)
+      out[ord] <- nxt
+      out
 }
 
 process_backfaces <- function(data) {
@@ -1500,11 +1517,14 @@ process_backfaces <- function(data) {
                   ungroup()
             data <- left_join(data, group_areas, by = "group")
       } else {
-            # Standard case: signed area over whole group
-            data <- data %>%
-                  group_by(group) %>%
-                  mutate(.backface = is_backface(x, y)) %>%
-                  ungroup()
+            # Standard case: signed area over whole group (returning a tibble,
+            # as grouping with dplyr did)
+            data <- dplyr::as_tibble(data)
+            g <- match(data$group, unique(data$group))
+            nxt <- next_in_group(g)
+            area <- group_apply(data$x * data$y[nxt] - data$x[nxt] * data$y,
+                                split(seq_along(g), g), sum)
+            data$.backface <- area[g] < 0
       }
 
       # Two-sided polygons (planes) are sheets rather than closed solids, so

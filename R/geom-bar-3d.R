@@ -113,12 +113,8 @@ StatBar3D <- ggproto("StatBar3D", Stat,
 create_bar_cols <- function(data, x_spacing, y_spacing, width, selected_faces) {
 
       # Calculate actual column dimensions (separate x and y widths)
-      col_width_x <- x_spacing * width[1]
-      col_width_y <- y_spacing * width[2]
-      half_x <- col_width_x / 2
-      half_y <- col_width_y / 2
-
-      all_faces <- list()
+      half_x <- x_spacing * width[1] / 2
+      half_y <- y_spacing * width[2] / 2
 
       if (nrow(data) == 0) {
             warning("create_bar_cols: No data points provided")
@@ -130,76 +126,40 @@ create_bar_cols <- function(data, x_spacing, y_spacing, width, selected_faces) {
             return(data.frame())
       }
 
-      for (i in 1:nrow(data)) {
-            point <- data[i, ]
-            cx <- point$x
-            cy <- point$y
+      # The 8 corners of a column, as offsets from its center (-1 or 1 times the
+      # half widths), and whether each is at the bottom (z0, z = 0). The actual
+      # z values will be set by after_stat(), then corrected in coord.
+      # 1 left-front-bottom, 2 right-front, 3 right-back, 4 left-back, then 5-8
+      # the same on top
+      corner_x <- c(-1, 1, 1, -1, -1, 1, 1, -1)
+      corner_y <- c(-1, -1, 1, 1, -1, -1, 1, 1)
+      corner_z0 <- rep(c(TRUE, FALSE), each = 4)
 
-            # Define bounds
-            xmin_bound <- cx - half_x
-            xmax_bound <- cx + half_x
-            ymin_bound <- cy - half_y
-            ymax_bound <- cy + half_y
-            # Note: we store whether each corner is at z=0 (bottom) or z=height (top)
-            # The actual z values will be set by after_stat(), then corrected in coord
+      # Faces as corner indices (ccw when viewed from outside)
+      face_definitions <- list(
+            zmin = c(1, 4, 3, 2),
+            zmax = c(5, 6, 7, 8),
+            xmin = c(1, 5, 8, 4),
+            xmax = c(2, 3, 7, 6),
+            ymin = c(1, 2, 6, 5),
+            ymax = c(4, 8, 7, 3)
+      )
 
-            # Define the 8 corners of the column
-            # Each corner: c(x, y, is_bottom)
-            # is_bottom = TRUE means this vertex should be at z=0
-            corners <- list(
-                  list(x = xmin_bound, y = ymin_bound, z0 = TRUE),   # 1: left-front-bottom
-                  list(x = xmax_bound, y = ymin_bound, z0 = TRUE),   # 2: right-front-bottom
-                  list(x = xmax_bound, y = ymax_bound, z0 = TRUE),   # 3: right-back-bottom
-                  list(x = xmin_bound, y = ymax_bound, z0 = TRUE),   # 4: left-back-bottom
-                  list(x = xmin_bound, y = ymin_bound, z0 = FALSE),  # 5: left-front-top
-                  list(x = xmax_bound, y = ymin_bound, z0 = FALSE),  # 6: right-front-top
-                  list(x = xmax_bound, y = ymax_bound, z0 = FALSE),  # 7: right-back-top
-                  list(x = xmin_bound, y = ymax_bound, z0 = FALSE)   # 8: left-back-top
-            )
+      v <- box_face_vertices(nrow(data), selected_faces, face_definitions)
+      if (is.null(v)) return(data.frame())
+      i <- v$item
 
-            # Define faces using corner indices (ccw when viewed from outside)
-            face_definitions <- list(
-                  zmin = c(1, 4, 3, 2),
-                  zmax = c(5, 6, 7, 8),
-                  xmin = c(1, 5, 8, 4),
-                  xmax = c(2, 3, 7, 6),
-                  ymin = c(1, 2, 6, 5),
-                  ymax = c(4, 8, 7, 3)
-            )
+      result <- data.frame(
+            x = data$x[i] + corner_x[v$corner] * half_x,
+            y = data$y[i] + corner_y[v$corner] * half_y,
+            z0 = corner_z0[v$corner]
+      )
+      result$group <- paste0("col", i, "__", v$face)
+      result$col_id <- i
+      result$face_type <- v$face
 
-            for (face_name in selected_faces) {
-                  if (face_name %in% names(face_definitions)) {
-                        corner_indices <- face_definitions[[face_name]]
-                        hierarchical_group <- paste0("col", i, "__", face_name)
-
-                        face_vertices <- data.frame(
-                              x = sapply(corner_indices, function(idx) corners[[idx]]$x),
-                              y = sapply(corner_indices, function(idx) corners[[idx]]$y),
-                              z0 = sapply(corner_indices, function(idx) corners[[idx]]$z0),
-                              group = hierarchical_group,
-                              col_id = i,
-                              face_type = face_name
-                        )
-
-                        # Preserve all columns from aggregated data (count, density, etc.)
-                        for (col_name in names(point)) {
-                              if (!col_name %in% names(face_vertices)) {
-                                    face_vertices[[col_name]] <- rep(point[[col_name]], 4)
-                              }
-                        }
-
-                        all_faces[[length(all_faces) + 1]] <- face_vertices
-                  }
-            }
-      }
-
-      if (length(all_faces) == 0) {
-            return(data.frame())
-      }
-
-      result <- do.call(rbind, all_faces)
-      rownames(result) <- NULL
-      return(result)
+      # Preserve all columns from aggregated data (count, density, etc.)
+      box_face_columns(result, data, i)
 }
 
 
