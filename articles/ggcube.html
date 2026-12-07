@@ -378,11 +378,13 @@ reference lines, and axes are also available as the layer functions
 <div class="section level2">
 <h2 id="mixing-2d-and-3d">Mixing 2D and 3D<a class="anchor" aria-label="anchor" href="#mixing-2d-and-3d"></a>
 </h2>
-<p><code><a href="../reference/position_on_face.html">position_on_face()</a></code> lets you project layers onto cube
-faces, enabling a mix of 3D and 2D content. You can flatten a 3D layer
-onto a face, or place a natively 2D layer (like
-<code><a href="https://ggplot2.tidyverse.org/reference/geom_density_2d.html" class="external-link">stat_density_2d()</a></code>) onto a specific face using the
-<code>axes</code> parameter:</p>
+<p>Two position adjustments bring 2D content into a 3D plot:
+<code><a href="../reference/position_on_face.html">position_on_face()</a></code> places layers on the faces of the cube,
+and <code><a href="../reference/position_drape.html">position_drape()</a></code> lays them over the faces of another
+layer.</p>
+<p><code><a href="../reference/position_on_face.html">position_on_face()</a></code> lets you flatten a 3D layer onto a
+face, or place a natively 2D layer (like <code><a href="https://ggplot2.tidyverse.org/reference/geom_density_2d.html" class="external-link">stat_density_2d()</a></code>)
+onto a specific face using the <code>axes</code> parameter:</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">iris</span>, <span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span><span class="va">Sepal.Length</span>, <span class="va">Sepal.Width</span>, <span class="va">Petal.Length</span>,</span>
 <span>                 color <span class="op">=</span> <span class="va">Species</span>, fill <span class="op">=</span> <span class="va">Species</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
@@ -392,6 +394,25 @@ onto a face, or place a natively 2D layer (like
 <span>      <span class="fu"><a href="../reference/geom_hull_3d.html">geom_hull_3d</a></span><span class="op">(</span>position <span class="op">=</span> <span class="fu"><a href="../reference/position_on_face.html">position_on_face</a></span><span class="op">(</span><span class="st">"ymax"</span><span class="op">)</span>, alpha <span class="op">=</span> <span class="fl">.5</span><span class="op">)</span> <span class="op">+</span></span>
 <span>      <span class="fu"><a href="../reference/geom_point_3d.html">geom_point_3d</a></span><span class="op">(</span>shape <span class="op">=</span> <span class="fl">21</span>, color <span class="op">=</span> <span class="st">"black"</span>, stroke <span class="op">=</span> <span class="fl">.25</span><span class="op">)</span></span></code></pre></div>
 <p><img src="ggcube_files/figure-html/face_projection-1.png" class="r-plt" alt="" width="1050"></p>
+<p><code><a href="../reference/position_drape.html">position_drape()</a></code> drapes 2D layers like paths, points,
+text, and tiles over a surface (or any other layer of polygons),
+following its faces. Here, density contours and flat markers for a set
+of sightings lie on a terrain surface:</p>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">sightings</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">40</span>, <span class="fl">.35</span>, <span class="fl">.1</span><span class="op">)</span>, y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">40</span>, <span class="fl">.35</span>, <span class="fl">.08</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">mountain</span>, <span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, <span class="va">z</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>      <span class="fu"><a href="../reference/stat_surface_3d.html">geom_surface_3d</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="st">"grey85"</span>,</span>
+<span>                      color <span class="op">=</span> <span class="st">"grey70"</span>, linewidth <span class="op">=</span> <span class="fl">.05</span><span class="op">)</span> <span class="op">+</span></span>
+<span>      <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_density_2d.html" class="external-link">geom_density_2d</a></span><span class="op">(</span><span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">sightings</span>, inherit.aes <span class="op">=</span> <span class="cn">FALSE</span>, bins <span class="op">=</span> <span class="fl">6</span>,</span>
+<span>                      color <span class="op">=</span> <span class="st">"darkgreen"</span>, position <span class="op">=</span> <span class="fu"><a href="../reference/position_drape.html">position_drape</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>      <span class="fu"><a href="../reference/geom_point_3d.html">geom_point_3d</a></span><span class="op">(</span><span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">sightings</span>, inherit.aes <span class="op">=</span> <span class="cn">FALSE</span>, flat <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>                    size <span class="op">=</span> <span class="fl">2</span>, color <span class="op">=</span> <span class="st">"darkgreen"</span>, position <span class="op">=</span> <span class="fu"><a href="../reference/position_drape.html">position_drape</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>      <span class="fu"><a href="../reference/coord_3d.html">coord_3d</a></span><span class="op">(</span>pitch <span class="op">=</span> <span class="fl">0</span>, roll <span class="op">=</span> <span class="op">-</span><span class="fl">60</span>, yaw <span class="op">=</span> <span class="op">-</span><span class="fl">30</span><span class="op">)</span></span></code></pre></div>
+<p><img src="ggcube_files/figure-html/drape-1.png" class="r-plt" alt="" width="1050"></p>
+<p>See the <a href="https://matthewkling.github.io/ggcube/articles/surfaces.html#draping-layers-onto-surfaces">3D
+surfaces</a> article for more on draping.</p>
 </div>
 <div class="section level2">
 <h2 id="animation-multiple-views">Animation &amp; multiple views<a class="anchor" aria-label="anchor" href="#animation-multiple-views"></a>
@@ -410,7 +431,7 @@ across a specified sequence of rotation angles, while
 <code><a href="../reference/orbit_3d.html">orbit_3d()</a></code> produces an interactive HTML widget that you can
 drag to rotate. Both functions take a pre-made plot and a range of
 rotation angles:</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">mountain</span>, <span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, <span class="va">z</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>      <span class="fu"><a href="../reference/geom_contour_3d.html">geom_contour_3d</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="st">"black"</span>, color <span class="op">=</span> <span class="st">"white"</span>, linewidth <span class="op">=</span> <span class="fl">.5</span><span class="op">)</span> <span class="op">+</span></span>
 <span>      <span class="fu"><a href="../reference/coord_3d.html">coord_3d</a></span><span class="op">(</span>ratio <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1.5</span>, <span class="fl">2</span>, <span class="fl">1</span><span class="op">)</span>, zoom <span class="op">=</span> <span class="fl">1.25</span><span class="op">)</span> <span class="op">+</span></span>

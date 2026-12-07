@@ -339,9 +339,13 @@
 <p><img src="https://raw.githubusercontent.com/matthewkling/ggcube/main/man/figures/README-anim-1.gif"></p>
 </div>
 <div class="section level2">
-<h2 id="face-projection">Face projection<a class="anchor" aria-label="anchor" href="#face-projection"></a>
+<h2 id="mixing-2d-and-3d">Mixing 2D and 3D<a class="anchor" aria-label="anchor" href="#mixing-2d-and-3d"></a>
 </h2>
-<p>3D and 2D layers can be mixed by using <code><a href="reference/position_on_face.html">position_on_face()</a></code> to project data onto 2D cube faces. We saw this in the <code><a href="reference/geom_path_3d.html">geom_path_3d()</a></code> example above, but here’s another example that mixes different geoms, including natively-2D layers like <code><a href="https://ggplot2.tidyverse.org/reference/geom_density_2d.html" class="external-link">ggplot2::stat_density_2d()</a></code>:</p>
+<p>Two position adjustments bring 2D content into a 3D plot: <code><a href="reference/position_on_face.html">position_on_face()</a></code> projects layers onto the faces of the cube, and <code><a href="reference/position_drape.html">position_drape()</a></code> lays them over the faces of another layer.</p>
+<div class="section level3">
+<h3 id="onto-the-cubes-faces">Onto the cube’s faces<a class="anchor" aria-label="anchor" href="#onto-the-cubes-faces"></a>
+</h3>
+<p>We saw <code><a href="reference/position_on_face.html">position_on_face()</a></code> in the <code><a href="reference/geom_path_3d.html">geom_path_3d()</a></code> example above, but here’s another example that mixes different geoms, including natively-2D layers like <code><a href="https://ggplot2.tidyverse.org/reference/geom_density_2d.html" class="external-link">ggplot2::stat_density_2d()</a></code>:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">iris</span>, <span class="fu"><a href="reference/aes.html">aes</a></span><span class="op">(</span><span class="va">Sepal.Length</span>, <span class="va">Sepal.Width</span>, <span class="va">Petal.Length</span>, </span>
@@ -362,6 +366,38 @@
 <span>      <span class="co"># 3D scatter plot</span></span>
 <span>      <span class="fu"><a href="reference/geom_point_3d.html">geom_point_3d</a></span><span class="op">(</span>shape <span class="op">=</span> <span class="fl">21</span>, color <span class="op">=</span> <span class="st">"black"</span>, stroke <span class="op">=</span> <span class="fl">.25</span><span class="op">)</span></span></code></pre></div>
 <p><img src="reference/figures/README-position-1.png" alt="" width="100%"></p>
+</div>
+<div class="section level3">
+<h3 id="onto-other-layers">Onto other layers<a class="anchor" aria-label="anchor" href="#onto-other-layers"></a>
+</h3>
+<p><code><a href="reference/position_drape.html">position_drape()</a></code> drapes 2D layers like paths, points, text, and tiles over a surface (or any other layer of polygons), following its faces and depth-sorted with them. Here a trail drawn with <code><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">ggplot2::geom_path()</a></code>, campsites drawn as flat markers, and their labels lie on a terrain surface:</p>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">trail</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">.15</span>, <span class="fl">.85</span>, length.out <span class="op">=</span> <span class="fl">60</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">trail</span><span class="op">$</span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fl">.45</span> <span class="op">+</span> <span class="fl">.25</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">sin</a></span><span class="op">(</span><span class="va">trail</span><span class="op">$</span><span class="va">x</span> <span class="op">*</span> <span class="fl">10</span><span class="op">)</span></span>
+<span><span class="va">camps</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">.25</span>, <span class="fl">.4</span>, <span class="fl">.6</span><span class="op">)</span>, y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">.3</span>, <span class="fl">.6</span>, <span class="fl">.15</span><span class="op">)</span>,</span>
+<span>                    name <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Camp"</span>, <span class="st">"Lake"</span>, <span class="st">"Ridge"</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">mountain</span>, <span class="fu"><a href="reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, <span class="va">z</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>      <span class="fu"><a href="reference/stat_surface_3d.html">geom_surface_3d</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="st">"grey85"</span>, </span>
+<span>                      color <span class="op">=</span> <span class="st">"grey70"</span>, linewidth <span class="op">=</span> <span class="fl">.05</span><span class="op">)</span> <span class="op">+</span></span>
+<span>      </span>
+<span>      <span class="co"># 2D path draped onto the surface</span></span>
+<span>      <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_path</a></span><span class="op">(</span><span class="fu"><a href="reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">trail</span>, inherit.aes <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>                color <span class="op">=</span> <span class="st">"darkred"</span>, linewidth <span class="op">=</span> <span class="fl">1</span>, position <span class="op">=</span> <span class="fu"><a href="reference/position_drape.html">position_drape</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>      </span>
+<span>      <span class="co"># flat markers lying on the surface</span></span>
+<span>      <span class="fu"><a href="reference/geom_point_3d.html">geom_point_3d</a></span><span class="op">(</span><span class="fu"><a href="reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">camps</span>, inherit.aes <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>                    flat <span class="op">=</span> <span class="cn">TRUE</span>, shape <span class="op">=</span> <span class="fl">21</span>, size <span class="op">=</span> <span class="fl">4</span>, fill <span class="op">=</span> <span class="st">"gold"</span>,</span>
+<span>                    position <span class="op">=</span> <span class="fu"><a href="reference/position_drape.html">position_drape</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>      </span>
+<span>      <span class="co"># 2D labels draped onto the surface</span></span>
+<span>      <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_text.html" class="external-link">geom_text</a></span><span class="op">(</span><span class="fu"><a href="reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, label <span class="op">=</span> <span class="va">name</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">camps</span>, inherit.aes <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>                vjust <span class="op">=</span> <span class="op">-</span><span class="fl">1</span>, fontface <span class="op">=</span> <span class="st">"bold"</span>, position <span class="op">=</span> <span class="fu"><a href="reference/position_drape.html">position_drape</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>      </span>
+<span>      <span class="fu"><a href="reference/coord_3d.html">coord_3d</a></span><span class="op">(</span>pitch <span class="op">=</span> <span class="fl">0</span>, roll <span class="op">=</span> <span class="op">-</span><span class="fl">60</span>, yaw <span class="op">=</span> <span class="op">-</span><span class="fl">30</span><span class="op">)</span></span></code></pre></div>
+<p><img src="reference/figures/README-drape-1.png" alt="" width="100%"></p>
+<p>See the <a href="https://matthewkling.github.io/ggcube/articles/surfaces.html#draping-layers-onto-surfaces">surfaces</a> article for more on draping.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="related-packages">Related packages<a class="anchor" aria-label="anchor" href="#related-packages"></a>

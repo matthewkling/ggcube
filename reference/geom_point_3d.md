@@ -94,9 +94,11 @@ stat_point_3d(
 
 - position:
 
-  Position adjustment, defaults to "identity". Use
+  Position adjustment, defaults to `"identity"`. Use
   [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
-  to place points on faces of the panel.
+  to place the layer on faces of the panel, or
+  [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+  to lay it over another layer's faces, such as a surface.
 
 - ...:
 
@@ -146,8 +148,10 @@ stat_point_3d(
   perspective, outlines included, whatever `scale_depth` is. They can be
   open, solid, or filled circles, squares, diamonds, or triangles
   (shapes 0, 1, 2, 5, 6, and 15 to 25). Points not on a face (e.g. with
-  `position_on_face(c("3D", "zmin"))`) are drawn as usual. Default
-  `FALSE`.
+  `position_on_face(c("3D", "zmin"))`) are drawn as usual. Points draped
+  onto another layer's faces by
+  [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+  are drawn lying on those faces in the same way. Default `FALSE`.
 
 - raw_points, ref_lines, ref_points, ref_faces, ref_circle_radius,
   ref_circle_vertices:

@@ -8,10 +8,15 @@
   : Specify a direction using angles
 - [`aes()`](https://matthewkling.github.io/ggcube/reference/aes.md) :
   Aesthetic mapping with positional z support
-- [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
-  : Position for projecting 2D and 3D layers onto cube faces
 - [`camera_facing()`](https://matthewkling.github.io/ggcube/reference/camera_facing.md)
   : Compute camera-facing direction for 3D text
+
+## Positions
+
+- [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
+  : Position for projecting 2D and 3D layers onto cube faces
+- [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+  : Drape a layer onto the faces of another layer
 
 ## 3D layers
 
@@ -40,6 +45,8 @@
 - [`geom_isosurface_3d()`](https://matthewkling.github.io/ggcube/reference/geom_isosurface_3d.md)
   [`stat_isosurface_3d()`](https://matthewkling.github.io/ggcube/reference/geom_isosurface_3d.md)
   : 3D isosurfaces
+- [`geom_label_3d()`](https://matthewkling.github.io/ggcube/reference/geom_label_3d.md)
+  : 3D text labels in boxes
 - [`geom_path_3d()`](https://matthewkling.github.io/ggcube/reference/geom_path_3d.md)
   [`stat_path_3d()`](https://matthewkling.github.io/ggcube/reference/geom_path_3d.md)
   : 3D paths connecting observations

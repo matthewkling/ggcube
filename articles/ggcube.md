@@ -392,10 +392,15 @@ ggplot(mountain, aes(x, y, z)) +
 
 ## Mixing 2D and 3D
 
+Two position adjustments bring 2D content into a 3D plot:
 [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
-lets you project layers onto cube faces, enabling a mix of 3D and 2D
-content. You can flatten a 3D layer onto a face, or place a natively 2D
-layer (like
+places layers on the faces of the cube, and
+[`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+lays them over the faces of another layer.
+
+[`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
+lets you flatten a 3D layer onto a face, or place a natively 2D layer
+(like
 [`stat_density_2d()`](https://ggplot2.tidyverse.org/reference/geom_density_2d.html))
 onto a specific face using the `axes` parameter:
 
@@ -411,6 +416,33 @@ ggplot(iris, aes(Sepal.Length, Sepal.Width, Petal.Length,
 ```
 
 ![](ggcube_files/figure-html/face_projection-1.png)
+
+[`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+drapes 2D layers like paths, points, text, and tiles over a surface (or
+any other layer of polygons), following its faces. Here, density
+contours and flat markers for a set of sightings lie on a terrain
+surface:
+
+``` r
+
+set.seed(1)
+sightings <- data.frame(x = rnorm(40, .35, .1), y = rnorm(40, .35, .08))
+
+ggplot(mountain, aes(x, y, z)) +
+      geom_surface_3d(fill = "grey85",
+                      color = "grey70", linewidth = .05) +
+      geom_density_2d(aes(x, y), data = sightings, inherit.aes = FALSE, bins = 6,
+                      color = "darkgreen", position = position_drape()) +
+      geom_point_3d(aes(x, y), data = sightings, inherit.aes = FALSE, flat = TRUE,
+                    size = 2, color = "darkgreen", position = position_drape()) +
+      coord_3d(pitch = 0, roll = -60, yaw = -30)
+```
+
+![](ggcube_files/figure-html/drape-1.png)
+
+See the [3D
+surfaces](https://matthewkling.github.io/ggcube/articles/surfaces.html#draping-layers-onto-surfaces)
+article for more on draping.
 
 ## Animation & multiple views
 

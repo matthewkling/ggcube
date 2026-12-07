@@ -18,7 +18,11 @@ relative to the prior version:
   segments, and large surfaces, are now drawn correctly where their
   elements overlap.
 - Point markers and lines are now ordered using their drawn size, so
-  overlapping markers are drawn in the right order.
+  overlapping markers are drawn in the right order. Text labels are
+  ordered using their drawn box, measured from their font, so they’re
+  ordered against everything they overlap rather than only what overlaps
+  their anchor point. Markers and lines that cross are now drawn in the
+  right order; the farther was drawn on top.
 - [`geom_point_3d()`](https://matthewkling.github.io/ggcube/reference/geom_point_3d.md),
   [`geom_segment_3d()`](https://matthewkling.github.io/ggcube/reference/geom_segment_3d.md),
   [`geom_path_3d()`](https://matthewkling.github.io/ggcube/reference/geom_path_3d.md),
@@ -178,21 +182,52 @@ plots relative to the prior version:
   cut cleanly at scale limits, and can be closed there with flat caps
   (`cap = TRUE`).
 
+### Draped layers
+
+- New
+  [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+  drapes 2D layers onto the faces of another layer: paths, points, text,
+  polygons, and tiles from ggplot2 geoms such as
+  [`geom_path()`](https://ggplot2.tidyverse.org/reference/geom_path.html),
+  [`geom_point()`](https://ggplot2.tidyverse.org/reference/geom_point.html),
+  [`geom_text()`](https://ggplot2.tidyverse.org/reference/geom_text.html),
+  [`geom_tile()`](https://ggplot2.tidyverse.org/reference/geom_tile.html),
+  [`geom_raster()`](https://ggplot2.tidyverse.org/reference/geom_tile.html),
+  and
+  [`geom_density_2d_filled()`](https://ggplot2.tidyverse.org/reference/geom_density_2d.html),
+  as well as ggcube’s point, path, segment, polygon, and text layers,
+  which can be draped as 2D layers without a `z`. Draped geometry
+  follows the drawn faces exactly, tile by tile, is shaded with them,
+  and is depth-sorted with them, so it’s hidden where the surface hides
+  it. Layers drape onto the plot’s first surface layer by default, or
+  onto any layer of polygons chosen with `onto`, such as columns or
+  voxels, and from any side of the cube with `from`. Points from
+  `geom_point_3d(flat = TRUE)` are drawn as markers lying on the faces.
+  Draped markers and labels are drawn over faces that don’t cover the
+  spot they mark, so they’re hidden only where that spot is. Labels from
+  [`geom_label()`](https://ggplot2.tidyverse.org/reference/geom_text.html)
+  are drawn in their boxes, and paths with arrows get arrowheads where
+  they start or end on the faces. `position_drape(light)` sets the
+  lighting of layers whose geom has no `light` argument of its own.
+
 ### Contour lines
 
 - [`geom_contour_3d()`](https://matthewkling.github.io/ggcube/reference/geom_contour_3d.md)
   and
   [`stat_contour_3d()`](https://matthewkling.github.io/ggcube/reference/geom_contour_3d.md)
-  gain `filled = FALSE`, which draws contour lines lying on a surface
-  instead of filled bands. Lines are cut from the same tiles that
-  [`geom_surface_3d()`](https://matthewkling.github.io/ggcube/reference/stat_surface_3d.md)
-  draws from the same data and `grid`, so a contour line layer drapes
-  over a surface layer. Lines are lit like the tiles they lie on, as if
-  painted on the surface (use `light = "none"` for lines in their exact
-  color; copies on cube faces aren’t lit). Lines can also be copied onto
-  the floor with `position_on_face(c("3D", "zmin"))`, and drawn from
-  other surface stats with
-  e.g. `stat_function_3d(geom = "contour_3d", filled = FALSE)`.
+  gain `filled = FALSE`, which draws contour lines instead of filled
+  bands. Lines are computed from the layer’s grid, as ggplot2 contours a
+  grid, and by default are draped over the plot’s first surface layer
+  with
+  [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md),
+  so they follow its faces, are depth-sorted with them, and are lit like
+  them, as if painted on (use `light = "none"` for lines in their exact
+  color). Without a surface layer they’re drawn at their levels. Filled
+  bands can be draped too, with `position = position_drape()`, coloring
+  a surface by its levels. Contours can also be drawn from other surface
+  stats, e.g. `stat_function_3d(geom = "contour_3d", filled = FALSE)`,
+  and copied onto cube faces with
+  [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md).
 
 ### Scale limits
 
@@ -217,6 +252,13 @@ plots relative to the prior version:
 
 ### Other changes
 
+- New
+  [`geom_label_3d()`](https://matthewkling.github.io/ggcube/reference/geom_label_3d.md)
+  draws text labels in boxes, as
+  [`ggplot2::geom_label()`](https://ggplot2.tidyverse.org/reference/geom_text.html)
+  does, facing the viewer and depth-sorted by their boxes. Labels can be
+  draped onto surfaces with
+  [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md).
 - [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md)
   now returns a coord, like ggplot2’s coordinate functions, rather than
   a list containing one.
@@ -286,6 +328,10 @@ plots relative to the prior version:
 
 ### Bug fixes
 
+- Surface layers with a constant fill, such as
+  `geom_surface_3d(fill = "grey85")`, no longer train a fill scale on z
+  (or density) that’s never drawn. It clashed with discrete fills in
+  other layers.
 - With
   [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md)
   between two `+ light()`s, e.g. `p + light(A) + coord_3d() + light(B)`,

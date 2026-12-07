@@ -2,7 +2,7 @@
 
 Renders the contours of a surface, either as stacked horizontal bands
 (`filled = TRUE`), each a polygon placed at its z level, or as contour
-lines lying on the surface (`filled = FALSE`).
+lines (`filled = FALSE`), draped over a surface layer.
 
 ## Usage
 
@@ -11,15 +11,13 @@ geom_contour_3d(
   mapping = NULL,
   data = NULL,
   stat = "surface_3d",
-  position = "identity",
+  position = NULL,
   ...,
   annotate = deprecated(),
   filled = TRUE,
   bins = 20,
   binwidth = NULL,
   breaks = NULL,
-  method = NULL,
-  grid = NULL,
   cull_backfaces = FALSE,
   sort_method = deprecated(),
   scale_depth = TRUE,
@@ -34,14 +32,12 @@ stat_contour_3d(
   mapping = NULL,
   data = NULL,
   geom = "contour_3d",
-  position = "identity",
+  position = NULL,
   ...,
   filled = TRUE,
   bins = 20,
   binwidth = NULL,
   breaks = NULL,
-  method = NULL,
-  grid = NULL,
   cull_backfaces = FALSE,
   sort_method = deprecated(),
   scale_depth = TRUE,
@@ -70,11 +66,17 @@ stat_contour_3d(
 
 - position:
 
-  Position adjustment, defaults to "identity". Contour lines can be
-  copied onto cube faces with
-  [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md),
-  e.g. `position_on_face(c("3D", "zmin"))` to draw them on the surface
-  and on the floor.
+  Position adjustment. By default, contour lines are draped over the
+  plot's first surface layer, as by
+  [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md),
+  or drawn at their levels if the plot has no surface layer; filled
+  bands are drawn at their levels. Use
+  [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+  to choose the layer lines are draped onto, or to drape filled bands,
+  `"identity"` to draw lines at their levels whether or not there's a
+  surface, or
+  [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
+  to draw contours on cube faces.
 
 - ...:
 
@@ -90,7 +92,7 @@ stat_contour_3d(
 
   If `TRUE` (the default), draws filled contour bands; if `FALSE`, draws
   contour lines. `cull_backfaces` and `force_convex` apply only to
-  bands, and `method` and `grid` only to lines.
+  bands.
 
 - bins:
 
@@ -105,15 +107,6 @@ stat_contour_3d(
 
   Numeric vector specifying exact contour break points. Overrides both
   `bins` and `binwidth` if provided.
-
-- method, grid:
-
-  For contour lines only: the tessellation of the surface that lines are
-  cut from, as in
-  [`geom_surface_3d()`](https://matthewkling.github.io/ggcube/reference/stat_surface_3d.md).
-  Use the same values as the surface layer the lines are drawn on.
-  `method` is "auto" (default), "grid", or "delaunay"; `grid` is
-  "rectangle" (default), "right1", "right2", or "equilateral".
 
 - cull_backfaces:
 
@@ -184,20 +177,19 @@ A `Layer` object that can be added to a ggplot.
 
 ## Details
 
-This geom takes point data (like that produced by
-[`stat_surface_3d()`](https://matthewkling.github.io/ggcube/reference/stat_surface_3d.md),
+This geom takes a rectangular grid of points, like that produced by
+[`stat_surface_3d()`](https://matthewkling.github.io/ggcube/reference/stat_surface_3d.md)
+from gridded data, or by
 [`stat_function_3d()`](https://matthewkling.github.io/ggcube/reference/stat_function_3d.md),
 [`stat_smooth_3d()`](https://matthewkling.github.io/ggcube/reference/geom_smooth_3d.md),
 or
-[`stat_density_3d()`](https://matthewkling.github.io/ggcube/reference/stat_density_3d.md)).
-Filled bands are computed from a regular grid with the `isoband`
-package. Contour lines are cut from the same tiles that
-[`geom_surface_3d()`](https://matthewkling.github.io/ggcube/reference/stat_surface_3d.md)
-draws from the same data, `method`, and `grid`, so they lie exactly on
-those tiles and are drawn on top of them: add a surface layer and a
-contour line layer to drape contours over a surface. Lines work with
-irregular point data too, cut from the same Delaunay triangles as the
-surface.
+[`stat_density_3d()`](https://matthewkling.github.io/ggcube/reference/stat_density_3d.md).
+Contours are computed from the grid with the `isoband` package, as by
+[`ggplot2::geom_contour()`](https://ggplot2.tidyverse.org/reference/geom_contour.html)
+and
+[`ggplot2::geom_contour_filled()`](https://ggplot2.tidyverse.org/reference/geom_contour.html).
+Scattered points can be fit to a grid first, as with
+[`geom_smooth_3d()`](https://matthewkling.github.io/ggcube/reference/geom_smooth_3d.md).
 
 ## Aesthetics
 
@@ -243,45 +235,41 @@ Contour lines understand these:
 
 - linetype:
 
-  Line type. Lines are drawn as one segment per tile, so dash patterns
-  restart at each tile edge.
+  Line type. Draped lines are drawn as one segment per face, so dash
+  patterns restart at each face's edge.
 
 - alpha:
 
   Transparency
+
+## Contour lines
+
+Draped lines follow the faces of the surface they're draped onto, are
+depth-sorted with them, and are lit like them, as if painted on the
+surface. Use `light = "none"` on the line layer for lines in their exact
+color. Lines drawn at their levels, without a surface, aren't lit.
+
+Lines are computed from the contour layer's grid, which takes values to
+be linear along each grid cell's edges and runs straight across each
+cell. Draped onto a surface tiled from the same grid with rectangles
+(the default), they lie exactly at their levels. On a surface tiled with
+triangles, whose levels bend where they cross each tile's diagonal, they
+stray slightly from their levels inside cells, by less on finer grids.
+
+Lines stop at holes left by missing `z` values (see
+[`stat_surface_3d()`](https://matthewkling.github.io/ggcube/reference/stat_surface_3d.md)).
 
 ## Lighting
 
 Unlike most 3D layers, contour bands aren't lit by default. All their
 faces point the same way, so lighting could only shift all their colors
 at once. Lighting set explicitly, with the layer's `light` argument or
-with `+ light()` or `coord_3d(light = )`, still applies.
-
-Contour lines are lit like the surface tiles they lie on, as if painted
-on the surface, so they're shaded wherever the surface is. Use
-`light = "none"` on the line layer for lines in their exact color. Lines
-copied onto a cube face with
-[`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
-aren't lit.
-
-## Contour lines
-
-A level that falls exactly on an edge between two tiles is drawn once,
-along that edge. Lines aren't drawn along the outer edge of the surface,
-along cuts made by scale limits, or around holes left by missing `z`
-values (see
-[`stat_surface_3d()`](https://matthewkling.github.io/ggcube/reference/stat_surface_3d.md)),
-so contours running off the surface end there.
-
-Tiles of a rectangular grid are generally not flat, and on coarse grids
-of strongly curved surfaces they can fold over one another where the
-surface turns away from the viewer, which shows as artifacts in the
-surface and in the lines drawn on it. A finer grid, or a triangular
-`grid` (which has flat tiles), avoids this.
+with `+ light()` or `coord_3d(light = )`, still applies. Draped bands
+are lit like the faces they lie on.
 
 ## Computed variables
 
-Each contour band is placed at its corresponding z-level (the upper
+Each contour band is placed at its corresponding z-level (the lower
 boundary of the band), and each contour line at its level. To color by
 elevation, use `aes(fill = after_stat(z))` for bands or
 `aes(colour = after_stat(z))` for lines.
@@ -296,6 +284,8 @@ for cross-sectional ridgeline rendering,
 for mathematical function surfaces,
 [`stat_smooth_3d()`](https://matthewkling.github.io/ggcube/reference/geom_smooth_3d.md)
 for fitted model surfaces,
+[`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+for draping other layers over surfaces,
 [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md)
 for 3D coordinate systems,
 [`ggplot2::geom_contour_filled()`](https://ggplot2.tidyverse.org/reference/geom_contour.html)
@@ -330,10 +320,10 @@ ggplot(mountain, aes(x, y, z, fill = after_stat(z))) +
 d <- expand.grid(x = seq(-1, 1, length.out = 31), y = seq(-1, 1, length.out = 31))
 d$z <- d$x^3 - 3 * d$x * d$y^2 # monkey saddle
 ggplot(d, aes(x, y, z, fill = z)) +
-  geom_surface_3d(grid = "right2") +
-  geom_contour_3d(filled = FALSE, grid = "right2", color = "white",
+  geom_surface_3d() +
+  geom_contour_3d(filled = FALSE, color = "white",
                   breaks = seq(-2, 2, by = 0.25), linewidth = 0.5) +
-  geom_contour_3d(aes(color = after_stat(z)), filled = FALSE, grid = "right2",
+  geom_contour_3d(aes(color = after_stat(z)), filled = FALSE,
                   breaks = seq(-2, 2, by = 0.25), linewidth = 0.5, show.legend = FALSE,
                   position = position_on_face("zmin")) +
   scale_color_viridis_c() +
@@ -342,6 +332,15 @@ ggplot(d, aes(x, y, z, fill = z)) +
 
 
 # \donttest{
+# Filled bands draped over a surface
+ggplot(mountain, aes(x, y, z)) +
+  geom_surface_3d(fill = "gray80", color = NA) +
+  geom_contour_3d(aes(fill = after_stat(z)), bins = 8, color = NA,
+                  position = position_drape()) +
+  scale_fill_viridis_c() +
+  coord_3d()
+
+
 # With stat_density_3d
 ggplot(faithful, aes(eruptions, waiting)) +
   stat_density_3d(geom = "contour_3d") +
@@ -366,7 +365,8 @@ ggplot() +
   geom_function_3d(fun = f, xlim = c(-pi, pi), ylim = c(-pi, pi),
                    fill = "gray80", color = "gray80") +
   stat_function_3d(fun = f, xlim = c(-pi, pi), ylim = c(-pi, pi),
-                   geom = "contour_3d", filled = FALSE, bins = 15) +
+                   geom = "contour_3d", filled = FALSE, bins = 15,
+                   position = position_drape()) +
   coord_3d()
 
 # }

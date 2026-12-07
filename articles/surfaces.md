@@ -28,6 +28,10 @@ currently includes three surface geoms:
 - [`geom_ridgeline_3d()`](https://matthewkling.github.io/ggcube/reference/geom_ridgeline_3d.md):
   arrays of horizontal cross-section polygons
 
+Other layers, like paths, points, or tiles, can be draped over any of
+these surfaces with
+[`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md).
+
 Each of these geoms can render data produced by one of four surface
 stats:
 
@@ -99,13 +103,13 @@ p + geom_contour_3d(bins = 12, color = "white")
 
 With `filled = FALSE`,
 [`geom_contour_3d()`](https://matthewkling.github.io/ggcube/reference/geom_contour_3d.md)
-instead draws contour lines. Add them alongside a surface layer to drape
-contours over it. The lines are cut from the same tiles the surface is
-drawn with, so they lie exactly on it and are drawn on top of it; if you
-change the surface’s `grid` (or `method`), use the same value for the
-contour lines. Like the surface, the lines are lit, as if painted on;
-use `light = "none"` on the line layer to keep them in their exact
-color.
+instead draws contour lines. Add them alongside a surface layer, and
+they’re draped over it, as by
+[`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md):
+they follow its faces, are hidden where it hides them, and are lit like
+it, as if painted on (use `light = "none"` on the line layer to keep
+them in their exact color). Without a surface layer, the lines are drawn
+at their levels.
 
 ``` r
 
@@ -115,35 +119,36 @@ p + geom_surface_3d(linewidth = .2) +
 
 ![](surfaces_files/figure-html/geom_contour_lines-1.png)
 
-Contour lines work with any of the surface stats, and like other 3D
-layers, they can be copied onto the faces of the cube with
+Contours are computed from a rectangular grid, as ggplot2’s are, so they
+work with any of the surface stats. Lines from
+[`stat_function_3d()`](https://matthewkling.github.io/ggcube/reference/stat_function_3d.md)
+and the other stats are draped when given `position = position_drape()`;
+filled bands can be draped the same way, coloring a surface by its
+levels. Like other 3D layers, contours can also be copied onto the faces
+of the cube with
 [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md).
-Copies on a face aren’t lit. Here, a function surface gets the same
-contours on its surface and on the floor:
+Here, a function surface gets the same contours on its surface and on
+the floor:
 
 ``` r
 
 saddle <- function(x, y) x^3 - 3 * x * y^2
-ggplot() +
-  geom_function_3d(fun = saddle, xlim = c(-1, 1), ylim = c(-1, 1),
-                   grid = "right2", fill = "black") +
+contours <- function(position) {
   stat_function_3d(aes(color = after_stat(z)),
                    fun = saddle, xlim = c(-1, 1), ylim = c(-1, 1),
-                   grid = "right2", geom = "contour_3d", filled = FALSE,
+                   geom = "contour_3d", filled = FALSE,
                    breaks = seq(-2, 2, by = .25), linewidth = .5,
-                   position = position_on_face(c("3D", "zmin"))) +
+                   position = position)
+}
+ggplot() +
+  geom_function_3d(fun = saddle, xlim = c(-1, 1), ylim = c(-1, 1), fill = "black") +
+  contours(position_drape()) +
+  contours(position_on_face("zmin")) +
   scale_color_viridis_c() +
   coord_3d()
 ```
 
 ![](surfaces_files/figure-html/contour_lines_floor-1.png)
-
-Contour lines lie on the surface’s tiles, which on a rectangular grid
-are generally not flat. On coarse grids of strongly curved surfaces,
-these tiles can fold over one another where the surface turns away from
-the viewer, showing artifacts in both the surface and its contours; a
-finer grid or a triangular one (see [grid types](#grid-types)) avoids
-this.
 
 ### Ridgelines
 
@@ -255,6 +260,73 @@ ggplot(faithful, aes(eruptions, waiting)) +
 ```
 
 ![](surfaces_files/figure-html/stat_density-1.png)
+
+## Draping layers onto surfaces
+
+[`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+lays ordinary 2D layers over a surface: paths, points, text, polygons,
+and tiles from geoms like
+[`geom_path()`](https://ggplot2.tidyverse.org/reference/geom_path.html),
+[`geom_point()`](https://ggplot2.tidyverse.org/reference/geom_point.html),
+or
+[`geom_tile()`](https://ggplot2.tidyverse.org/reference/geom_tile.html).
+Draped geometry follows the surface tile by tile, is shaded with the
+tiles it lies on, and is hidden where the surface hides it:
+
+``` r
+
+p <- ggplot(mountain, aes(x, y, z)) +
+  geom_surface_3d(fill = "grey85",
+                  colour = "grey70", linewidth = .05) +
+  coord_3d(pitch = 0, roll = -60, yaw = -30)
+
+trail <- data.frame(x = seq(.05, .95, length.out = 100))
+trail$y <- .5 + .3 * sin(trail$x * 9)
+sites <- data.frame(x = c(.25, .4, .6), y = c(.3, .6, .15))
+
+p +
+  geom_path(aes(x, y), data = trail, inherit.aes = FALSE,
+            colour = "firebrick", linewidth = 1, position = position_drape()) +
+  geom_point(aes(x, y), data = sites, inherit.aes = FALSE,
+             size = 3, position = position_drape())
+```
+
+![](surfaces_files/figure-html/drape_lines-1.png)
+
+Draping a tile or raster layer maps a second variable onto the surface:
+
+``` r
+
+cover <- expand.grid(x = seq(.05, .95, by = .1), y = seq(.05, .95, by = .1))
+cover$type <- ifelse(cover$x + cover$y > 1, "forest", "meadow")
+
+p +
+  geom_tile(aes(x, y, fill = type), data = cover, inherit.aes = FALSE,
+            position = position_drape()) +
+  scale_fill_manual(values = c(forest = "darkgreen", meadow = "khaki"))
+```
+
+![](surfaces_files/figure-html/drape_tiles-1.png)
+
+Points from `geom_point_3d(flat = TRUE)` are drawn as markers lying on
+the surface, like spots painted on it, stretching along steep slopes:
+
+``` r
+
+set.seed(1)
+spots <- data.frame(x = runif(30, .1, .9), y = runif(30, .1, .9))
+
+p +
+  geom_point_3d(aes(x, y), data = spots, inherit.aes = FALSE, flat = TRUE,
+                shape = 21, size = 4, fill = "gold", position = position_drape())
+```
+
+![](surfaces_files/figure-html/drape_flat-1.png)
+
+By default, layers drape down onto the first surface layer in the plot.
+`onto` selects another layer by number, which can be any layer of
+polygons, such as columns or voxels, and `from` drapes from another side
+of the cube.
 
 ## Working with surface meshes
 

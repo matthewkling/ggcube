@@ -98,6 +98,8 @@ polygons, or contour lines draped over a surface
 <code><a href="../reference/geom_ridgeline_3d.html">geom_ridgeline_3d()</a></code>: arrays of horizontal cross-section
 polygons</li>
 </ul>
+<p>Other layers, like paths, points, or tiles, can be draped over any of
+these surfaces with <code><a href="../reference/position_drape.html">position_drape()</a></code>.</p>
 <p>Each of these geoms can render data produced by one of four surface
 stats:</p>
 <ul>
@@ -165,41 +167,40 @@ levels:</p>
 <code class="sourceCode R"><span><span class="va">p</span> <span class="op">+</span> <span class="fu"><a href="../reference/geom_contour_3d.html">geom_contour_3d</a></span><span class="op">(</span>bins <span class="op">=</span> <span class="fl">12</span>, color <span class="op">=</span> <span class="st">"white"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="surfaces_files/figure-html/geom_contour-1.png" class="r-plt" alt="" width="1050"></p>
 <p>With <code>filled = FALSE</code>, <code><a href="../reference/geom_contour_3d.html">geom_contour_3d()</a></code>
-instead draws contour lines. Add them alongside a surface layer to drape
-contours over it. The lines are cut from the same tiles the surface is
-drawn with, so they lie exactly on it and are drawn on top of it; if you
-change the surface’s <code>grid</code> (or <code>method</code>), use the
-same value for the contour lines. Like the surface, the lines are lit,
-as if painted on; use <code>light = "none"</code> on the line layer to
-keep them in their exact color.</p>
+instead draws contour lines. Add them alongside a surface layer, and
+they’re draped over it, as by <code><a href="../reference/position_drape.html">position_drape()</a></code>: they follow
+its faces, are hidden where it hides them, and are lit like it, as if
+painted on (use <code>light = "none"</code> on the line layer to keep
+them in their exact color). Without a surface layer, the lines are drawn
+at their levels.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">p</span> <span class="op">+</span> <span class="fu"><a href="../reference/stat_surface_3d.html">geom_surface_3d</a></span><span class="op">(</span>linewidth <span class="op">=</span> <span class="fl">.2</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/geom_contour_3d.html">geom_contour_3d</a></span><span class="op">(</span>filled <span class="op">=</span> <span class="cn">FALSE</span>, binwidth <span class="op">=</span> <span class="fl">5</span>, color <span class="op">=</span> <span class="st">"white"</span>, linewidth <span class="op">=</span> <span class="fl">.3</span><span class="op">)</span></span></code></pre></div>
 <p><img src="surfaces_files/figure-html/geom_contour_lines-1.png" class="r-plt" alt="" width="1050"></p>
-<p>Contour lines work with any of the surface stats, and like other 3D
-layers, they can be copied onto the faces of the cube with
-<code><a href="../reference/position_on_face.html">position_on_face()</a></code>. Copies on a face aren’t lit. Here, a
-function surface gets the same contours on its surface and on the
-floor:</p>
+<p>Contours are computed from a rectangular grid, as ggplot2’s are, so
+they work with any of the surface stats. Lines from
+<code><a href="../reference/stat_function_3d.html">stat_function_3d()</a></code> and the other stats are draped when
+given <code>position = position_drape()</code>; filled bands can be
+draped the same way, coloring a surface by its levels. Like other 3D
+layers, contours can also be copied onto the faces of the cube with
+<code><a href="../reference/position_on_face.html">position_on_face()</a></code>. Here, a function surface gets the same
+contours on its surface and on the floor:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">saddle</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span><span class="op">)</span> <span class="va">x</span><span class="op">^</span><span class="fl">3</span> <span class="op">-</span> <span class="fl">3</span> <span class="op">*</span> <span class="va">x</span> <span class="op">*</span> <span class="va">y</span><span class="op">^</span><span class="fl">2</span></span>
-<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="../reference/stat_function_3d.html">geom_function_3d</a></span><span class="op">(</span>fun <span class="op">=</span> <span class="va">saddle</span>, xlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>, ylim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>,</span>
-<span>                   grid <span class="op">=</span> <span class="st">"right2"</span>, fill <span class="op">=</span> <span class="st">"black"</span><span class="op">)</span> <span class="op">+</span></span>
+<span><span class="va">contours</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">position</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/stat_function_3d.html">stat_function_3d</a></span><span class="op">(</span><span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span>color <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes_eval.html" class="external-link">after_stat</a></span><span class="op">(</span><span class="va">z</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                   fun <span class="op">=</span> <span class="va">saddle</span>, xlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>, ylim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>,</span>
-<span>                   grid <span class="op">=</span> <span class="st">"right2"</span>, geom <span class="op">=</span> <span class="st">"contour_3d"</span>, filled <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>                   geom <span class="op">=</span> <span class="st">"contour_3d"</span>, filled <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>                   breaks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="op">-</span><span class="fl">2</span>, <span class="fl">2</span>, by <span class="op">=</span> <span class="fl">.25</span><span class="op">)</span>, linewidth <span class="op">=</span> <span class="fl">.5</span>,</span>
-<span>                   position <span class="op">=</span> <span class="fu"><a href="../reference/position_on_face.html">position_on_face</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"3D"</span>, <span class="st">"zmin"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>                   position <span class="op">=</span> <span class="va">position</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/stat_function_3d.html">geom_function_3d</a></span><span class="op">(</span>fun <span class="op">=</span> <span class="va">saddle</span>, xlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>, ylim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>, fill <span class="op">=</span> <span class="st">"black"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">contours</span><span class="op">(</span><span class="fu"><a href="../reference/position_drape.html">position_drape</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">contours</span><span class="op">(</span><span class="fu"><a href="../reference/position_on_face.html">position_on_face</a></span><span class="op">(</span><span class="st">"zmin"</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_color_viridis_c</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/coord_3d.html">coord_3d</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p><img src="surfaces_files/figure-html/contour_lines_floor-1.png" class="r-plt" alt="" width="1050"></p>
-<p>Contour lines lie on the surface’s tiles, which on a rectangular grid
-are generally not flat. On coarse grids of strongly curved surfaces,
-these tiles can fold over one another where the surface turns away from
-the viewer, showing artifacts in both the surface and its contours; a
-finer grid or a triangular one (see <a href="#grid-types">grid
-types</a>) avoids this.</p>
 </div>
 <div class="section level3">
 <h3 id="ridgelines">Ridgelines<a class="anchor" aria-label="anchor" href="#ridgelines"></a>
@@ -295,6 +296,58 @@ bandwidth, resolution, etc.:</p>
 </div>
 </div>
 <div class="section level2">
+<h2 id="draping-layers-onto-surfaces">Draping layers onto surfaces<a class="anchor" aria-label="anchor" href="#draping-layers-onto-surfaces"></a>
+</h2>
+<p><code><a href="../reference/position_drape.html">position_drape()</a></code> lays ordinary 2D layers over a surface:
+paths, points, text, polygons, and tiles from geoms like
+<code><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_path()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point()</a></code>, or
+<code><a href="https://ggplot2.tidyverse.org/reference/geom_tile.html" class="external-link">geom_tile()</a></code>. Draped geometry follows the surface tile by
+tile, is shaded with the tiles it lies on, and is hidden where the
+surface hides it:</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">mountain</span>, <span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, <span class="va">z</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/stat_surface_3d.html">geom_surface_3d</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="st">"grey85"</span>,</span>
+<span>                  colour <span class="op">=</span> <span class="st">"grey70"</span>, linewidth <span class="op">=</span> <span class="fl">.05</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/coord_3d.html">coord_3d</a></span><span class="op">(</span>pitch <span class="op">=</span> <span class="fl">0</span>, roll <span class="op">=</span> <span class="op">-</span><span class="fl">60</span>, yaw <span class="op">=</span> <span class="op">-</span><span class="fl">30</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">trail</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">.05</span>, <span class="fl">.95</span>, length.out <span class="op">=</span> <span class="fl">100</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">trail</span><span class="op">$</span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fl">.5</span> <span class="op">+</span> <span class="fl">.3</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">sin</a></span><span class="op">(</span><span class="va">trail</span><span class="op">$</span><span class="va">x</span> <span class="op">*</span> <span class="fl">9</span><span class="op">)</span></span>
+<span><span class="va">sites</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">.25</span>, <span class="fl">.4</span>, <span class="fl">.6</span><span class="op">)</span>, y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">.3</span>, <span class="fl">.6</span>, <span class="fl">.15</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">p</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_path</a></span><span class="op">(</span><span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">trail</span>, inherit.aes <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>            colour <span class="op">=</span> <span class="st">"firebrick"</span>, linewidth <span class="op">=</span> <span class="fl">1</span>, position <span class="op">=</span> <span class="fu"><a href="../reference/position_drape.html">position_drape</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span><span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">sites</span>, inherit.aes <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>             size <span class="op">=</span> <span class="fl">3</span>, position <span class="op">=</span> <span class="fu"><a href="../reference/position_drape.html">position_drape</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><img src="surfaces_files/figure-html/drape_lines-1.png" class="r-plt" alt="" width="1050"></p>
+<p>Draping a tile or raster layer maps a second variable onto the
+surface:</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">cover</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/expand.grid.html" class="external-link">expand.grid</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">.05</span>, <span class="fl">.95</span>, by <span class="op">=</span> <span class="fl">.1</span><span class="op">)</span>, y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">.05</span>, <span class="fl">.95</span>, by <span class="op">=</span> <span class="fl">.1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">cover</span><span class="op">$</span><span class="va">type</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">cover</span><span class="op">$</span><span class="va">x</span> <span class="op">+</span> <span class="va">cover</span><span class="op">$</span><span class="va">y</span> <span class="op">&gt;</span> <span class="fl">1</span>, <span class="st">"forest"</span>, <span class="st">"meadow"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">p</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_tile.html" class="external-link">geom_tile</a></span><span class="op">(</span><span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, fill <span class="op">=</span> <span class="va">type</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">cover</span>, inherit.aes <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>            position <span class="op">=</span> <span class="fu"><a href="../reference/position_drape.html">position_drape</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_fill_manual</a></span><span class="op">(</span>values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>forest <span class="op">=</span> <span class="st">"darkgreen"</span>, meadow <span class="op">=</span> <span class="st">"khaki"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><img src="surfaces_files/figure-html/drape_tiles-1.png" class="r-plt" alt="" width="1050"></p>
+<p>Points from <code>geom_point_3d(flat = TRUE)</code> are drawn as
+markers lying on the surface, like spots painted on it, stretching along
+steep slopes:</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">spots</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">.1</span>, <span class="fl">.9</span><span class="op">)</span>, y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">.1</span>, <span class="fl">.9</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">p</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="../reference/geom_point_3d.html">geom_point_3d</a></span><span class="op">(</span><span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">spots</span>, inherit.aes <span class="op">=</span> <span class="cn">FALSE</span>, flat <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>                shape <span class="op">=</span> <span class="fl">21</span>, size <span class="op">=</span> <span class="fl">4</span>, fill <span class="op">=</span> <span class="st">"gold"</span>, position <span class="op">=</span> <span class="fu"><a href="../reference/position_drape.html">position_drape</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><img src="surfaces_files/figure-html/drape_flat-1.png" class="r-plt" alt="" width="1050"></p>
+<p>By default, layers drape down onto the first surface layer in the
+plot. <code>onto</code> selects another layer by number, which can be
+any layer of polygons, such as columns or voxels, and <code>from</code>
+drapes from another side of the cube.</p>
+</div>
+<div class="section level2">
 <h2 id="working-with-surface-meshes">Working with surface meshes<a class="anchor" aria-label="anchor" href="#working-with-surface-meshes"></a>
 </h2>
 <p>The following options apply to <code><a href="../reference/stat_surface_3d.html">geom_surface_3d()</a></code> and the
@@ -309,7 +362,7 @@ into right triangles along opposite diagonals, and
 <code>"equilateral"</code> produces an equilateral triangular lattice.
 Triangulated grids can prevent lighting artifacts on sharply curving
 surfaces:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/expand.grid.html" class="external-link">expand.grid</a></span><span class="op">(</span>x <span class="op">=</span> <span class="op">-</span><span class="fl">10</span><span class="op">:</span><span class="fl">10</span>, y <span class="op">=</span> <span class="op">-</span><span class="fl">10</span><span class="op">:</span><span class="fl">10</span><span class="op">)</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">z</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">x</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="va">d</span><span class="op">$</span><span class="va">y</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span> <span class="op">/</span> <span class="fl">1.5</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">z</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">cos</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">z</span><span class="op">)</span> <span class="op">-</span> <span class="va">d</span><span class="op">$</span><span class="va">z</span></span>
@@ -340,7 +393,7 @@ available via <code><a href="https://ggplot2.tidyverse.org/reference/aes_eval.ht
 (<code>dzdx</code>, <code>dzdy</code>), gradient magnitude
 (<code>slope</code>), and direction of steepest ascent
 (<code>aspect</code>):</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">p</span> <span class="op">+</span> <span class="fu"><a href="../reference/stat_surface_3d.html">geom_surface_3d</a></span><span class="op">(</span><span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes_eval.html" class="external-link">after_stat</a></span><span class="op">(</span><span class="va">slope</span><span class="op">)</span><span class="op">)</span>, grid <span class="op">=</span> <span class="st">"right2"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_fill_viridis_c</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p><img src="surfaces_files/figure-html/computed_vars-1.png" class="r-plt" alt="" width="1050"></p>
@@ -353,7 +406,7 @@ polygon face colors based on their orientation relative to a light
 source. Note that since contour bands and ridgelines have uniform
 polygon orientation, they typically do not benefit from lighting, while
 contour lines are lit like the surface tiles they lie on. See the <a href="../articles/lighting.html">lighting</a> article for details.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">mountain</span>, <span class="fu"><a href="../reference/aes.html">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, <span class="va">z</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/coord_3d.html">coord_3d</a></span><span class="op">(</span>ratio <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1.5</span>, <span class="fl">.75</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_fill_viridis_c</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>

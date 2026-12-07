@@ -133,7 +133,10 @@ be oriented in any direction.</p>
 
 
 <dt id="arg-position">position<a class="anchor" aria-label="anchor" href="#arg-position"></a></dt>
-<dd><p>Position adjustment. Defaults to <code>"identity"</code>.</p></dd>
+<dd><p>Position adjustment, defaults to <code>"identity"</code>. Use
+<code><a href="position_on_face.html">position_on_face()</a></code> to place the layer on faces of the panel, or
+(billboard method only) <code><a href="position_drape.html">position_drape()</a></code> to lay it over another
+layer's faces, such as a surface.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -355,8 +358,9 @@ as arguments to <code>geom_text_3d()</code>, not as mappable aesthetics in <code
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="camera_facing.html">camera_facing()</a></code> for camera-facing specifications, <code><a href="text_outlines.html">text_outlines()</a></code>
-for text-to-polygon conversion</p></div>
+    <div class="dont-index"><p><code><a href="geom_label_3d.html">geom_label_3d()</a></code> for labels in boxes, <code><a href="camera_facing.html">camera_facing()</a></code> for
+camera-facing specifications, <code><a href="text_outlines.html">text_outlines()</a></code> for text-to-polygon
+conversion</p></div>
     </div>
 
     <div class="section level2">

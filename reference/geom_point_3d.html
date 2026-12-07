@@ -137,8 +137,10 @@ the standard point aesthetics, <code>geom_point_3d()</code> requires x, y, and z
 
 
 <dt id="arg-position">position<a class="anchor" aria-label="anchor" href="#arg-position"></a></dt>
-<dd><p>Position adjustment, defaults to "identity". Use
-<code><a href="position_on_face.html">position_on_face()</a></code> to place points on faces of the panel.</p></dd>
+<dd><p>Position adjustment, defaults to <code>"identity"</code>. Use
+<code><a href="position_on_face.html">position_on_face()</a></code> to place the layer on faces of the panel, or
+<code><a href="position_drape.html">position_drape()</a></code> to lay it over another layer's faces, such as a
+surface.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -186,7 +188,8 @@ size of ordinary markers at the center of the panel, and are drawn in
 true perspective, outlines included, whatever <code>scale_depth</code> is. They can be open, solid, or filled circles, squares,
 diamonds, or triangles (shapes 0, 1, 2, 5, 6, and 15 to 25). Points not
 on a face (e.g. with <code>position_on_face(c("3D", "zmin"))</code>) are drawn as
-usual. Default <code>FALSE</code>.</p></dd>
+usual. Points draped onto another layer's faces by <code><a href="position_drape.html">position_drape()</a></code>
+are drawn lying on those faces in the same way. Default <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-raw-points-ref-lines-ref-points-ref-faces-ref-circle-radius-ref-circle-vertices">raw_points, ref_lines, ref_points, ref_faces, ref_circle_radius, ref_circle_vertices<a class="anchor" aria-label="anchor" href="#arg-raw-points-ref-lines-ref-points-ref-faces-ref-circle-radius-ref-circle-vertices"></a></dt>

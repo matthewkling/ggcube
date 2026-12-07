@@ -56,9 +56,11 @@ geom_polygon_3d(
 
 - position:
 
-  Position adjustment, defaults to "identity". To collapse the result
-  onto one 2D surface, use
-  [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md).
+  Position adjustment, defaults to `"identity"`. Use
+  [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
+  to place the layer on faces of the panel, or
+  [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+  to lay it over another layer's faces, such as a surface.
 
 - ...:
 

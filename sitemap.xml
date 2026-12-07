@@ -34,6 +34,7 @@
 <url><loc>https://matthewkling.github.io/ggcube/reference/geom_isodensity_3d.html</loc></url>
 <url><loc>https://matthewkling.github.io/ggcube/reference/geom_isofunction_3d.html</loc></url>
 <url><loc>https://matthewkling.github.io/ggcube/reference/geom_isosurface_3d.html</loc></url>
+<url><loc>https://matthewkling.github.io/ggcube/reference/geom_label_3d.html</loc></url>
 <url><loc>https://matthewkling.github.io/ggcube/reference/geom_path_3d.html</loc></url>
 <url><loc>https://matthewkling.github.io/ggcube/reference/geom_plane_3d.html</loc></url>
 <url><loc>https://matthewkling.github.io/ggcube/reference/geom_point_3d.html</loc></url>
@@ -59,6 +60,7 @@
 <url><loc>https://matthewkling.github.io/ggcube/reference/orbit_3d-shiny.html</loc></url>
 <url><loc>https://matthewkling.github.io/ggcube/reference/orbit_3d.html</loc></url>
 <url><loc>https://matthewkling.github.io/ggcube/reference/polygon_params.html</loc></url>
+<url><loc>https://matthewkling.github.io/ggcube/reference/position_drape.html</loc></url>
 <url><loc>https://matthewkling.github.io/ggcube/reference/position_on_face.html</loc></url>
 <url><loc>https://matthewkling.github.io/ggcube/reference/position_param.html</loc></url>
 <url><loc>https://matthewkling.github.io/ggcube/reference/ramps.html</loc></url>

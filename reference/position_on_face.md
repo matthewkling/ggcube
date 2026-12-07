@@ -86,6 +86,8 @@ example.
 
 ## See also
 
+[`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+for laying layers over the faces of other layers, such as surfaces.
 [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md)
 for 3D coordinate systems,
 [`ggplot2::stat_density_2d()`](https://ggplot2.tidyverse.org/reference/geom_density_2d.html)

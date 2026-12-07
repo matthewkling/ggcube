@@ -85,7 +85,11 @@ stat_text_3d(
 
 - position:
 
-  Position adjustment. Defaults to `"identity"`.
+  Position adjustment, defaults to `"identity"`. Use
+  [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
+  to place the layer on faces of the panel, or (billboard method only)
+  [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+  to lay it over another layer's faces, such as a surface.
 
 - ...:
 
@@ -345,6 +349,8 @@ passed as arguments to `geom_text_3d()`, not as mappable aesthetics in
 
 ## See also
 
+[`geom_label_3d()`](https://matthewkling.github.io/ggcube/reference/geom_label_3d.md)
+for labels in boxes,
 [`camera_facing()`](https://matthewkling.github.io/ggcube/reference/camera_facing.md)
 for camera-facing specifications,
 [`text_outlines()`](https://matthewkling.github.io/ggcube/reference/text_outlines.md)
