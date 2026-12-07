@@ -125,6 +125,18 @@ test_that("zoom applies on top of the fitted framing", {
       expect_gt(diff(bounds(fits[[3]])[1:2]), diff(bounds(fits[[1]])[1:2]))
 })
 
+test_that("zoom applies without panels too", {
+      built <- function(...) ggplot_build(mtcars_3d + coord_3d(panels = "none", ...))$layout$panel_params[[1]]
+      plain <- built()$plot_bounds
+      center <- c(mean(plain[1:2]), mean(plain[3:4]))
+      for (z in c(2, 0.5)) {
+            zoomed <- built(zoom = z)$plot_bounds
+            expect_equal(diff(zoomed[1:2]), diff(plain[1:2]) / z)
+            expect_equal(diff(zoomed[3:4]), diff(plain[3:4]) / z)
+            expect_equal(c(mean(zoomed[1:2]), mean(zoomed[3:4])), center)
+      }
+})
+
 test_that("fixed frames without a shared fit are not fitted", {
       fixed <- coord_3d(fixed_bounds = c(-1, 1, -1, 1))
       expect_length(find_grobs(ggplotGrob(mtcars_3d + fixed), "ggcube_panel_fit"), 0)
@@ -224,6 +236,19 @@ test_that("animation frames are zoomed once", {
       frame <- build_frame_plot(zoomed$plot, zoomed$seqs, zoomed$static, zoomed$bounds, 1)
       drawn <- ggplot_build(frame)$layout$panel_params[[1]]$plot_bounds
       expect_equal(diff(drawn[1:2]), diff(plain$bounds[1:2]) / 1.5)
+})
+
+test_that("animation frames without panels keep their shared frame, zoomed", {
+      p <- mtcars_3d + coord_3d(panels = "none", zoom = 1.5)
+      seqs <- data.frame(pitch = 0, roll = -60, yaw = c(-30, 60))
+      static <- extract_static_coord_params(p$coordinates)
+      bounds <- compute_frame_bounds(p, static, seqs)
+      for (k in 1:2) {
+            frame <- build_frame_plot(p, seqs, static, bounds, k)
+            drawn <- ggplot_build(frame)$layout$panel_params[[1]]$plot_bounds
+            expect_equal(drawn, c(mean(bounds[1:2]) + c(-1, 1) * diff(bounds[1:2]) / 3,
+                                  mean(bounds[3:4]) + c(-1, 1) * diff(bounds[3:4]) / 3))
+      }
 })
 
 test_that("every animation frame is drawn at one shared fit, inside the panel", {

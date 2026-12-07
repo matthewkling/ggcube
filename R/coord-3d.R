@@ -667,31 +667,6 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                                      panel_params$plot_bounds <- c(-1, 1, -1, 1)
                                }
 
-                               # Override bounds if fixed (e.g. during animation)
-                               if (!is.null(self$fixed_bounds)) {
-                                     panel_params$plot_bounds <- self$fixed_bounds
-                                     self$bounds_aspect <- diff(self$fixed_bounds[3:4]) /
-                                           diff(self$fixed_bounds[1:2])
-                               }
-
-                               # Apply zoom: scale bounds around center.
-                               # zoom > 1 zooms in (tighter framing), zoom < 1 zooms out (more padding).
-                               # The draw-time fit works from the unzoomed bounds, so
-                               # zoom is relative to the fitted framing.
-                               panel_params$fit_bounds <- panel_params$plot_bounds
-                               if (!is.null(self$zoom) && self$zoom != 1) {
-                                     bounds <- panel_params$plot_bounds
-                                     x_center <- mean(bounds[1:2])
-                                     y_center <- mean(bounds[3:4])
-                                     x_half <- diff(bounds[1:2]) / 2 / self$zoom
-                                     y_half <- diff(bounds[3:4]) / 2 / self$zoom
-                                     panel_params$plot_bounds <- c(
-                                           x_center - x_half, x_center + x_half,
-                                           y_center - y_half, y_center + y_half
-                                     )
-                                     # Aspect ratio doesn't change with uniform zoom
-                               }
-
                                # Generate grid for selected faces using real scale breaks
                                if (length(visible_faces) > 0) {
                                      selected_grid <- make_scale_grid(visible_faces, panel_params$scale_info,
@@ -738,6 +713,31 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                                self$bounds_aspect <- bounds_info$aspect
                                panel_params$grid_transformed <- NULL
                                panel_params$grid_standard <- NULL
+                         }
+
+                         # Override bounds if fixed (e.g. during animation)
+                         if (!is.null(self$fixed_bounds)) {
+                               panel_params$plot_bounds <- self$fixed_bounds
+                               self$bounds_aspect <- diff(self$fixed_bounds[3:4]) /
+                                     diff(self$fixed_bounds[1:2])
+                         }
+
+                         # Apply zoom: scale bounds around center.
+                         # zoom > 1 zooms in (tighter framing), zoom < 1 zooms out (more padding).
+                         # The draw-time fit works from the unzoomed bounds, so
+                         # zoom is relative to the fitted framing.
+                         panel_params$fit_bounds <- panel_params$plot_bounds
+                         if (!is.null(self$zoom) && self$zoom != 1) {
+                               bounds <- panel_params$plot_bounds
+                               x_center <- mean(bounds[1:2])
+                               y_center <- mean(bounds[3:4])
+                               x_half <- diff(bounds[1:2]) / 2 / self$zoom
+                               y_half <- diff(bounds[3:4]) / 2 / self$zoom
+                               panel_params$plot_bounds <- c(
+                                     x_center - x_half, x_center + x_half,
+                                     y_center - y_half, y_center + y_half
+                               )
+                               # Aspect ratio doesn't change with uniform zoom
                          }
 
                          # Resolve lighting. `coord_3d(light = )` is explicit and
@@ -828,6 +828,8 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                          if ("project_to_face" %in% names(data) && !is.null(panel_params$scale_flips)) {
                                data$project_to_face <- translate_face_names_from_flips(data$project_to_face, panel_params$scale_flips)
                          }
+
+                         check_3d_positions(data)
 
                          # Scale data to standard domain with aspect ratio
                          scale_ranges <- list(x = panel_params$scale_info$x$limits,
@@ -1593,4 +1595,23 @@ resolve_internal_labels <- function(x) {
       }
       out[names(x)] <- as.list(x)
       out
+}
+
+
+#' Check that a layer's rows have 3D positions
+#'
+#' @param data Rows passed to `coord_3d()`'s `transform()`.
+#' @return `NULL`, invisibly; an error naming the missing aesthetics if any
+#'   of `x`, `y`, and `z` are missing.
+#' @keywords internal
+#' @noRd
+check_3d_positions <- function(data) {
+      missing <- setdiff(c("x", "y", "z"), names(data))
+      if (!length(missing)) return(invisible())
+      rlang::abort(c(paste0("`coord_3d()` needs x, y, and z positions, but this layer has no ",
+                            paste0("`", missing, "`", collapse = " or "), "."),
+                     i = paste0("Map `z` in `aes()`, or place a 2D layer with `position = position_drape()` ",
+                                "(onto a surface) or `position = position_on_face()` (onto a face of the panel)."),
+                     i = "For reference lines like `geom_hline()` or `geom_abline()`, use `geom_refline_3d()`."),
+                   call = NULL)
 }
