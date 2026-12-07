@@ -14,7 +14,7 @@ Changes to default behaviors, which alter the rendering of some plots relative t
 * `annotate_3d()` now returns a layer, added to a plot with `+` like ggplot2's `annotate()`, e.g. `p + annotate_3d("point", x = 0, y = 0, z = 0)`. Annotations now appear in every facet panel, rather than only the first.
 * The `annotate` argument of layer functions is deprecated.
 * New `geom_plane_3d()` draws planes clipped to the panel, given as axis intercepts, as a regression-style intercept and slopes, or as general coefficients.
-* New `geom_refline_3d()` draws infinite lines through a point in a given direction, clipped to the panel.
+* New `geom_refline_3d()` draws infinite lines through a point in a given direction, clipped to the panel. Lines can be draped over surfaces with `position_drape()`, e.g. as transects.
 * New `geom_axes_3d()` draws x, y, and z axis lines through an origin, with arrowheads and labels, as part of the depth-sorted 3D scene.
 * `annotate_3d()` gains the types `"polygon"`, `"axes"`, `"refline"`, and `"plane"`, and segment annotations take an `arrow`.
 
@@ -59,11 +59,11 @@ Changes to default behaviors, which alter the rendering of most lit plots relati
 
 ## Draped layers
 
-* New `position_drape()` drapes 2D layers onto the faces of another layer: paths, points, text, polygons, and tiles from ggplot2 geoms such as `geom_path()`, `geom_point()`, `geom_text()`, `geom_tile()`, `geom_raster()`, and `geom_density_2d_filled()`, as well as ggcube's point, path, segment, polygon, and text layers, which can be draped as 2D layers without a `z`. Draped geometry follows the drawn faces exactly, tile by tile, is shaded with them, and is depth-sorted with them, so it's hidden where the surface hides it. Layers drape onto the plot's first surface layer by default, or onto any layer of polygons chosen with `onto`, such as columns or voxels, and from any side of the cube with `from`. Points from `geom_point_3d(flat = TRUE)` are drawn as markers lying on the faces. Draped markers and labels are drawn over faces that don't cover the spot they mark, so they're hidden only where that spot is. Labels from `geom_label()` are drawn in their boxes, and paths with arrows get arrowheads where they start or end on the faces. `position_drape(light)` sets the lighting of layers whose geom has no `light` argument of its own.
+* New `position_drape()` drapes 2D layers onto the faces of another layer: paths, points, text, polygons, and tiles from ggplot2 geoms such as `geom_path()`, `geom_point()`, `geom_text()`, `geom_tile()`, `geom_raster()`, and `geom_density_2d_filled()`, as well as ggcube's point, path, segment, polygon, and text layers, which keep their coordinates and can leave out the one along the draping axis (e.g. `z`, draping down onto a surface). Draped geometry follows the drawn faces exactly, tile by tile, is shaded with them, and is depth-sorted with them, so it's hidden where the surface hides it. Layers drape onto the plot's first layer of polygons by default, such as a surface, columns, or voxels, or onto another chosen with `onto`, and from any side of the cube with `from`. Points from `geom_point_3d(flat = TRUE)` are drawn as markers lying on the faces. Draped markers and labels are drawn over faces that don't cover the spot they mark, so they're hidden only where that spot is. Labels from `geom_label()` are drawn in their boxes, and paths with arrows get arrowheads where they start or end on the faces. `position_drape(light)` sets the lighting of layers whose geom has no `light` argument of its own. Layers with `z` are draped as their shadows, such as the footprints of columns. Where draped layers overlap, they're stacked in layer order, as in ggplot2. By default a draped layer shows on both sides of the faces it lies on; `side = "top"` or `"bottom"` shows it only on one side, like paint on top of a sheet.
 
 ## Contour lines
 
-* `geom_contour_3d()` and `stat_contour_3d()` gain `filled = FALSE`, which draws contour lines instead of filled bands. Lines are computed from the layer's grid, as ggplot2 contours a grid, and by default are draped over the plot's first surface layer with `position_drape()`, so they follow its faces, are depth-sorted with them, and are lit like them, as if painted on (use `light = "none"` for lines in their exact color). Without a surface layer they're drawn at their levels. Filled bands can be draped too, with `position = position_drape()`, coloring a surface by its levels. Contours can also be drawn from other surface stats, e.g. `stat_function_3d(geom = "contour_3d", filled = FALSE)`, and copied onto cube faces with `position_on_face()`.
+* `geom_contour_3d()` and `stat_contour_3d()` gain `filled = FALSE`, which draws contour lines instead of filled bands. Lines are computed from the layer's grid, as ggplot2 contours a grid, and by default are draped over the plot's first layer of polygons, such as a surface, with `position_drape()`, so they follow its faces, are depth-sorted with them, and are lit like them, as if painted on (use `light = "none"` for lines in their exact color). Without one they're drawn at their levels. Filled bands can be draped too, with `position = position_drape()`, coloring a surface by its levels. Contours can also be drawn from other surface stats, e.g. `stat_function_3d(geom = "contour_3d", filled = FALSE)`, and copied onto cube faces with `position_on_face()`.
 
 ## Scale limits
 
@@ -83,6 +83,7 @@ Changes to default behaviors, which alter the rendering of most lit plots relati
 * New `direction()` builds direction vectors from an azimuth and an elevation in degrees.
 * `coord_3d()` gains a `direction` argument, an alternative to `pitch`, `roll`, and `yaw` that specifies the direction the scene is viewed from.
 * `coord_3d()` now warns about arguments it doesn't recognize.
+* Layers without `z` under `coord_3d()`, such as `geom_hline()`, now give an error that says so and suggests `position_drape()`, `position_on_face()`, or `geom_refline_3d()`.
 * `print.light()` now reports a directional light's azimuth and elevation.
 * `orbit_3d()` and `animate_3d()` gain `light_azimuth` and `light_elevation` arguments for moving the light, alone or together with the camera.
 * New `facet_wrap_views()` and `facet_grid_views()` show a plot from several viewing or lighting angles at once, with one panel per view, e.g. `p + facet_wrap_views(~yaw)`.
@@ -98,6 +99,8 @@ Changes to default behaviors, which alter the rendering of most lit plots relati
 
 ## Bug fixes
 
+* 2D layers placed on a face with `position_on_face(axes = )` or draped with `position_drape()` no longer warn that their stat dropped the plot's `z` mapping, which is meant for the plot's 3D layers.
+* `coord_3d(zoom)` now works with `panels = "none"`, which ignored it, as did animations without panels, whose frames weren't held to a shared framing.
 * Surface layers with a constant fill, such as `geom_surface_3d(fill = "grey85")`, no longer train a fill scale on z (or density) that's never drawn. It clashed with discrete fills in other layers.
 * With `coord_3d()` between two `+ light()`s, e.g. `p + light(A) + coord_3d() + light(B)`, the first light was used. The last one now is, as for any other repeated component, with the usual message that it replaces the first.
 * `geom_text_3d(method = "polygon")` now uses the `ratio`, `scales`, and view of the `coord` it's given, which were previously ignored. `camera_facing(coord = )` also accepts a plot's `$coordinates`.

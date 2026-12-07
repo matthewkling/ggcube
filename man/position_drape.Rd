@@ -4,13 +4,14 @@
 \alias{position_drape}
 \title{Drape a layer onto the faces of another layer}
 \usage{
-position_drape(onto = NULL, from = "zmax", light = NULL)
+position_drape(onto = NULL, from = "zmax", light = NULL, side = "both")
 }
 \arguments{
-\item{onto}{The layer to drape onto. \code{NULL} (the default) uses the first
-surface layer in the plot (for \code{\link[=geom_smooth_3d]{geom_smooth_3d()}}, its fitted surface).
-A number selects a layer by its position in the plot, which can be any
-layer of polygons: surfaces, columns, voxels, hulls, ridgelines.}
+\item{onto}{The layer to drape onto, which can be any layer of polygons:
+surfaces, columns, voxels, hulls, ridgelines, and so on (for
+\code{\link[=geom_smooth_3d]{geom_smooth_3d()}}, its fitted surface). \code{NULL} (the default) uses the
+first layer of polygons in the plot, other than draped layers; a number
+selects a layer by its position in the plot.}
 
 \item{from}{The face of the cube to view the layer from. Each part of the
 draped layer lands on the first face met looking from there: \code{"zmax"}
@@ -24,6 +25,14 @@ specification. Layers with a \code{light} argument, such as
 \code{\link[=geom_polygon_3d]{geom_polygon_3d()}}, take their lighting from it instead. Lines,
 polygons, and flat markers are shaded with the faces they lie on; points
 facing the viewer and text aren't shaded.}
+
+\item{side}{Which side of the faces the layer shows on: \code{"both"} (the
+default), like paint soaked through, \code{"top"}, the side facing \code{from}, like
+paint on top, or \code{"bottom"}, the side facing away from it. With \code{"top"},
+parts of the layer on faces seen from beneath (such as under an overhang,
+or on a surface viewed from below) aren't drawn. "Top" and "bottom" are
+relative to \code{from}: with \code{from = "xmin"}, the top of a face is the side
+facing xmin.}
 }
 \value{
 A ggplot2 position object.
@@ -36,11 +45,20 @@ by tile, and is depth-sorted with them, so hills in front of a draped trail
 hide it.
 }
 \details{
-A layer without \code{z} (such as \code{geom_path()} or \code{geom_tile()}) has its \code{x}
-and \code{y} placed on the two axes other than the one it's draped along, in
+ggcube's layers keep their coordinates: \code{x} is x, \code{y} is y, and \code{z} is z.
+The coordinate along the draping axis is found by draping, so it can be
+left out (\code{z} when draped from \code{"zmax"}, as usual, or \code{y} from \code{"ymin"}, as
+in \code{aes(x, z = y)}), and is ignored if given. A layer with all three is
+draped as its shadow seen from \code{from}: the footprints of columns, the
+silhouette of a hull, or text from \code{geom_text_3d(method = "polygon")} lying
+in the plane across the draping axis. Parts seen edge-on, such as the walls
+of columns, cast no shadow.
+
+ggplot2's 2D layers (such as \code{geom_path()} or \code{geom_tile()}) have their \code{x}
+and \code{y} placed on the two axes other than the one they're draped along, in
 order: on \code{x} and \code{y} when draped along \code{z}, on \code{x} and \code{z} along \code{y}, and
-on \code{y} and \code{z} along \code{x}. Swap the aesthetics to swap the axes. A layer
-with \code{z} keeps its coordinates, except along the draping axis.
+on \code{y} and \code{z} along \code{x}. Swap the aesthetics to swap the axes. Like
+ggcube's layers, they keep their coordinates if they have a \code{z}.
 
 Lines are split where they cross the edges of faces, and polygons are cut
 into a piece for each face they cover. Parts of the layer that fall off the
@@ -56,13 +74,17 @@ tile edges, so on steep slopes they stretch along the slope. They match the
 size of ordinary markers at the center of the panel.
 
 Supported layers are \code{geom_point()}, \code{geom_text()}, \code{geom_label()} (drawn
-in boxes facing the viewer, as \code{geom_label()} draws them), paths and lines (\code{geom_path()}, \code{geom_line()}, \code{geom_step()},
-\code{geom_segment()}, \code{geom_contour()}, \code{geom_density_2d()}), and polygons and
-tiles (\code{geom_polygon()}, \code{geom_rect()}, \code{geom_tile()}, \code{geom_raster()},
+in boxes facing the viewer, as \code{geom_label()} draws them), paths and lines
+(\code{geom_path()}, \code{geom_line()}, \code{geom_step()}, \code{geom_segment()},
+\code{geom_contour()}, \code{geom_density_2d()}), and polygons and tiles
+(\code{geom_polygon()}, \code{geom_rect()}, \code{geom_tile()}, \code{geom_raster()},
 \code{geom_contour_filled()}, \code{geom_density_2d_filled()}), along with ggcube's
-point, segment, polygon, and text layers. Draped lines are drawn with round
-ends. Their arrows are drawn where paths start or end on the faces, not
-where they run off them.
+point, path, segment, polygon, and text layers, and reference lines from
+\code{\link[=geom_refline_3d]{geom_refline_3d()}} (in place of \code{geom_hline()}, \code{geom_vline()}, and
+\code{geom_abline()}). Where draped layers overlap, later layers are drawn on
+top, as in ggplot2, and within a layer, later rows. Draped lines are drawn
+with round ends. Their arrows are drawn where paths start or end on the
+faces, not where they run off them.
 }
 \examples{
 p <- ggplot(mountain, aes(x, y, z)) +

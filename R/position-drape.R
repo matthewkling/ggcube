@@ -6,10 +6,11 @@
 #' by tile, and is depth-sorted with them, so hills in front of a draped trail
 #' hide it.
 #'
-#' @param onto The layer to drape onto. `NULL` (the default) uses the first
-#'   surface layer in the plot (for [geom_smooth_3d()], its fitted surface).
-#'   A number selects a layer by its position in the plot, which can be any
-#'   layer of polygons: surfaces, columns, voxels, hulls, ridgelines.
+#' @param onto The layer to drape onto, which can be any layer of polygons:
+#'   surfaces, columns, voxels, hulls, ridgelines, and so on (for
+#'   [geom_smooth_3d()], its fitted surface). `NULL` (the default) uses the
+#'   first layer of polygons in the plot, other than draped layers; a number
+#'   selects a layer by its position in the plot.
 #' @param from The face of the cube to view the layer from. Each part of the
 #'   draped layer lands on the first face met looking from there: `"zmax"`
 #'   (the default) drapes down onto the top of a surface, `"zmin"` up onto its
@@ -21,13 +22,29 @@
 #'   [geom_polygon_3d()], take their lighting from it instead. Lines,
 #'   polygons, and flat markers are shaded with the faces they lie on; points
 #'   facing the viewer and text aren't shaded.
+#' @param side Which side of the faces the layer shows on: `"both"` (the
+#'   default), like paint soaked through, `"top"`, the side facing `from`, like
+#'   paint on top, or `"bottom"`, the side facing away from it. With `"top"`,
+#'   parts of the layer on faces seen from beneath (such as under an overhang,
+#'   or on a surface viewed from below) aren't drawn. "Top" and "bottom" are
+#'   relative to `from`: with `from = "xmin"`, the top of a face is the side
+#'   facing xmin.
 #'
 #' @details
-#' A layer without `z` (such as `geom_path()` or `geom_tile()`) has its `x`
-#' and `y` placed on the two axes other than the one it's draped along, in
+#' ggcube's layers keep their coordinates: `x` is x, `y` is y, and `z` is z.
+#' The coordinate along the draping axis is found by draping, so it can be
+#' left out (`z` when draped from `"zmax"`, as usual, or `y` from `"ymin"`, as
+#' in `aes(x, z = y)`), and is ignored if given. A layer with all three is
+#' draped as its shadow seen from `from`: the footprints of columns, the
+#' silhouette of a hull, or text from `geom_text_3d(method = "polygon")` lying
+#' in the plane across the draping axis. Parts seen edge-on, such as the walls
+#' of columns, cast no shadow.
+#'
+#' ggplot2's 2D layers (such as `geom_path()` or `geom_tile()`) have their `x`
+#' and `y` placed on the two axes other than the one they're draped along, in
 #' order: on `x` and `y` when draped along `z`, on `x` and `z` along `y`, and
-#' on `y` and `z` along `x`. Swap the aesthetics to swap the axes. A layer
-#' with `z` keeps its coordinates, except along the draping axis.
+#' on `y` and `z` along `x`. Swap the aesthetics to swap the axes. Like
+#' ggcube's layers, they keep their coordinates if they have a `z`.
 #'
 #' Lines are split where they cross the edges of faces, and polygons are cut
 #' into a piece for each face they cover. Parts of the layer that fall off the
@@ -43,13 +60,17 @@
 #' size of ordinary markers at the center of the panel.
 #'
 #' Supported layers are `geom_point()`, `geom_text()`, `geom_label()` (drawn
-#' in boxes facing the viewer, as `geom_label()` draws them), paths and lines (`geom_path()`, `geom_line()`, `geom_step()`,
-#' `geom_segment()`, `geom_contour()`, `geom_density_2d()`), and polygons and
-#' tiles (`geom_polygon()`, `geom_rect()`, `geom_tile()`, `geom_raster()`,
+#' in boxes facing the viewer, as `geom_label()` draws them), paths and lines
+#' (`geom_path()`, `geom_line()`, `geom_step()`, `geom_segment()`,
+#' `geom_contour()`, `geom_density_2d()`), and polygons and tiles
+#' (`geom_polygon()`, `geom_rect()`, `geom_tile()`, `geom_raster()`,
 #' `geom_contour_filled()`, `geom_density_2d_filled()`), along with ggcube's
-#' point, segment, polygon, and text layers. Draped lines are drawn with round
-#' ends. Their arrows are drawn where paths start or end on the faces, not
-#' where they run off them.
+#' point, path, segment, polygon, and text layers, and reference lines from
+#' [geom_refline_3d()] (in place of `geom_hline()`, `geom_vline()`, and
+#' `geom_abline()`). Where draped layers overlap, later layers are drawn on
+#' top, as in ggplot2, and within a layer, later rows. Draped lines are drawn
+#' with round ends. Their arrows are drawn where paths start or end on the
+#' faces, not where they run off them.
 #'
 #' @return A ggplot2 position object.
 #' @seealso [position_on_face()] for placing layers flat on the faces of the
@@ -78,7 +99,7 @@
 #'             position = position_drape()) +
 #'   scale_fill_manual(values = c(forest = "darkgreen", meadow = "khaki"))
 #' @export
-position_drape <- function(onto = NULL, from = "zmax", light = NULL) {
+position_drape <- function(onto = NULL, from = "zmax", light = NULL, side = "both") {
       if (!is.null(onto) && !(is.numeric(onto) && length(onto) == 1 && !is.na(onto) &&
                               onto >= 1 && onto == round(onto))) {
             rlang::abort("`onto` must be `NULL` or the number of a layer in the plot.")
@@ -90,14 +111,19 @@ position_drape <- function(onto = NULL, from = "zmax", light = NULL) {
       if (!is.null(light) && !inherits(light, "light") && !identical(light, "none")) {
             rlang::abort('`light` must be `NULL`, `"none"`, or a `light()` specification.')
       }
+      sides <- c("both", "top", "bottom")
+      if (!is.character(side) || length(side) != 1 || !side %in% sides) {
+            rlang::abort(paste0("`side` must be one of ", paste0('"', sides, '"', collapse = ", "), "."))
+      }
       ggproto(NULL, PositionDrape, onto = if (is.null(onto)) NULL else as.integer(onto),
-              from = from, light = light)
+              from = from, light = light, side = side)
 }
 
 PositionDrape <- ggproto("PositionDrape", Position,
       onto = NULL,
       from = "zmax",
       light = NULL,
+      side = "both",
       # Whether a layer with nothing to drape onto stays where it is
       fallback = FALSE,
 
@@ -108,7 +134,7 @@ PositionDrape <- ggproto("PositionDrape", Position,
             if (is.null(build)) {
                   rlang::abort("position_drape() couldn't find the layer it was used in.")
             }
-            if (self$fallback && is.null(self$onto) && !has_surface_layer(build)) return(data)
+            if (self$fallback && is.null(self$onto) && !has_drape_host(build)) return(data)
             if (!is.null(self$onto)) {
                   if (self$onto > length(build$layers)) {
                         rlang::abort(paste0("`onto` is ", self$onto, ", but the plot has only ",
@@ -119,7 +145,7 @@ PositionDrape <- ggproto("PositionDrape", Position,
                   }
             }
             layer <- build$layers[[build$index]]
-            spec <- list(onto = self$onto, from = self$from, light = self$light,
+            spec <- list(onto = self$onto, from = self$from, light = self$light, side = self$side,
                          n_layers = length(build$layers),
                          quiet = inherits(layer$geom, c("GeomContour3D", "GeomContourLines3D")))
             if (!is.null(self$light) && layer_takes_light(layer)) {
@@ -131,11 +157,16 @@ PositionDrape <- ggproto("PositionDrape", Position,
             if (inherits(layer$geom, "GeomContour3D")) data <- contour_bands(data)
             layer$geom <- drape_geom(layer$geom, spec)
 
-            # 2D layers' coordinates move to the axes across the draping axis.
-            # Coordinates along the draping axis are found when drawn; until
-            # then they're -Inf, which scales ignore.
+            # ggcube layers keep their coordinates; ggplot2's 2D layers' move
+            # to the axes across the draping axis. Coordinates along the
+            # draping axis are found when drawn; until then they're -Inf,
+            # which scales ignore.
             axes <- drape_axes(self$from)
-            if (!"z" %in% names(data)) data <- drape_rename(data, axes)
+            if (is_ggcube_proto(layer$geom)) {
+                  check_drape_coords(data, layer$geom, axes)
+            } else if (!"z" %in% names(data)) {
+                  data <- drape_rename(data, axes)
+            }
             for (col in intersect(paste0(axes$w, c("", "end", "min", "max")), names(data))) data[[col]] <- -Inf
             data
       }
@@ -212,22 +243,24 @@ contour_bands <- function(data) {
       out
 }
 
-#' Whether a plot being built has a surface layer to drape onto
+#' Whether a plot being built has a layer of polygons to drape onto
 #'
 #' @param build The build state, from `find_build_layer()`.
-#' @return `TRUE` if a layer other than the one being built has surface tiles.
+#' @return `TRUE` if a layer other than the one being built draws polygons
+#'   in 3D (not only on the cube's faces), and isn't draped itself.
 #' @keywords internal
 #' @noRd
-has_surface_layer <- function(build) {
-      others <- build$data[-build$index]
-      any(vapply(others, function(d) {
-            is.data.frame(d) && "group" %in% names(d) && any(grepl("^surface__tile", d$group))
+has_drape_host <- function(build) {
+      any(vapply(build$layers[-build$index], function(l) {
+            pos <- l$position
+            inherits(l$geom, c("GeomPolygon3D", "GeomPlane3D")) && !inherits(pos, "PositionDrape") &&
+                  !(inherits(pos, "PositionOnFace") && !"3D" %in% pos$faces)
       }, logical(1)))
 }
 
 #' The default position of contour lines
 #'
-#' Lines are draped onto the plot's first surface layer if it has one, and
+#' Lines are draped onto the plot's first layer of polygons if it has one, and
 #' otherwise drawn where they are.
 #' @keywords internal
 #' @noRd
@@ -235,23 +268,85 @@ contour_position <- function() {
       ggproto(NULL, position_drape(), fallback = TRUE)
 }
 
-#' A stat or geom that doesn't need `z` when its layer is draped
+#' A stat or geom that doesn't need the draping axis when its layer is draped
 #'
-#' Draped layers can be 2D, their positions on the faces given by two
-#' coordinates, so a draped layer's stat and geom don't require the third
-#' (`z`, and `zend` for segments).
+#' A draped layer's coordinate along the draping axis is found by draping, so
+#' its stat and geom don't require it (e.g. `z`, and `zend` for segments,
+#' when draped from `"zmax"`; `y` and `yend` from `"ymin"`).
 #'
 #' @param proto A stat or geom.
 #' @param position The layer's position adjustment.
-#' @return `proto`, or a child of it that doesn't require `z` or `zend` if
-#'   `position` is a `position_drape()`.
+#' @return `proto`, or a child of it that doesn't require the draping axis's
+#'   aesthetics if `position` is a `position_drape()`.
 #' @keywords internal
 #' @noRd
 drape_proto <- function(proto, position) {
-      third <- intersect(c("z", "zend"), proto$required_aes)
-      if (!inherits(position, "PositionDrape") || !length(third)) return(proto)
-      ggproto(NULL, proto, required_aes = setdiff(proto$required_aes, third),
-              optional_aes = union(proto$optional_aes, third))
+      if (!inherits(position, "PositionDrape")) return(proto)
+      force(proto)
+      w <- drape_axes(position$from)$w
+      along <- intersect(paste0(w, c("", "end")), proto$required_aes)
+      if (!inherits(proto, "Stat")) {
+            if (!length(along)) return(proto)
+            return(ggproto(NULL, proto, required_aes = setdiff(proto$required_aes, along),
+                           optional_aes = union(proto$optional_aes, along)))
+      }
+      # Stats get a placeholder for a missing coordinate along the draping
+      # axis, so they compute as they would in 3D. It's replaced by -Inf
+      # before scales are trained (`PositionDrape$compute_layer()`), and found
+      # by draping when drawn.
+      ggproto(NULL, proto, required_aes = setdiff(proto$required_aes, along),
+              optional_aes = union(proto$optional_aes, along),
+              setup_data = function(self, data, params) {
+                    data <- fill_drape_axis(data, w)
+                    ggproto_parent(proto, self)$setup_data(data, params)
+              })
+}
+
+#' Placeholder coordinates along the draping axis
+#'
+#' @param data A layer's data.
+#' @param w The draping axis.
+#' @return `data`, with a column of zeros for `w` if it has none, and for
+#'   `paste0(w, "end")` if it has other `*end` columns but not that one.
+#' @keywords internal
+#' @noRd
+fill_drape_axis <- function(data, w) {
+      if (!nrow(data)) return(data)
+      if (!w %in% names(data)) data[[w]] <- 0
+      wend <- paste0(w, "end")
+      if (any(c("xend", "yend", "zend") %in% names(data)) && !wend %in% names(data)) data[[wend]] <- 0
+      data
+}
+
+#' Whether a stat or geom is one of ggcube's
+#' @keywords internal
+#' @noRd
+is_ggcube_proto <- function(proto) {
+      any(class(proto) %in% ls(asNamespace("ggcube")))
+}
+
+#' Check that a draped ggcube layer has its coordinates across the draping axis
+#'
+#' ggcube layers keep their coordinates when draped: `x` is x, `y` is y, and
+#' `z` is z. The one along the draping axis is optional, since it's found by
+#' draping; the other two are required.
+#'
+#' @param data The layer's data.
+#' @param geom The layer's geom.
+#' @param axes Output of `drape_axes()`.
+#' @return `NULL`, invisibly; an error naming missing coordinates.
+#' @keywords internal
+#' @noRd
+check_drape_coords <- function(data, geom, axes) {
+      if (inherits(geom, "GeomRefline3D")) return(invisible())
+      missing <- setdiff(c(axes$a, axes$b), names(data))
+      if (!length(missing)) return(invisible())
+      rlang::abort(c(paste0("Draped from ", axes$w, axes$side, ", this layer needs `", axes$a, "` and `", axes$b,
+                            "`, but has no ", paste0("`", missing, "`", collapse = " or "), "."),
+                     i = paste0("ggcube layers keep their coordinates when draped; `", axes$w,
+                                "` is found by draping. Map the layer's positions to `", axes$a, "` and `",
+                                axes$b, "`, e.g. `aes(", axes$a, " = ..., ", axes$b, " = ...)`.")),
+                   call = NULL)
 }
 
 #' Whether a layer's stat or geom takes a `light` argument
@@ -299,6 +394,7 @@ drape_kind <- function(geom) {
       if (inherits(geom, "GeomStep")) return("step")
       if (inherits(geom, c("GeomPath", "GeomContourLines3D"))) return("path")
       if (inherits(geom, "GeomCurve")) return(NULL)
+      if (inherits(geom, "GeomRefline3D")) return("refline")
       if (inherits(geom, c("GeomSegment", "GeomSegment3D"))) return("segment")
       if (inherits(geom, c("GeomRect", "GeomRaster"))) return("rect")
       if (inherits(geom, c("GeomPolygon", "GeomPolygon3D"))) return("polygon")
@@ -315,9 +411,7 @@ drape_kind <- function(geom) {
 drape_geom <- function(geom, spec) {
       if (inherits(geom, "GeomDraped")) geom <- geom$draped_geom
       kind <- drape_kind(geom)
-      if (is.null(kind)) {
-            rlang::abort(paste0("position_drape() can't drape ", class(geom)[1], " layers."))
-      }
+      if (is.null(kind)) rlang::abort(drape_unsupported_message(geom), call = NULL)
       ggproto("GeomDraped", geom,
               draped_geom = geom,
               drape_spec = spec,
@@ -337,12 +431,62 @@ drape_geom <- function(geom, spec) {
                     lapply(panels, function(d) {
                           if (nrow(d) == 0) return(zeroGrob())
                           panel_params <- layout$panel_params[[d$PANEL[1]]]
+                          if (kind == "refline") {
+                                d <- refline_drape_rows(d, params, panel_params, self$drape_spec$from)
+                                kind <- "segment"
+                                if (nrow(d) == 0) return(zeroGrob())
+                          }
                           grid::gTree(prims = drape_primitives(d, kind, drape_axes(self$drape_spec$from), params),
                                       kind = kind, spec = self$drape_spec,
                                       arrow = params$arrow, arrow.fill = params$arrow.fill,
                                       panel_params = panel_params, coord = coord, cl = "ggcube_drape")
                     })
               })
+}
+
+#' Error message for a layer position_drape() can't drape
+#'
+#' @param geom The layer's geom.
+#' @return A character vector of message bullets, pointing to a layer that
+#'   can be draped instead where there is one.
+#' @keywords internal
+#' @noRd
+drape_unsupported_message <- function(geom) {
+      alternative <- if (inherits(geom, c("GeomHline", "GeomVline", "GeomAbline"))) {
+            "For reference lines, drape `geom_refline_3d()`, e.g. `geom_refline_3d(y = 1, dx = 1, position = position_drape())`."
+      } else if (inherits(geom, "GeomRibbon")) {
+            "Draw the area as a polygon, with `geom_polygon()`."
+      } else if (inherits(geom, "GeomCurve")) {
+            "Draw the curve as a path, with `geom_path()`."
+      }
+      c(paste0("`position_drape()` can't drape ", class(geom)[1], " layers."),
+        i = alternative,
+        i = paste0("It drapes points, text and labels, paths, lines, steps, segments, ",
+                   "rectangles, tiles, rasters, and polygons, along with ggcube's layers of ",
+                   "these and `geom_refline_3d()`."))
+}
+
+#' Segment rows of reference lines to drape
+#'
+#' A draped line is the shadow of the line seen along the draping axis, so a
+#' line that doesn't run along that axis is placed midway across it, which
+#' keeps it within the panel whatever its point's coordinate on that axis.
+#'
+#' @param data Rows of a `geom_refline_3d()` layer, one per line.
+#' @param params The layer's parameters (the lines' points `x`, `y`, `z`).
+#' @param panel_params The panel's parameters.
+#' @param from The face of the cube the layer is draped from.
+#' @return Segment rows, as `refline_rows()` makes them.
+#' @keywords internal
+#' @noRd
+refline_drape_rows <- function(data, params, panel_params, from) {
+      n <- nrow(data)
+      w <- drape_axes(from)$w
+      limits <- panel_limits(panel_params)
+      point <- lapply(c(x = "x", y = "y", z = "z"), function(a) rep_len(params[[a]] %||% 0, n))
+      across <- data[[paste0("d", w)]] == 0
+      point[[w]][across] <- mean(limits[[w]])
+      refline_rows(data, point, limits)
 }
 
 #' Columns describing the boxes of labels from `geom_label()`
@@ -501,9 +645,9 @@ resolve_drapes <- function(grobs) {
       if (!any(is_drape)) return(grobs)
       for (k in which(is_drape)) {
             d <- grobs[[k]]
-            host <- drape_host(grobs, d$spec)
+            host <- drape_host(grobs, d$spec, draped = which(is_drape))
             if (is.null(host)) {
-                  what <- if (is.null(d$spec$onto)) "no surface layer" else
+                  what <- if (is.null(d$spec$onto)) "no layer of polygons" else
                         paste0("layer ", d$spec$onto, " has no faces")
                   rlang::warn(paste0("position_drape(): ", what, " to drape onto; the draped layer isn't drawn."))
                   grobs[[k]] <- grid::nullGrob()
@@ -518,30 +662,40 @@ resolve_drapes <- function(grobs) {
 #'
 #' Polygon rows in their 3D position (not copies on cube faces). For a
 #' smoothed surface with confidence bands, only the fitted surface.
+#' @param rows A layer grob's rows.
+#' @return The rows of faces that can be draped onto, or `NULL` if none.
 #' @keywords internal
 #' @noRd
-host_faces <- function(rows, surface_only = FALSE) {
+host_faces <- function(rows) {
       if (is.null(rows) || !nrow(rows) || !all(c(".x3d", ".y3d", ".z3d") %in% names(rows))) return(NULL)
-      keep <- if (".prim" %in% names(rows)) is.na(rows$.prim) | rows$.prim == "polygon" else rep(TRUE, nrow(rows))
+      prim <- if (".prim" %in% names(rows)) as.character(rows$.prim) else rep(NA_character_, nrow(rows))
+      # Rows without a primitive type are typed as the depth sorter types
+      # them, by their group's vertex count (points, until they're rendered)
+      n_vert <- as.vector(table(rows$group)[as.character(rows$group)])
+      keep <- prim %in% "polygon" | (is.na(prim) & n_vert >= 3)
       if ("project_to_face" %in% names(rows)) {
             keep <- keep & (is.na(rows$project_to_face) | rows$project_to_face == "3D")
       }
-      if (surface_only) keep <- keep & grepl("^surface__tile", rows$group)
       if ("level" %in% names(rows) && any(rows$level %in% "fitted")) keep <- keep & rows$level %in% "fitted"
       if (!any(keep)) return(NULL)
       slice_rows(rows, keep)
 }
 
 #' The layer grob a draped layer drapes onto
+#'
+#' @param grobs The panel's layer grobs.
+#' @param spec The draped layer's specification.
+#' @param draped Indices of draped layers' grobs, which aren't draped onto by
+#'   default.
+#' @return A list with the host's grob, or `NULL` if there's none.
 #' @keywords internal
 #' @noRd
-drape_host <- function(grobs, spec) {
+drape_host <- function(grobs, spec, draped = integer(0)) {
       is_layer <- vapply(grobs, inherits, logical(1), "ggcube_layer")
       if (is.null(spec$onto)) {
-            for (k in which(is_layer)) {
-                  if (!is.null(host_faces(grobs[[k]]$rows, surface_only = TRUE))) {
-                        return(list(grob = grobs[[k]], surface_only = TRUE))
-                  }
+            # The first layer of polygons
+            for (k in setdiff(which(is_layer), draped)) {
+                  if (!is.null(host_faces(grobs[[k]]$rows))) return(list(grob = grobs[[k]]))
             }
             return(NULL)
       }
@@ -549,7 +703,34 @@ drape_host <- function(grobs, spec) {
       offset <- if (length(grobs) >= spec$n_layers + 2) 1L else 0L
       g <- grobs[[spec$onto + offset]]
       if (!inherits(g, "ggcube_layer") || is.null(host_faces(g$rows))) return(NULL)
-      list(grob = g, surface_only = FALSE)
+      list(grob = g)
+}
+
+#' Host faces on which a draped layer isn't shown
+#'
+#' A face's top is the side facing the face of the cube the layer is draped
+#' from. Its top is in view if the face's outline on screen winds the same
+#' way as it does seen from the top.
+#'
+#' @param faces The host's face rows, with screen `x`, `y`.
+#' @param rows_of Each face's rows, in mesh order.
+#' @param normal Each face's normal in cube space, from its vertices' winding.
+#' @param id Each face's id (group), in mesh order.
+#' @param ax Output of `drape_axes()`.
+#' @param side `"both"`, `"top"`, or `"bottom"`: the side to show.
+#' @return The ids of faces whose shown side is out of view.
+#' @keywords internal
+#' @noRd
+hidden_drape_faces <- function(faces, rows_of, normal, id, ax, side) {
+      if (side == "both") return(character(0))
+      area <- vapply(rows_of, function(i) {
+            x <- faces$x[i]; y <- faces$y[i]
+            j <- c(seq_along(i)[-1], 1L)
+            sum(x * y[j] - x[j] * y)
+      }, numeric(1))
+      up <- normal[, match(ax$w, c("x", "y", "z"))] * if (ax$side == "max") 1 else -1
+      top_seen <- area * up > 0
+      as.character(id[if (side == "top") !top_seen else top_seen])
 }
 
 #' Drape a layer's geometry onto its host's faces
@@ -577,7 +758,7 @@ drape_onto <- function(d, host) {
 
       # Host faces, with their normals (cube space, facing the side their
       # vertices wind counter-clockwise around) and centers
-      faces <- host_faces(host$grob$rows, host$surface_only)
+      faces <- host_faces(host$grob$rows)
       c3 <- function(axis) faces[[paste0(".", axis, "3d")]]
       mesh <- drape_mesh(c3(ax$a), c3(ax$b), c3(ax$w), faces$group, ax$side)
       rows_of <- split(seq_len(nrow(faces)), factor(faces$group, levels = unique(faces$group)))
@@ -611,7 +792,9 @@ drape_onto <- function(d, host) {
             rows
       }
       ctx <- list(mesh = mesh, ax = ax, to_cube = to_cube, from_cube = from_cube, put = put, shade = shade,
-                  panel_params = pp)
+                  panel_params = pp,
+                  hidden = hidden_drape_faces(faces, rows_of, face_info[, 1:3, drop = FALSE], mesh$id, ax,
+                                              d$spec$side %||% "both"))
 
       if (pr$kind %in% c("point", "text")) {
             u <- to_cube(pr$a, ax$a); v <- to_cube(pr$b, ax$b)
@@ -630,7 +813,8 @@ drape_onto <- function(d, host) {
             covered <- tapply(sqrt((pieces$u1 - pieces$u0)^2 + (pieces$v1 - pieces$v0)^2),
                               factor(pieces$segment, levels = seq_along(u0)), sum)
             covered[is.na(covered)] <- 0
-            lost <- sum(is.finite(len) & covered == 0)
+            # Segments along the draping axis cast no shadow
+            lost <- sum(is.finite(len) & len > mesh$tol * 100 & covered == 0)
             n <- nrow(pieces)
             ends <- rep(seq_len(n), each = 2)
             rows <- slice_rows(pr$aes, pieces$segment[ends])
@@ -677,6 +861,8 @@ drape_onto <- function(d, host) {
             rlang::warn(paste0("position_drape(): ", lost, " ", what, " lie off the faces they're draped ",
                                "onto, and aren't drawn."))
       }
+      # Flat markers' centers stay, to place their outlines' pieces
+      if (length(ctx$hidden) && pr$kind != "flat") rows <- slice_rows(rows, !rows$.host %in% ctx$hidden)
       if (!nrow(rows)) return(grid::nullGrob())
       if (!is.null(d$spec$light)) rows <- attach_light(rows, d$spec$light)
 
@@ -721,6 +907,10 @@ drape_polygon_rows <- function(rings, aes, ctx) {
       lost <- 0L
       for (p in seq_along(rings)) {
             cube <- lapply(rings[[p]], function(r) list(x = ctx$to_cube(r$x, ax$a), y = ctx$to_cube(r$y, ax$b)))
+            # Polygons seen edge-on, such as the walls of columns, cast no shadow
+            span <- max(vapply(cube, function(r) max(diff(range(r$x)), diff(range(r$y))), numeric(1)))
+            area <- max(vapply(cube, function(r) abs(ring_area(r$x, r$y)), numeric(1)))
+            if (!is.finite(area) || area <= mesh$tol * 100 * span) next
             pieces <- drape_polygon(mesh, cube)
             if (!nrow(pieces)) {
                   lost <- lost + 1L
@@ -787,6 +977,7 @@ drape_flat_markers <- function(rows, panel_pt, centers, ctx, coord, light) {
                       y = ctx$from_cube(centers$v[j] + o[, 2], ctx$ax$b)))
       })
       draped <- drape_polygon_rows(rings, a, ctx)$rows
+      if (length(ctx$hidden)) draped <- slice_rows(draped, !draped$.host %in% ctx$hidden)
       if (!nrow(draped)) return(rows[0, , drop = FALSE])
 
       # Outlines are drawn in true perspective, scaled by the perspective at

@@ -198,7 +198,7 @@ stat_surface_3d <- function(mapping = NULL, data = NULL,
 
       layer(
             data = data,
-            mapping = unmap_set_defaults(mapping, StatSurface3D, list(...)),
+            mapping = unmap_set_defaults(mapping, StatSurface3D, list(...), get_proto(geom, "geom", list(...))),
             stat = StatSurface3D,
             geom = get_proto(geom, "geom", list(...)),
             position = position,

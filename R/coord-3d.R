@@ -536,6 +536,12 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                    fixed_bounds = NULL, # set by animate_3d() to lock bounds
                    frame_fit = NULL, # set by animate_3d(): the fit shared by every frame
 
+                   # Runs before the layers' stats are computed
+                   setup_params = function(self, data) {
+                         allow_dropped_z(find_build_plot())
+                         ggproto_parent(CoordCartesian, self)$setup_params(data)
+                   },
+
                    setup_panel_params = function(self, scale_x, scale_y, params = list()) {
 
                          # Check if theme is void-like and override panels if so

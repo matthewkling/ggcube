@@ -707,6 +707,14 @@ int draped_marker_order(const Scene& s, const Group& gi, const Group& gj) {
       return i_poly ? 1 : -1;
 }
 
+// Stacking order of two draped primitives, as ggplot2 stacks layers: the
+// later layer on top, and within a layer, the later row. Positive if i is
+// drawn first.
+int layer_order(const Group& gi, const Group& gj, int i, int j) {
+      if (gi.layer != gj.layer) return gi.layer < gj.layer ? 1 : -1;
+      return i < j ? 1 : -1;
+}
+
 // Full comparison of one pair, before draped primitives are considered.
 // Returns false if deferred to R.
 bool resolve_pair_core(const Scene& s, int i, int j, const double* given_xy,
@@ -721,11 +729,16 @@ bool resolve_pair_core(const Scene& s, int i, int j, const double* given_xy,
       const Group& gi = s.g[i];
       const Group& gj = s.g[j];
       if (s.eye.valid && gi.has3d && gj.has3d) {
+            // Two draped primitives that meet only where one reaches over the
+            // other's face by its width or size, or that lie in one plane,
+            // are stacked as their layers are, the later on top
+            int stacked = (gi.host >= 0 && gj.host >= 0) ? layer_order(gi, gj, i, j) : 0;
             // A line ending on the edge of a polygon its centerline doesn't
             // enter (e.g. a contour line at the edge of the next tile) overlaps
             // it only by its width, so it's drawn over it
             int touch = touching_order(s, gi, gj);
             if (touch == 0) touch = draped_marker_order(s, gi, gj);
+            if (touch != 0 && stacked != 0) touch = stacked;
             if (touch != 0) {
                   strength = touch * std::max(std::fabs(dlt), COPLANAR_TOL);
                   locked = true;
@@ -737,6 +750,11 @@ bool resolve_pair_core(const Scene& s, int i, int j, const double* given_xy,
                   // is certain, unlike constraints from depths, so it is the
                   // last to be given up when breaking cycles.
                   int on_face = coplanar_order(gi, gj);
+                  if (on_face != 0 && stacked != 0) {
+                        strength = stacked * std::max(std::fabs(dlt), COPLANAR_TOL);
+                        locked = true;
+                        return true;
+                  }
                   if (on_face != 0) {
                         strength = on_face * INFINITY;
                         locked = true;
@@ -746,6 +764,10 @@ bool resolve_pair_core(const Scene& s, int i, int j, const double* given_xy,
             if (exact == 0 && gi.layer != gj.layer && coplanar_polygons(gi, gj)) {
                   // Coplanar polygons from different layers: the later on top
                   strength = gi.layer < gj.layer ? COPLANAR_TOL : -COPLANAR_TOL;
+                  return true;
+            }
+            if (exact == 0 && stacked != 0 && coplanar_polygons(gi, gj)) {
+                  strength = stacked * COPLANAR_TOL;
                   return true;
             }
             if (exact == 0) {
@@ -967,6 +989,17 @@ list pw_constraints_cpp(doubles x, doubles y, doubles d, doubles x3, doubles y3,
                   bool a_on_b = a.host >= 0 && a.host == b.key;
                   from.push_back(a_on_b ? pr.second : pr.first);
                   to.push_back(a_on_b ? pr.first : pr.second);
+                  strength.push_back(INFINITY);
+                  locked.push_back(TRUE);
+                  continue;
+            }
+            // Draped primitives on the same face are stacked as ggplot2
+            // stacks layers: the later layer on top, and within a layer, the
+            // later row
+            if (a.host >= 0 && a.host == b.host) {
+                  bool a_under = layer_order(a, b, pr.first, pr.second) > 0;
+                  from.push_back(a_under ? pr.first : pr.second);
+                  to.push_back(a_under ? pr.second : pr.first);
                   strength.push_back(INFINITY);
                   locked.push_back(TRUE);
                   continue;

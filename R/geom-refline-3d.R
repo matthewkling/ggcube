@@ -157,6 +157,11 @@ clip_line_to_box <- function(point, direction, limits) {
 #'   direction components `dx`, `dy`, and `dz`. Used only when no direction
 #'   is given as a parameter.
 #' @param data The data to be displayed in this layer.
+#' @param position Position adjustment, defaults to `"identity"`. Use
+#'   [position_drape()] to lay the lines over another layer's faces, such as
+#'   a surface, as a transect. A draped line is the shadow of the line seen
+#'   from the draping direction, so its point's coordinate along that axis
+#'   matters only if the line also runs along it.
 #' @param x,y,z Coordinates of the point each line passes through. Default
 #'   `0`.
 #' @param dx,dy,dz Components of each line's direction. Each defaults to `0`,
@@ -197,14 +202,24 @@ clip_line_to_box <- function(point, direction, limits) {
 #'                   linewidth = 1) +
 #'   lims(x = c(-1, 1), y = c(-1, 1)) + zlim(-1, 1) +
 #'   coord_3d()
+#'
+#' # Transects draped over terrain
+#' ggplot(mountain, aes(x, y, z)) +
+#'   geom_surface_3d(fill = "grey85", colour = NA) +
+#'   geom_refline_3d(y = c(0.3, 0.6), dx = 1, colour = "firebrick",
+#'                   linewidth = 1, position = position_drape()) +
+#'   coord_3d()
 #' @export
-geom_refline_3d <- function(mapping = NULL, data = NULL, ...,
+geom_refline_3d <- function(mapping = NULL, data = NULL, position = "identity", ...,
                             x = 0, y = 0, z = 0, dx, dy, dz,
                             scale_depth = TRUE, on_top = FALSE,
                             na.rm = FALSE, show.legend = NA, inherit.aes = FALSE) {
 
       env <- rlang::current_env()
       check_on_top(on_top)
+      if (!(identical(position, "identity") || inherits(position, c("PositionIdentity", "PositionDrape")))) {
+            rlang::abort("`position` must be `\"identity\"` or `position_drape()`.")
+      }
       point <- list(x = x, y = y, z = z)
       for (nm in names(point)) {
             v <- point[[nm]]
@@ -255,7 +270,7 @@ geom_refline_3d <- function(mapping = NULL, data = NULL, ...,
 
       layer(
             geom = GeomRefline3D, mapping = mapping, data = data, stat = "identity",
-            position = "identity", show.legend = show.legend, inherit.aes = inherit.aes,
+            position = position, show.legend = show.legend, inherit.aes = inherit.aes,
             params = list(x = point$x, y = point$y, z = point$z, scale_depth = scale_depth,
                           on_top = on_top, na.rm = na.rm, ...)
       )

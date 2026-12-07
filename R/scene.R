@@ -222,14 +222,14 @@ scene_rows <- function(layers, panel_pt = NULL) {
             r <- layer_rows[[i]]
             f <- r[intersect(.sort_columns, names(r))]
             f$.row <- seq_len(nrow(r))
-            f$.layer <- i
+            f$.layer <- rep(i, nrow(r))
             if (multi) {
-                  f$group <- paste0("L", i, "::", f$group)
+                  f$group <- paste0("L", i, "::", f$group, recycle0 = TRUE)
                   if (".prim" %in% names(f)) f$.prim <- as.character(f$.prim)
             }
             if (".host" %in% names(f)) {
                   h <- match(layers[[i]]$host %||% NA_character_, layer_names)
-                  f$.host <- if (multi && !is.na(h)) paste0("L", h, "::", f$.host) else NA_character_
+                  f$.host <- if (multi && !is.na(h)) paste0("L", h, "::", f$.host, recycle0 = TRUE) else rep(NA_character_, nrow(f))
             }
             f
       })

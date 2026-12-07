@@ -327,7 +327,7 @@ another layer.
 `position_on_face()` lets you flatten a 3D layer onto a face, or place a natively 2D
 layer (like `stat_density_2d()`) onto a specific face using the `axes` parameter:
 
-```{r face_projection}
+```{r face_projection, warning = FALSE}
 ggplot(iris, aes(Sepal.Length, Sepal.Width, Petal.Length,
                  color = Species, fill = Species)) +
       coord_3d() + xlim(4, 8) +
@@ -338,7 +338,7 @@ ggplot(iris, aes(Sepal.Length, Sepal.Width, Petal.Length,
 ```
 
 `position_drape()` drapes 2D layers like paths, points, text, and tiles over a surface
-(or any other layer of polygons), following its faces. Here, density contours and flat
+(or any other polygon-based layer). Here, density contours and flat
 markers for a set of sightings lie on a terrain surface:
 
 ```{r drape}
@@ -346,13 +346,13 @@ set.seed(1)
 sightings <- data.frame(x = rnorm(40, .35, .1), y = rnorm(40, .35, .08))
 
 ggplot(mountain, aes(x, y, z)) +
-      geom_surface_3d(fill = "grey85",
-                      color = "grey70", linewidth = .05) +
+      geom_surface_3d(fill = "lightblue",
+                      color = "darkblue", linewidth = .05) +
       geom_density_2d(aes(x, y), data = sightings, inherit.aes = FALSE, bins = 6,
                       color = "darkgreen", position = position_drape()) +
       geom_point_3d(aes(x, y), data = sightings, inherit.aes = FALSE, flat = TRUE,
                     size = 2, color = "darkgreen", position = position_drape()) +
-      coord_3d(pitch = 0, roll = -60, yaw = -30)
+      coord_3d(pitch = 0, roll = -60, yaw = -30, ratio = c(1.5, 2, .5))
 ```
 
 See the [3D surfaces](https://matthewkling.github.io/ggcube/articles/surfaces.html#draping-layers-onto-surfaces)

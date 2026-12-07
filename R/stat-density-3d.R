@@ -290,7 +290,8 @@ stat_density_3d <- function(mapping = NULL, data = NULL,
                             na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "stat_density_3d")
 
-      layer(data = data, mapping = unmap_set_defaults(mapping, StatDensity3D, list(...)), stat = StatDensity3D,
+      layer(data = data, mapping = unmap_set_defaults(mapping, StatDensity3D, list(...), get_proto(geom, "geom", list(...))),
+            stat = StatDensity3D,
             geom = get_proto(geom, "geom", list(...)),
             position = position, show.legend = show.legend, inherit.aes = inherit.aes,
             params = list(n = n, grid = grid, direction = direction, trim = trim,

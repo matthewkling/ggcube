@@ -7,6 +7,7 @@
 geom_refline_3d(
   mapping = NULL,
   data = NULL,
+  position = "identity",
   ...,
   x = 0,
   y = 0,
@@ -27,6 +28,12 @@ direction components \code{dx}, \code{dy}, and \code{dz}. Used only when no dire
 is given as a parameter.}
 
 \item{data}{The data to be displayed in this layer.}
+
+\item{position}{Position adjustment, defaults to \code{"identity"}. Use
+\code{\link[=position_drape]{position_drape()}} to lay the lines over another layer's faces, such as
+a surface, as a transect. A draped line is the shadow of the line seen
+from the draping direction, so its point's coordinate along that axis
+matters only if the line also runs along it.}
 
 \item{...}{Other arguments passed on to \code{\link[ggplot2:layer]{layer()}}, such as aesthetics like
 \code{colour}, \code{linewidth}, \code{linetype}, and \code{alpha}.}
@@ -104,5 +111,12 @@ ggplot() +
   geom_refline_3d(x = 0.5, y = 0.5, z = 0, dx = 1, dy = 1, dz = -2,
                   linewidth = 1) +
   lims(x = c(-1, 1), y = c(-1, 1)) + zlim(-1, 1) +
+  coord_3d()
+
+# Transects draped over terrain
+ggplot(mountain, aes(x, y, z)) +
+  geom_surface_3d(fill = "grey85", colour = NA) +
+  geom_refline_3d(y = c(0.3, 0.6), dx = 1, colour = "firebrick",
+                  linewidth = 1, position = position_drape()) +
   coord_3d()
 }

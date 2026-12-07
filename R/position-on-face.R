@@ -300,3 +300,34 @@ PositionOnFace <- ggproto("PositionOnFace", Position,
                                 }
                           }
 )
+
+
+#' Let 2D layers placed in 3D drop an inherited `z`
+#'
+#' A plot's `z` mapping is for its 3D layers, but 2D layers placed on a face
+#' with `position_on_face(axes = )` or draped with `position_drape()` inherit
+#' it too. Their 2D stats (e.g. `stat_density_2d()`) drop it, which ggplot2
+#' warns about, so `z` is added to the aesthetics their stats may drop. The
+#' plot's layers are updated in place; doing so again changes nothing.
+#'
+#' @param plot The plot being built, or `NULL`.
+#' @return `NULL`, invisibly.
+#' @keywords internal
+#' @noRd
+allow_dropped_z <- function(plot) {
+      if (is.null(plot)) return(invisible())
+      for (layer in plot$layers) {
+            pos <- layer$position
+            placed <- (inherits(pos, "PositionOnFace") && !is.null(pos$axes)) || inherits(pos, "PositionDrape")
+            if (!placed || "z" %in% layer$stat$dropped_aes) next
+            layer$stat <- stat_dropping_z(layer$stat)
+      }
+      invisible()
+}
+
+# A child of a stat that may drop z. Made in a function of its own, since
+# ggproto() finds its parent lazily, from the expression it was given.
+stat_dropping_z <- function(stat) {
+      force(stat)
+      ggproto(NULL, stat, dropped_aes = c(stat$dropped_aes, "z"))
+}

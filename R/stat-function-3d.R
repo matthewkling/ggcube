@@ -166,7 +166,7 @@ stat_function_3d <- function(mapping = NULL, data = ensure_nonempty_data,
 
       layer(
             data = data,
-            mapping = unmap_set_defaults(mapping, StatFunction3D, list(...)),
+            mapping = unmap_set_defaults(mapping, StatFunction3D, list(...), get_proto(geom, "geom", list(...))),
             stat = StatFunction3D,
             geom = get_proto(geom, "geom", list(...)),
             position = position,

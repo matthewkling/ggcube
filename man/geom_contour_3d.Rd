@@ -54,11 +54,12 @@ stat_contour_3d(
 \item{stat}{Statistical transformation. Defaults to \code{"surface_3d"}.}
 
 \item{position}{Position adjustment. By default, contour lines are draped
-over the plot's first surface layer, as by \code{\link[=position_drape]{position_drape()}}, or drawn at
-their levels if the plot has no surface layer; filled bands are drawn at
-their levels. Use \code{position_drape()} to choose the layer lines are draped
-onto, or to drape filled bands, \code{"identity"} to draw lines at their levels
-whether or not there's a surface, or \code{\link[=position_on_face]{position_on_face()}} to draw contours
+over the plot's first layer of polygons, such as a surface, as by
+\code{\link[=position_drape]{position_drape()}}, or drawn at their levels if the plot has no layer of
+polygons; filled bands are drawn at their levels. Use \code{position_drape()}
+to choose the layer lines are draped onto, or to drape filled bands,
+\code{"identity"} to draw lines at their levels whether or not there's a layer
+to drape them onto, or \code{\link[=position_on_face]{position_on_face()}} to draw contours
 on cube faces.}
 
 \item{...}{Other arguments passed to the layer.}
@@ -125,7 +126,7 @@ A \code{Layer} object that can be added to a ggplot.
 \description{
 Renders the contours of a surface, either as stacked horizontal bands
 (\code{filled = TRUE}), each a polygon placed at its z level, or as contour lines
-(\code{filled = FALSE}), draped over a surface layer.
+(\code{filled = FALSE}), draped over another layer, such as a surface.
 }
 \details{
 This geom takes a rectangular grid of points, like that produced by

@@ -196,6 +196,7 @@ test_that("reference lines validate their points and directions", {
       expect_error(geom_refline_3d(x = 1), "need a direction")
       expect_error(geom_refline_3d(dx = 0, dy = 0), "can't all be zero")
       expect_error(geom_refline_3d(dx = NA), "`dx` must contain only finite")
+      expect_error(geom_refline_3d(dx = 1, position = position_on_face("zmin")), "`position` must be")
       expect_error(geom_refline_3d(x = NA, dx = 1), "`x` must contain only finite")
       expect_error(geom_refline_3d(x = 1:2, dx = 1:3), "length 1 or a common length")
       expect_error(geom_refline_3d(aes(dx = u), data = data.frame(u = 1), x = 1:2),

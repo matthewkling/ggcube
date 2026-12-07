@@ -26,6 +26,7 @@ test_that("position_drape() checks its arguments", {
       expect_error(position_drape(onto = 1.5), "onto")
       expect_error(position_drape(from = "top"), "from")
       expect_error(position_drape(light = 3), "light")
+      expect_error(position_drape(side = "up"), "side")
       d <- data.frame(x = 1:2, y = 1:2)
       expect_error(ggplot_build(plane_plot() + geom_path(data = d, aes(x, y), position = position_drape(onto = 5)) +
                                       coord_3d()), "only 2 layers")
@@ -130,21 +131,41 @@ test_that("draped polygons are lit as their faces, unless the light is turned of
       expect_equal(fills("none"), "#4080C0")
 })
 
-test_that("draping onto a layer by number uses its faces, and a plot with no surface warns", {
+test_that("layers drape onto the first layer of polygons by default, or onto one chosen by number", {
       d <- expand.grid(x = 1:2, y = 1:2)
       d$z <- c(1, 2, 3, 4)
       pts <- data.frame(x = c(1, 2), y = c(1, 2))
       cols <- ggplot(d, aes(x, y, z)) + geom_col_3d()
-      rows <- drawn_rows(cols + geom_point(data = pts, aes(x, y), inherit.aes = FALSE,
-                                           position = position_drape(onto = 1)))
-      pt <- rows[rows$.prim %in% "point", ]
-      # Points land on the column tops
       lim <- ggplot_build(cols + coord_3d())$layout$panel_params[[1]]$scale_info$z$limits
-      expect_equal(sort(pt$.z3d), (c(1, 4) - lim[1]) / diff(lim) - 0.5)
-      # Columns aren't surfaces, so with the default nothing is draped
-      expect_warning(drawn_rows(cols + geom_point(data = pts, aes(x, y), inherit.aes = FALSE,
-                                                  position = position_drape())),
-                     "no surface layer")
+      on_tops <- (c(1, 4) - lim[1]) / diff(lim) - 0.5
+      for (pos in list(position_drape(onto = 1), position_drape())) {
+            rows <- drawn_rows(cols + geom_point(data = pts, aes(x, y), inherit.aes = FALSE, position = pos))
+            pt <- rows[rows$.prim %in% "point", ]
+            # Points land on the column tops
+            expect_equal(sort(pt$.z3d), on_tops)
+      }
+
+      # Surfaces aren't preferred: the first layer of polygons is used
+      flat <- data.frame(x = c(0.5, 2.5, 0.5, 2.5), y = c(0.5, 0.5, 2.5, 2.5), z = 0)
+      rows <- drawn_rows(cols + geom_surface_3d(data = flat) +
+                               geom_point(data = pts, aes(x, y), inherit.aes = FALSE, position = position_drape()))
+      expect_equal(sort(rows$.z3d[rows$.prim %in% "point"]), on_tops)
+
+      # Draped layers aren't draped onto: the path lies on the plane, not on
+      # the tile draped over it
+      tile <- data.frame(x = 2, y = 1.5)
+      trail <- data.frame(x = c(0.3, 3.7), y = c(0.4, 2.7))
+      rows <- drawn_rows(plane_plot() +
+                               geom_tile(aes(x, y), data = tile, width = 2, height = 2, position = position_drape()) +
+                               geom_path(aes(x, y), data = trail, position = position_drape()))
+      seg <- rows[rows$.prim %in% "segment", ]
+      expect_true(all(startsWith(seg$.host, "L1::")))
+
+      # With no layer of polygons, there's nothing to drape onto
+      expect_warning(drawn_rows(ggplot(d, aes(x, y, z)) + geom_point_3d() +
+                                      geom_point(data = pts, aes(x, y), inherit.aes = FALSE,
+                                                 position = position_drape())),
+                     "no layer of polygons")
 })
 
 test_that("draping works panel by panel in facets", {
@@ -384,4 +405,141 @@ test_that("draped labels from geom_label() are drawn in boxes, measured with the
 test_that("label box sizes convert from their units", {
       expect_equal(ggcube:::label_unit_pt(c(2, 1, 0.5, 1), c("pt", "mm", "lines", "char"), 10, 1.2),
                    c(2, 72.27 / 25.4, 6, 10))
+})
+
+test_that("reference lines drape as their shadows, wherever their point lies along the draping axis", {
+      raised <- ggplot() +
+            stat_function_3d(fun = function(x, y) 2 * x + 3 * y + 10, xlim = c(0, 4), ylim = c(0, 3), n = 5,
+                             fill = "grey80", light = "none")
+      # The line's point is at the default z = 0, below the surface
+      p <- raised + geom_refline_3d(y = 1, dx = 1, colour = "red", position = position_drape())
+      rows <- drawn_rows(p)
+      draped <- rows[!is.na(rows$.host), ]
+      host <- rows[is.na(rows$.host), ]
+      expect_gt(nrow(draped), 0)
+      expect_true(all(draped$.prim == "segment"))
+      expect_equal(draped$.z3d, unname(plane_through(host, draped)))
+      # Along y = 1, across the whole surface
+      expect_lt(diff(range(draped$.y3d)), 1e-9)
+      expect_equal(range(draped$.x3d), range(host$.x3d))
+
+      # A vertical line casts no shadow, quietly
+      p <- raised + geom_refline_3d(x = 1, y = 1, dz = 1, position = position_drape())
+      expect_no_warning(rows <- drawn_rows(p))
+      expect_true(all(is.na(rows$.host)))
+})
+
+test_that("layers position_drape() can't drape point to ones it can", {
+      d <- data.frame(x = c(1, 2), y = c(1, 2))
+      drape <- function(layer) ggplot_build(plane_plot() + layer + coord_3d())
+      expect_error(drape(geom_hline(yintercept = 1, position = position_drape())), "geom_refline_3d")
+      expect_error(drape(geom_area(aes(x, y), data = d, position = position_drape())), "geom_polygon")
+      expect_error(drape(geom_errorbar(aes(x, ymin = y, ymax = y + 1), data = d, position = position_drape())),
+                   "It drapes points")
+})
+
+test_that("2D layers not placed in 3D get a clear error", {
+      d <- data.frame(x = c(1, 2), y = c(1, 2))
+      expect_error(ggplotGrob(plane_plot() + geom_path(aes(x, y), data = d) + coord_3d()),
+                   "has no `z`")
+      expect_error(ggplotGrob(plane_plot() + geom_abline(slope = 1, intercept = 0) + coord_3d()),
+                   "geom_refline_3d")
+})
+
+test_that("3D solids drape as their footprints, their walls quietly casting no shadow", {
+      d <- data.frame(x = c(1, 3), y = c(1, 2), z = 30)
+      p <- plane_plot() + geom_col_3d(aes(x, y, z), data = d, width = 0.5, position = position_drape())
+      expect_no_warning(rows <- drawn_rows(p))
+      draped <- rows[!is.na(rows$.host), ]
+      expect_true(all(draped$.prim == "polygon"))
+      # The footprints span the columns' extent across the plane, in data
+      # units (the host spans x in [0, 4] and y in [0, 3])
+      host <- rows[is.na(rows$.host), ]
+      to_data <- function(v, h, hi) (v - min(h)) / diff(range(h)) * hi
+      cols <- layer_data(plane_plot() + geom_col_3d(aes(x, y, z), data = d, width = 0.5) + coord_3d(), 2)
+      expect_equal(range(to_data(draped$.x3d, host$.x3d, 4)), range(cols$x), tolerance = 1e-6)
+      expect_equal(range(to_data(draped$.y3d, host$.y3d, 3)), range(cols$y), tolerance = 1e-6)
+      segs <- data.frame(x = c(1, 1), y = c(1, 2), xend = c(1, 1), yend = c(1, 2), z = 0, zend = 5)
+      p <- plane_plot() + geom_segment_3d(aes(x, y, z, xend = xend, yend = yend, zend = zend), data = segs,
+                                          position = position_drape())
+      expect_no_warning(drawn_rows(p))
+})
+
+test_that("draped layers on the same faces are stacked in layer order, as in ggplot2", {
+      trail <- data.frame(x = c(0.3, 3.7), y = c(0.4, 2.7))
+      site <- data.frame(x = 2, y = (2 - 0.3) / 3.4 * 2.3 + 0.4, name = "site")
+      path <- geom_path(aes(x, y), data = trail, linewidth = 2, position = position_drape())
+      marker <- geom_point_3d(aes(x, y), data = site, flat = TRUE, size = 20, position = position_drape())
+      label <- geom_text(aes(x, y, label = name), data = site, size = 10, position = position_drape())
+      tile <- geom_tile(aes(x, y), data = site, width = 1, height = 1, fill = "orange", position = position_drape())
+
+      # On each face holding both, all of one layer is drawn before the other
+      under <- function(rows, lower, upper) {
+            rows$i <- seq_len(nrow(rows))
+            d <- rows[!is.na(rows$.host), ]
+            faces <- intersect(d$.host[d$.layer == lower], d$.host[d$.layer == upper])
+            expect_gt(length(faces), 0)
+            for (f in faces) {
+                  expect_lt(max(d$i[d$.host == f & d$.layer == lower]),
+                            min(d$i[d$.host == f & d$.layer == upper]))
+            }
+      }
+      # Lines no longer sit over later polygons, nor labels over later tiles
+      under(drawn_rows(plane_plot() + path + marker), 2, 3)
+      under(drawn_rows(plane_plot() + marker + path), 2, 3)
+      under(drawn_rows(plane_plot() + label + tile), 2, 3)
+      under(drawn_rows(plane_plot() + tile + label), 2, 3)
+})
+
+test_that("draped layers can show on only the top or bottom side of the faces", {
+      trail <- data.frame(x = c(0.3, 3.7), y = c(0.4, 2.7))
+      site <- data.frame(x = 2, y = 1.5, name = "site")
+      tile <- data.frame(x = 1, y = 1)
+      drape <- function(side, elevation) {
+            pos <- position_drape(side = side)
+            p <- plane_plot() +
+                  geom_path(aes(x, y), data = trail, position = pos) +
+                  geom_tile(aes(x, y), data = tile, width = 1, height = 1, position = pos) +
+                  geom_point_3d(aes(x, y), data = site, flat = TRUE, size = 10, position = pos) +
+                  geom_text(aes(x, y, label = name), data = site, position = pos)
+            rows <- ggcube:::validation_scene(p + coord_3d(direction = direction(30, elevation)))$panels[[1]]$rows
+            table(factor(rows$.prim[!is.na(rows$.host)], c("polygon", "segment", "text")))
+      }
+      shown <- function(n) all(n > 0)
+      hidden <- function(n) all(n == 0)
+      # The plane's top faces up (+z), so it's seen from above
+      expect_true(shown(drape("both", 80)))
+      expect_true(shown(drape("both", -80)))
+      expect_true(shown(drape("top", 80)))
+      expect_true(hidden(drape("top", -80)))
+      expect_true(hidden(drape("bottom", 80)))
+      expect_true(shown(drape("bottom", -80)))
+})
+
+test_that("ggcube layers keep their coordinates when draped sideways; ggplot2's 2D layers move to the other axes", {
+      # Draped along y onto the plane z = 2x + 3y, the point at x = 1, z = 5
+      # lands at y = 1
+      d <- data.frame(x = 1, h = 5)
+      at <- function(layer) {
+            rows <- drawn_rows(plane_plot() + layer)
+            unlist(rows[rows$.layer == 2, c(".x3d", ".y3d", ".z3d")])
+      }
+      truth <- at(geom_point_3d(aes(x, y, z), data = data.frame(x = 1, y = 1, z = 5)))
+      from_ymin <- position_drape(from = "ymin")
+      expect_equal(at(geom_point_3d(aes(x, z = h), data = d, position = from_ymin)), truth, tolerance = 1e-9)
+      expect_equal(at(geom_text_3d(aes(x, z = h, label = "a"), data = d, position = from_ymin)), truth,
+                   tolerance = 1e-9)
+      # Given, the coordinate along the draping axis is ignored
+      expect_equal(at(geom_point_3d(aes(x, y = 100, z = h), data = d, position = from_ymin)), truth,
+                   tolerance = 1e-9)
+      # ggplot2's 2D layers put their y on z, draped along y
+      expect_equal(at(geom_point(aes(x, y = h), data = d, position = from_ymin)), truth, tolerance = 1e-9)
+      # A ggcube layer needs both coordinates across the draping axis
+      expect_error(ggplot_build(plane_plot() + geom_point_3d(aes(x, y = h), data = d, position = from_ymin) +
+                                      coord_3d()), "missing aesthetics: z")
+      # Segments' ends too
+      segs <- data.frame(x = 0.5, h = 4, xend = 1.5, hend = 6)
+      rows <- drawn_rows(plane_plot() + geom_segment_3d(aes(x, z = h, xend = xend, zend = hend), data = segs,
+                                                        position = from_ymin))
+      expect_gt(sum(rows$.prim %in% "segment"), 0)
 })

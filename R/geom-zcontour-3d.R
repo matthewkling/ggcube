@@ -191,7 +191,7 @@ points_to_contours <- function(data,
 #'
 #' Renders the contours of a surface, either as stacked horizontal bands
 #' (`filled = TRUE`), each a polygon placed at its z level, or as contour lines
-#' (`filled = FALSE`), draped over a surface layer.
+#' (`filled = FALSE`), draped over another layer, such as a surface.
 #'
 #' This geom takes a rectangular grid of points, like that produced by
 #' [stat_surface_3d()] from gridded data, or by [stat_function_3d()],
@@ -205,11 +205,12 @@ points_to_contours <- function(data,
 #' @param stat Statistical transformation. Defaults to `"surface_3d"`.
 #' @param geom Geometry function used to display the data. Defaults to `"contour_3d"`.
 #' @param position Position adjustment. By default, contour lines are draped
-#'   over the plot's first surface layer, as by [position_drape()], or drawn at
-#'   their levels if the plot has no surface layer; filled bands are drawn at
-#'   their levels. Use `position_drape()` to choose the layer lines are draped
-#'   onto, or to drape filled bands, `"identity"` to draw lines at their levels
-#'   whether or not there's a surface, or [position_on_face()] to draw contours
+#'   over the plot's first layer of polygons, such as a surface, as by
+#'   [position_drape()], or drawn at their levels if the plot has no layer of
+#'   polygons; filled bands are drawn at their levels. Use `position_drape()`
+#'   to choose the layer lines are draped onto, or to drape filled bands,
+#'   `"identity"` to draw lines at their levels whether or not there's a layer
+#'   to drape them onto, or [position_on_face()] to draw contours
 #'   on cube faces.
 #' @param ... Other arguments passed to the layer.
 #' @param filled If `TRUE` (the default), draws filled contour bands; if
@@ -381,7 +382,7 @@ geom_contour_3d <- function(mapping = NULL, data = NULL,
 
       out <- layer(
             data = data,
-            mapping = unmap_set_defaults(mapping, stat, list(...)),
+            mapping = unmap_set_defaults(mapping, stat, list(...), if (filled) GeomContour3D else GeomContourLines3D),
             stat = stat,
             geom = if (filled) GeomContour3D else GeomContourLines3D,
             position = position %||% if (filled) "identity" else contour_position(),
@@ -417,7 +418,7 @@ stat_contour_3d <- function(mapping = NULL, data = NULL,
 
       layer(
             data = data,
-            mapping = unmap_set_defaults(mapping, StatSurface3D, list(...)),
+            mapping = unmap_set_defaults(mapping, StatSurface3D, list(...), geom),
             stat = StatSurface3D,
             geom = geom,
             position = position %||% if (identical(geom, GeomContourLines3D)) contour_position() else "identity",

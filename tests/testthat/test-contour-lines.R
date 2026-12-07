@@ -65,9 +65,9 @@ test_that("contour lines are draped over a surface by default, and drawn at thei
       expect_true(all(lengths(levels) == 1))
       expect_equal(unname(on$.z3d), as.vector(unlist(levels)[match(on$level, names(levels))]), tolerance = 1e-9)
 
-      # With position_drape() itself, there must be a surface
+      # With position_drape() itself, there must be a layer to drape onto
       expect_warning(ggplotGrob(ggplot(d, aes(x, y, z)) + lines(position = position_drape()) + coord_3d()),
-                     "no surface layer")
+                     "no layer of polygons")
 })
 
 test_that("draped contour lines are drawn over, and lit as, the faces they lie on", {
@@ -212,4 +212,21 @@ test_that("draped filled contours are separate bands between consecutive levels"
       host <- rows[is.na(rows$.host), ]
       host_area <- sum(vapply(split(host, host$group), function(r) abs(ggcube:::ring_area(r$.x3d, r$.y3d)), numeric(1)))
       expect_equal(sum(abs(area)), host_area, tolerance = 1e-6)
+})
+
+test_that("contour lines don't map fill, so they don't clash with another layer's fill scale", {
+      d <- grid_data(function(x, y) sin(x * 1.5) * cos(y * 1.5) * 2)
+      tiles <- data.frame(x = c(-1, 1), y = c(-1, 1), type = c("a", "b"))
+      p <- ggplot(d, aes(x, y, z)) + geom_surface_3d(fill = "grey") +
+            geom_tile(aes(x, y, fill = type), data = tiles, inherit.aes = FALSE, position = position_drape()) +
+            scale_fill_manual(values = c(a = "darkgreen", b = "khaki")) + coord_3d()
+      for (lines in list(geom_contour_3d(filled = FALSE), stat_contour_3d(filled = FALSE),
+                         stat_surface_3d(geom = "contour_3d", filled = FALSE))) {
+            built <- expect_no_error(ggplot_build(p + lines))
+            expect_false("fill" %in% names(layer_data(p + lines, 3)))
+      }
+      fun <- ggplot() + stat_function_3d(fun = function(x, y) x + y, geom = "contour_3d", filled = FALSE)
+      expect_false("fill" %in% names(layer_data(fun + coord_3d(), 1)))
+      # Bands still map fill to z
+      expect_true("fill" %in% names(layer_data(ggplot(d, aes(x, y, z)) + geom_contour_3d() + coord_3d(), 1)))
 })

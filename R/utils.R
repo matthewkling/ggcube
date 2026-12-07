@@ -326,26 +326,30 @@ sorted_groups <- function(group) {
       sort(unique(group), method = "radix", na.last = TRUE)
 }
 
-#' Drop a stat's default mappings for aesthetics set as constants
+#' Drop a stat's default mappings for aesthetics set as constants or not drawn
 #'
 #' ggplot2 applies a stat's default mappings (such as `fill = after_stat(z)`)
-#' even when the aesthetic is set as a constant, so the constant is drawn but
-#' a scale is still trained on the mapped values, and can clash with other
-#' layers' scales. This drops such a default, as `aes(fill = NULL)` would.
+#' even when the aesthetic is set as a constant, or when the layer's geom
+#' doesn't draw it (as contour lines don't draw `fill`), so a scale is still
+#' trained on the mapped values, and can clash with other layers' scales. This
+#' drops such a default, as `aes(fill = NULL)` would.
 #'
 #' @param mapping The layer's mapping, or `NULL`.
 #' @param stat The layer's stat.
 #' @param params The layer's parameters, including constant aesthetics.
+#' @param geom The layer's geom, if known.
 #' @return `mapping`, with mappings to `NULL` for aesthetics that `stat` maps
-#'   by default but that are set as constants and not mapped.
+#'   by default but that are set as constants or not drawn by `geom`, and not
+#'   mapped.
 #' @keywords internal
 #' @noRd
-unmap_set_defaults <- function(mapping, stat, params) {
-      if (!inherits(stat, "Stat") || !length(params)) return(mapping)
+unmap_set_defaults <- function(mapping, stat, params, geom = NULL) {
+      if (!inherits(stat, "Stat")) return(mapping)
       defaults <- stat$default_aes
       computed <- names(defaults)[vapply(defaults, function(a) is.call(rlang::quo_get_expr(rlang::as_quosure(a))),
                                          logical(1))]
       set <- intersect(computed, standardise_aes_names(names(params)))
+      if (inherits(geom, "Geom")) set <- union(set, setdiff(computed, geom$aesthetics()))
       set <- setdiff(set, names(mapping))
       if (!length(set)) return(mapping)
       mapping <- mapping %||% aes()
