@@ -73,7 +73,10 @@ stat_text_3d(
 
 \item{data}{A data frame containing the variables to plot.}
 
-\item{position}{Position adjustment. Defaults to \code{"identity"}.}
+\item{position}{Position adjustment, defaults to \code{"identity"}. Use
+\code{\link[=position_on_face]{position_on_face()}} to place the layer on faces of the panel, or
+(billboard method only) \code{\link[=position_drape]{position_drape()}} to lay it over another
+layer's faces, such as a surface.}
 
 \item{...}{Other arguments passed to the layer.}
 
@@ -309,6 +312,7 @@ ggplot(df, aes(x, y, z, label = label, fill = factor(x))) +
 
 }
 \seealso{
-\code{\link[=camera_facing]{camera_facing()}} for camera-facing specifications, \code{\link[=text_outlines]{text_outlines()}}
-for text-to-polygon conversion
+\code{\link[=geom_label_3d]{geom_label_3d()}} for labels in boxes, \code{\link[=camera_facing]{camera_facing()}} for
+camera-facing specifications, \code{\link[=text_outlines]{text_outlines()}} for text-to-polygon
+conversion
 }

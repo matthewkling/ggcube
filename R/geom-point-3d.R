@@ -282,10 +282,11 @@ check_flat <- function(flat, position, call = rlang::caller_env()) {
             rlang::abort("`flat` must be `TRUE` or `FALSE`.", call = call)
       }
       if (!flat) return(invisible())
+      if (inherits(position, "PositionDrape")) return(invisible())
       faces <- if (inherits(position, "PositionOnFace")) setdiff(position$faces, "3D") else character()
       if (length(faces) == 0) {
-            rlang::abort(c("`flat = TRUE` draws markers lying flat on a face of the panel, so it needs a face.",
-                           i = "Place the points on one or more faces with `position = position_on_face()`, e.g. `position_on_face(\"zmin\")`."),
+            rlang::abort(c("`flat = TRUE` draws markers lying flat on a face of the panel or of another layer, so it needs a face.",
+                           i = "Place the points on one or more faces of the panel with `position = position_on_face()`, e.g. `position_on_face(\"zmin\")`, or on another layer's faces with `position = position_drape()`."),
                          call = call)
       }
       invisible()
@@ -435,8 +436,10 @@ generate_point_elements <- function(data, raw_points,
 #' @param data The data to be displayed in this layer.
 #' @param stat The statistical transformation to use on the data. Defaults to `"point_3d"`.
 #' @param geom The geometric object used to display the data. Defaults to `"point_3d"`.
-#' @param position Position adjustment, defaults to "identity". Use
-#'   [position_on_face()] to place points on faces of the panel.
+#' @param position Position adjustment, defaults to `"identity"`. Use
+#'   [position_on_face()] to place the layer on faces of the panel, or
+#'   [position_drape()] to lay it over another layer's faces, such as a
+#'   surface.
 #' @param ... Other arguments passed on to [ggplot2::layer()].
 #' @param na.rm If `FALSE`, missing values are removed with a warning.
 #' @param show.legend Logical indicating whether this layer should be included in legends.
@@ -448,7 +451,8 @@ generate_point_elements <- function(data, raw_points,
 #'   true perspective, outlines included, whatever `scale_depth` is. They can be open, solid, or filled circles, squares,
 #'   diamonds, or triangles (shapes 0, 1, 2, 5, 6, and 15 to 25). Points not
 #'   on a face (e.g. with `position_on_face(c("3D", "zmin"))`) are drawn as
-#'   usual. Default `FALSE`.
+#'   usual. Points draped onto another layer's faces by [position_drape()]
+#'   are drawn lying on those faces in the same way. Default `FALSE`.
 #' @inheritParams sort_params
 #' @inheritParams depth_params
 #' @inheritParams on_top_param
@@ -565,8 +569,8 @@ geom_point_3d <- function(mapping = NULL, data = NULL,
       check_flat(flat, position)
 
       out <- layer(
-            data = data, mapping = mapping, stat = get_proto(stat, "stat"), geom = GeomPoint3D,
-            position = position,  show.legend = show.legend, inherit.aes = inherit.aes,
+            data = data, mapping = mapping, stat = drape_proto(get_proto(stat, "stat"), position),
+            geom = GeomPoint3D, position = position,  show.legend = show.legend, inherit.aes = inherit.aes,
             params = list(
                   na.rm = na.rm,
                   scale_depth = scale_depth, on_top = on_top, flat = flat,

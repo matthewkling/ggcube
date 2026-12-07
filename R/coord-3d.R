@@ -890,6 +890,7 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                    # found for all of them beforehand (see compute_frame_fit());
                    # a fixed frame without one is left as framed.
                    draw_panel = function(self, panel, params, theme) {
+                         panel <- resolve_drapes(panel)
                          panel <- group_scene_layers(panel)
                          drawn <- ggproto_parent(CoordCartesian, self)$draw_panel(panel, params, theme)
                          if (isTRUE(params$frame_fixed) && is.null(params$fit_group) &&

@@ -47,7 +47,10 @@ for start coordinates and xend, yend, zend for end coordinates.}
 
 \item{stat}{The statistical transformation to use on the data. Defaults to \code{"segment_3d"}.}
 
-\item{position}{Position adjustment, defaults to "identity".}
+\item{position}{Position adjustment, defaults to \code{"identity"}. Use
+\code{\link[=position_on_face]{position_on_face()}} to place the layer on faces of the panel, or
+\code{\link[=position_drape]{position_drape()}} to lay it over another layer's faces, such as a
+surface.}
 
 \item{...}{Other arguments passed on to \code{\link[ggplot2:layer]{ggplot2::layer()}}.}
 

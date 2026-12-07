@@ -166,7 +166,7 @@ stat_function_3d <- function(mapping = NULL, data = ensure_nonempty_data,
 
       layer(
             data = data,
-            mapping = mapping,
+            mapping = unmap_set_defaults(mapping, StatFunction3D, list(...)),
             stat = StatFunction3D,
             geom = get_proto(geom, "geom", list(...)),
             position = position,
@@ -200,10 +200,11 @@ geom_function_3d <- function(mapping = NULL, data = ensure_nonempty_data,
                              show.legend = NA,
                              inherit.aes = TRUE) {
 
+      stat <- get_proto(stat, "stat")
       out <- layer(
             data = data,
-            mapping = mapping,
-            stat = get_proto(stat, "stat"),
+            mapping = unmap_set_defaults(mapping, stat, list(...)),
+            stat = stat,
             geom = GeomSurface3D,
             position = position,
             show.legend = show.legend,

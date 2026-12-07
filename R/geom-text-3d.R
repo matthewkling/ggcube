@@ -868,7 +868,7 @@ StatText3DBillboard <- ggproto("StatText3DBillboard", Stat,
 
                                      # Remove missing values if requested
                                      if (na.rm) {
-                                           data <- data[complete.cases(data[c("x", "y", "z", "label")]), ]
+                                           data <- data[complete.cases(data[intersect(c("x", "y", "z", "label"), names(data))]), ]
                                      }
 
                                      if (nrow(data) == 0) {
@@ -898,7 +898,7 @@ StatText3DBillboard <- ggproto("StatText3DBillboard", Stat,
                                      # Apply nudge
                                      data$x <- data$x + nudge_x
                                      data$y <- data$y + nudge_y
-                                     data$z <- data$z + nudge_z
+                                     if ("z" %in% names(data)) data$z <- data$z + nudge_z
 
                                      # Set defaults for text parameters if not in data
                                      if (!"size" %in% names(data)) data$size <- size
@@ -1041,7 +1041,10 @@ GeomText3DBillboard <- ggproto("GeomText3DBillboard", Geom,
 #'
 #' @param mapping Set of aesthetic mappings. See [ggplot2::aes()].
 #' @param data A data frame containing the variables to plot.
-#' @param position Position adjustment. Defaults to `"identity"`.
+#' @param position Position adjustment, defaults to `"identity"`. Use
+#'   [position_on_face()] to place the layer on faces of the panel, or
+#'   (billboard method only) [position_drape()] to lay it over another
+#'   layer's faces, such as a surface.
 #' @param ... Other arguments passed to the layer.
 #' @param method Rendering method: `"billboard"` (default) for flat camera-facing
 #'   text, or `"polygon"` for 3D-oriented filled text.
@@ -1143,8 +1146,9 @@ GeomText3DBillboard <- ggproto("GeomText3DBillboard", Geom,
 #'                size = 6, aspect_adjust = 2) +
 #'   coord_3d(scales = "fixed")
 #'
-#' @seealso [camera_facing()] for camera-facing specifications, [text_outlines()]
-#'   for text-to-polygon conversion
+#' @seealso [geom_label_3d()] for labels in boxes, [camera_facing()] for
+#'   camera-facing specifications, [text_outlines()] for text-to-polygon
+#'   conversion
 #' @export
 geom_text_3d <- function(mapping = NULL, data = NULL,
                          position = "identity",
@@ -1206,8 +1210,8 @@ geom_text_3d <- function(mapping = NULL, data = NULL,
             out <- layer(
                   data = data,
                   mapping = mapping,
-                  stat = StatText3DBillboard,
-                  geom = GeomText3DBillboard,
+                  stat = drape_proto(StatText3DBillboard, position),
+                  geom = drape_proto(GeomText3DBillboard, position),
                   position = position,
                   show.legend = show.legend,
                   inherit.aes = inherit.aes,
@@ -1330,8 +1334,8 @@ stat_text_3d <- function(mapping = NULL, data = NULL,
             layer(
                   data = data,
                   mapping = mapping,
-                  stat = StatText3DBillboard,
-                  geom = get_proto(geom, "geom"),
+                  stat = drape_proto(StatText3DBillboard, position),
+                  geom = drape_proto(get_proto(geom, "geom"), position),
                   position = position,
                   show.legend = show.legend,
                   inherit.aes = inherit.aes,

@@ -326,6 +326,33 @@ sorted_groups <- function(group) {
       sort(unique(group), method = "radix", na.last = TRUE)
 }
 
+#' Drop a stat's default mappings for aesthetics set as constants
+#'
+#' ggplot2 applies a stat's default mappings (such as `fill = after_stat(z)`)
+#' even when the aesthetic is set as a constant, so the constant is drawn but
+#' a scale is still trained on the mapped values, and can clash with other
+#' layers' scales. This drops such a default, as `aes(fill = NULL)` would.
+#'
+#' @param mapping The layer's mapping, or `NULL`.
+#' @param stat The layer's stat.
+#' @param params The layer's parameters, including constant aesthetics.
+#' @return `mapping`, with mappings to `NULL` for aesthetics that `stat` maps
+#'   by default but that are set as constants and not mapped.
+#' @keywords internal
+#' @noRd
+unmap_set_defaults <- function(mapping, stat, params) {
+      if (!inherits(stat, "Stat") || !length(params)) return(mapping)
+      defaults <- stat$default_aes
+      computed <- names(defaults)[vapply(defaults, function(a) is.call(rlang::quo_get_expr(rlang::as_quosure(a))),
+                                         logical(1))]
+      set <- intersect(computed, standardise_aes_names(names(params)))
+      set <- setdiff(set, names(mapping))
+      if (!length(set)) return(mapping)
+      mapping <- mapping %||% aes()
+      for (a in set) mapping[[a]] <- rlang::quo(NULL)
+      mapping
+}
+
 get_proto <- function(x, type = c("geom", "stat"), params = list()){
       if(inherits(x, "character") && grepl("_3d", x)) {
             cap <- function(s) paste0(toupper(substr(s, 1, 1)), substr(s, 2, nchar(s)))

@@ -140,3 +140,99 @@ test_that("layers whose columns differ in type are drawn together, each with its
       expect_true(any(ltys %in% c(1, "1", "solid")))
       expect_false(anyNA(ltys))
 })
+
+test_that("a scene's plain polygons, from all its layers, are drawn as one grob", {
+      plane_fun <- function(x, y) 2 * x + 3 * y
+      tiles <- data.frame(x = c(1, 3), y = c(1, 2), v = c("a", "b"))
+      p <- ggplot() +
+            stat_function_3d(fun = plane_fun, xlim = c(0, 4), ylim = c(0, 3), n = 5, light = "none",
+                             fill = "grey80", colour = "grey20") +
+            geom_tile(aes(x, y, fill = v), data = tiles, width = 1.5, height = 1.5,
+                      position = position_drape()) +
+            coord_3d()
+      scene <- find_grobs(drawn_grob(p), "ggcube_scene")[[1]]
+      expect_length(scene$children, 1)
+      poly <- scene$children[[1]]
+      expect_s3_class(poly, "polygon")
+
+      # The surface's faces keep their outlines; the tiles' pieces, cut by
+      # the faces' edges, are outlined by a hairline in their fill color
+      gp <- poly$gp
+      face <- gp$fill == "grey80"
+      expect_equal(sum(face), 16)
+      expect_true(all(gp$col[face] == "grey20"))
+      expect_gt(sum(!face), 2)
+      expect_equal(gp$col[!face], gp$fill[!face])
+      expect_true(all(gp$lwd[!face] == 0.5))
+      # Faces and the pieces on them interleave in drawing order
+      expect_gt(sum(diff(face) != 0), 2)
+})
+
+test_that("rows drawn as plain polygons exclude holes, outlined pieces, and other primitives", {
+      d <- data.frame(
+            x = 1:12, y = 1:12, fill = "red", colour = c(rep("black", 3), rep(NA, 3), rep("black", 3), rep(NA, 3)),
+            group = rep(1:4, each = 3), .prim = c(rep("polygon", 9), rep("point", 3)),
+            .cut_edge = c(FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE)
+      )
+      expect_equal(ggcube:::plain_polygon_rows(d), rep(c(TRUE, TRUE, FALSE, FALSE), each = 3))
+      d$.subgroup <- c(1, 1, 1, 1, 2, 2, rep(1, 6))
+      expect_equal(ggcube:::plain_polygon_rows(d), rep(c(TRUE, FALSE, FALSE, FALSE), each = 3))
+      expect_equal(ggcube:::as_line_type(c("1", "2", "dashed", "44")), c("solid", "dashed", "dashed", "44"))
+})
+
+test_that("thin outlines of split pieces are drawn as strips over their original edges", {
+      plane_fun <- function(x, y) 2 * x + 3 * y
+      tiles <- data.frame(x = c(1, 3), y = c(1, 2), v = c("a", "b"))
+      drape_tiles <- function(linewidth) {
+            ggplot() +
+                  stat_function_3d(fun = plane_fun, xlim = c(0, 4), ylim = c(0, 3), n = 5, light = "none",
+                                   fill = "grey80", colour = NA) +
+                  geom_tile(aes(x, y, fill = v), data = tiles, width = 1.5, height = 1.5, colour = "black",
+                            linewidth = linewidth, position = position_drape(light = "none")) +
+                  coord_3d()
+      }
+      p <- drape_tiles(0.2)
+      scene <- find_grobs(drawn_grob(p), "ggcube_scene")[[1]]
+      expect_length(scene$children, 1)
+      poly <- scene$children[[1]]
+      gp <- poly$gp
+      strip <- is.na(gp$col) & gp$fill == "black"
+      expect_gt(sum(strip), 4)
+      # Pieces themselves are not outlined in black
+      expect_false(any(gp$col %in% "black"))
+
+      expect_true(all(table(poly$id)[strip] == 4))
+      expect_false(any(strip & c(TRUE, gp$fill[-length(strip)] == "grey80")))
+
+      # Thick outlines keep their joins, drawn as lines
+      thick <- find_grobs(drawn_grob(drape_tiles(1)), "ggcube_scene")[[1]]
+      expect_gt(length(thick$children), 1)
+})
+
+test_that("outline strips run over a piece's original edges, as wide as its outline", {
+      # A unit square piece (in points, on a 100 x 200 point panel) whose
+      # bottom edge is a cut, drawn after an uncut triangle
+      panel_pt <- c(100, 200)
+      rows <- data.frame(x = c(0, 1, 0, 10, 20, 20, 10) / panel_pt[1],
+                         y = c(0, 0, 1, 10, 10, 20, 20) / panel_pt[2],
+                         group = c(1, 1, 1, 2, 2, 2, 2), fill = c(rep("grey", 3), rep("red", 4)),
+                         colour = "black", linewidth = 0.5, linetype = 1, alpha = NA,
+                         .cut_edge = c(FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE))
+      g <- ggcube:::plain_polygons_grob(list(a = rows), rep("a", 7), 1:7, panel_pt)
+      gp <- g$gp
+      # Triangle, square, then the square's three uncut edges
+      expect_equal(as.vector(table(g$id)), c(3, 4, 4, 4, 4))
+      expect_equal(gp$col, c("black", "red", NA, NA, NA))
+      expect_equal(gp$fill, c("grey", "red", "black", "black", "black"))
+      expect_equal(gp$lwd[2], 0.5)
+
+      xs <- split(as.numeric(g$x) * panel_pt[1], g$id)[3:5]
+      ys <- split(as.numeric(g$y) * panel_pt[2], g$id)[3:5]
+      half <- 0.5 * .pt * 72 / 96 / 2
+      # Right edge, top edge, left edge, each centered on it
+      expect_equal(range(xs[[1]]), 20 + c(-half, half))
+      expect_equal(range(ys[[1]]), c(10, 20))
+      expect_equal(range(ys[[2]]), 20 + c(-half, half))
+      expect_equal(range(xs[[2]]), c(10, 20))
+      expect_equal(range(xs[[3]]), 10 + c(-half, half))
+})

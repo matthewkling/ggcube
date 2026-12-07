@@ -35,8 +35,10 @@ their winding order.}
 
 \item{stat}{The statistical transformation to use on the data. Defaults to \code{"identity_3d"}.}
 
-\item{position}{Position adjustment, defaults to "identity". To collapse the result
-onto one 2D surface, use \code{position_on_face()}.}
+\item{position}{Position adjustment, defaults to \code{"identity"}. Use
+\code{\link[=position_on_face]{position_on_face()}} to place the layer on faces of the panel, or
+\code{\link[=position_drape]{position_drape()}} to lay it over another layer's faces, such as a
+surface.}
 
 \item{...}{Other arguments passed on to the layer function (typically GeomPolygon3D), such as
 aesthetics like \code{colour}, \code{fill}, \code{linewidth}, etc. Unless \code{colour} is mapped or set,

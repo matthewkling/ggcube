@@ -216,7 +216,9 @@ shade_drawn_legend <- function(grob, params) {
 #'
 #' A guide for an aesthetic is shaded if the aesthetic is mapped by a lit
 #' polygon layer whose lighting targets it: `fill`, or `colour` for border
-#' colors. Points and lines aren't lit, so their guides aren't shaded.
+#' colors. Polygon layers include tiles and polygons draped by
+#' `position_drape()`, lit by its `light` unless their geom has its own.
+#' Points and lines aren't lit, so their guides aren't shaded.
 #'
 #' @param plot A ggplot object.
 #' @param aesthetic `"fill"` or `"colour"`.
@@ -233,13 +235,17 @@ aesthetic_light <- function(plot, aesthetic, plot_light = waiver()) {
 
       for (layer in plot$layers) {
             geom <- layer$geom
-            if (!inherits(geom, c("GeomPolygon3D", "GeomPlane3D"))) next
+            draped <- inherits(layer$position, "PositionDrape") &&
+                  isTRUE(drape_kind(geom) %in% c("rect", "polygon"))
+            if (!draped && !inherits(geom, c("GeomPolygon3D", "GeomPlane3D"))) next
             if (!layer_maps_aesthetic(layer, aesthetic)) next
 
             layer_light <- layer$stat_params$light %||% layer$geom_params$light
+            if (draped && !layer_takes_light(layer)) layer_light <- layer$position$light
             light <- if (is.null(layer_light)) plot_light else layer_light
             if (identical(light, "none") || !inherits(light, "light")) next
-            if (is.null(layer_light) && is_default_light(light) && isFALSE(geom$lit_by_default)) next
+            # Geoms unlit by default are lit like other draped polygons when draped
+            if (!draped && is.null(layer_light) && is_default_light(light) && isFALSE(geom$lit_by_default)) next
             if (light$shade %in% targets) return(light)
       }
       NULL

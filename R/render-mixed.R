@@ -324,6 +324,9 @@ render_polygons <- function(data, rule = "evenodd") {
 render_cut_polygons <- function(data, rule = "evenodd") {
       cut_flag <- !is.na(data$.cut_edge) & data$.cut_edge
       data$.cut_edge <- NULL
+      # Pieces are drawn from these columns alone
+      slim <- new_data_frame(lapply(data[intersect(c("x", "y", "group", "fill", "colour", "alpha", "linewidth",
+                                                       "linetype", ".host"), names(data))], identity), nrow(data))
 
       grp <- data$group
       ugrp <- unique(grp)
@@ -337,16 +340,211 @@ render_cut_polygons <- function(data, rule = "evenodd") {
       for (r in unique(run_id)) {
             rows <- which(row_run == r)
             if (!grp_has_cut[which(run_id == r)[1]]) {
-                  grobs <- c(grobs, list(render_polygons(data[rows, , drop = FALSE], rule)))
+                  grobs[[length(grobs) + 1]] <- render_polygons(data[rows, , drop = FALSE], rule)
                   next
             }
-            for (g in ugrp[run_id == r]) {
-                  gi <- rows[grp[rows] == g]
-                  grobs <- c(grobs, list(cut_polygon_grob(data[gi, , drop = FALSE],
-                                                          cut_flag[gi])))
+            # Pieces on one face with no outlines are drawn together: they
+            # don't overlap, and their hairlines run along the face's edges
+            run_groups <- ugrp[run_id == r]
+            at <- match(run_groups, grp)
+            key <- if (".host" %in% names(data)) data$.host[at] else rep(NA, length(run_groups))
+            plain <- is.na(data$colour[at])
+            same <- plain[-1] & plain[-length(plain)] & !is.na(key[-1]) & !is.na(key[-length(key)]) &
+                  key[-1] == key[-length(key)]
+            batch <- cumsum(c(TRUE, !same))
+            row_batch <- batch[match(grp[rows], run_groups)]
+            for (gi in split(rows, row_batch)) {
+                  d <- slice_rows(slim, gi)
+                  grobs[[length(grobs) + 1]] <- if (d$group[1] != d$group[nrow(d)]) {
+                        cut_polygon_batch_grob(d, cut_flag[gi])
+                  } else {
+                        cut_polygon_grob(d, cut_flag[gi])
+                  }
             }
       }
       do.call(grid::grobTree, grobs)
+}
+
+
+#' Rows that can be drawn as plain polygons
+#'
+#' Polygons without holes (one ring per group), filled with colors rather
+#' than patterns. Pieces of split polygons qualify if they have no outline,
+#' or a thin, solid one: their outlines run along their original edges
+#' only, and are drawn as thin strips (see `plain_polygons_grob()`).
+#'
+#' @param data A layer's styled rows.
+#' @return Logical vector, one element per row.
+#' @keywords internal
+#' @noRd
+plain_polygon_rows <- function(data) {
+      n <- nrow(data)
+      if (!".prim" %in% names(data)) data$.prim <- rep("polygon", n)
+      ok <- data$.prim == "polygon"
+      if (!is.atomic(data$fill) || !all(c("x", "y", "group", "fill", "colour") %in% names(data))) {
+            return(rep(FALSE, n))
+      }
+      for (col in intersect(c("subgroup", ".subgroup"), names(data))) {
+            rings <- tapply(data[[col]], data$group, function(v) length(unique(v)))
+            ok <- ok & as.vector(rings)[match(data$group, names(rings))] <= 1
+      }
+      if (".cut_edge" %in% names(data)) {
+            cut <- !is.na(data$.cut_edge) & data$.cut_edge
+            lwd <- if ("linewidth" %in% names(data)) data$linewidth * .pt else rep(0.5 * .pt, n)
+            lty <- if ("linetype" %in% names(data)) as_line_type(as.character(data$linetype)) else rep("solid", n)
+            heavy <- !is.na(data$colour) & (is.na(lwd) | lwd * 72 / 96 > 1 | is.na(lty) | lty != "solid")
+            heavy_cut <- tapply(cut, data$group, any) & tapply(heavy, data$group, any)
+            ok <- ok & !as.vector(heavy_cut)[match(data$group, names(heavy_cut))]
+      }
+      ok & !is.na(ok)
+}
+
+
+#' Grob for plain polygons of one or more layers, in drawing order
+#'
+#' One polygon grob, each polygon with its own color, fill, line width, line
+#' type, and alpha. Pieces of split polygons are drawn without outlines;
+#' opaque ones get a hairline in their fill color all around, which hides
+#' the anti-aliasing seams between abutting pieces. A piece's outline is
+#' drawn along its original (uncut) edges only, as a strip of the outline's
+#' width over each edge, right after the piece.
+#'
+#' @param layer_rows Named list of layers' styled rows.
+#' @param layer The name of each drawn row's layer.
+#' @param at Each drawn row's index among its layer's rows.
+#' @param panel_pt The panel's width and height in points.
+#' @return A polygon grob.
+#' @keywords internal
+#' @noRd
+plain_polygons_grob <- function(layer_rows, layer, at, panel_pt) {
+      n <- length(at)
+      gather <- function(col, default) {
+            out <- rep(default, n)
+            for (l in unique(layer)) {
+                  sel <- layer == l
+                  v <- layer_rows[[l]][[col]]
+                  if (is.null(v)) next
+                  if (is.factor(v)) v <- as.character(v)
+                  out[sel] <- v[at[sel]]
+            }
+            out
+      }
+      x <- gather("x", NA_real_); y <- gather("y", NA_real_)
+      group <- gather("group", NA)
+      id <- cumsum(c(TRUE, layer[-1] != layer[-n] | group[-1] != group[-n]))
+      first <- c(TRUE, id[-1] != id[-n])
+
+      fill <- gather("fill", NA)[first]
+      colour <- gather("colour", NA)[first]
+      alpha <- gather("alpha", NA_real_)[first]
+      alpha[is.na(alpha)] <- 1
+      lwd <- gather("linewidth", 0.5)[first] * .pt
+      lty <- lapply(unique(layer), function(l) layer_rows[[l]]$linetype)
+      lty <- if (all(vapply(lty, function(v) is.null(v) || is.numeric(v), logical(1)))) {
+            gather("linetype", 1)
+      } else {
+            as_line_type(gather("linetype", "solid"))
+      }
+      lty <- lty[first]
+      lty[is.na(lty)] <- 1
+
+      cut_row <- gather(".cut_edge", FALSE)
+      cut_row <- !is.na(cut_row) & cut_row
+      cut <- rowsum(as.integer(cut_row), id, reorder = FALSE)[, 1] > 0
+      outline <- ifelse(cut, colour, NA)
+      outline_lwd <- lwd
+      seam <- cut & alpha >= 1 & !is.na(fill)
+      colour[cut] <- NA
+      colour[seam] <- fill[seam]
+      lwd[seam] <- 0.5
+
+      # Strips over the original edges of outlined pieces, each from a vertex
+      # to the next in its ring, in points, half the outline's width each side
+      nxt <- seq_len(n) + 1L
+      last <- c(id[-1] != id[-n], TRUE)
+      nxt[last] <- which(first)[id[last]]
+      e <- which(!is.na(outline[id]) & !cut_row)
+      xp <- x * panel_pt[1]; yp <- y * panel_pt[2]
+      dx <- xp[nxt[e]] - xp[e]; dy <- yp[nxt[e]] - yp[e]
+      len <- sqrt(dx^2 + dy^2)
+      e <- e[len > 0]; dx <- dx[len > 0]; dy <- dy[len > 0]; len <- len[len > 0]
+      half <- outline_lwd[id[e]] * 72 / 96 / 2
+      nx <- -dy / len * half; ny <- dx / len * half
+      if (length(e)) {
+            sx <- rbind(xp[e] + nx, xp[nxt[e]] + nx, xp[nxt[e]] - nx, xp[e] - nx) / panel_pt[1]
+            sy <- rbind(yp[e] + ny, yp[nxt[e]] + ny, yp[nxt[e]] - ny, yp[e] - ny) / panel_pt[2]
+            owner <- id[e]
+            # Each polygon, then its strips
+            key <- c(id * 2, rep(owner * 2 + 1, each = 4))
+            sub <- c(rep(0L, n), rep(seq_along(e), each = 4))
+            ord <- order(key, sub)
+            x <- c(x, as.vector(sx))[ord]; y <- c(y, as.vector(sy))[ord]
+            key <- key[ord]; sub <- sub[ord]
+            poly <- cumsum(c(TRUE, key[-1] != key[-length(key)] | sub[-1] != sub[-length(sub)]))
+            pfirst <- c(TRUE, poly[-1] != poly[-length(poly)])
+            pkey <- key[pfirst]
+            is_strip <- pkey %% 2 == 1
+            src <- pkey %/% 2
+            colour <- ifelse(is_strip, NA, colour[src])
+            fill <- ifelse(is_strip, outline[src], fill[src])
+            lwd <- lwd[src]; lty <- lty[src]; alpha <- alpha[src]
+            id <- poly
+      }
+
+      grid::polygonGrob(x = x, y = y, id = id, default.units = "npc",
+                        gp = grid::gpar(col = colour, fill = fill, lwd = lwd, lty = lty, alpha = alpha))
+}
+
+
+#' Line types as names or hex dash patterns
+#'
+#' Numeric line types are converted to their names, so they can be combined
+#' with character line types in one vector.
+#'
+#' @param x Line types, numbers or strings.
+#' @return Character vector.
+#' @keywords internal
+#' @noRd
+as_line_type <- function(x) {
+      names <- c("blank", "solid", "dashed", "dotted", "dotdash", "longdash", "twodash")
+      num <- suppressWarnings(as.integer(x))
+      is_num <- !is.na(num) & grepl("^[0-9]+$", x) & nchar(x) == 1
+      x[is_num] <- names[num[is_num] %% 7 + 1]
+      x
+}
+
+
+#' Grob for cut polygon pieces without outlines, drawn together
+#'
+#' The pieces' fills, in order, then hairlines in each opaque piece's fill
+#' colour along its cut edges, as `cut_polygon_grob()` draws one piece.
+#'
+#' @param d Rows of the pieces, each piece's rows contiguous.
+#' @param flag Whether each row's edge to the next is a cut edge.
+#' @return A grob.
+#' @keywords internal
+#' @noRd
+cut_polygon_batch_grob <- function(d, flag) {
+      id <- match(d$group, unique(d$group))
+      first <- !duplicated(id)
+      alpha <- d$alpha[first]
+      alpha[is.na(alpha)] <- 1
+      fill <- d$fill[first]
+      fills <- grid::polygonGrob(x = d$x, y = d$y, id = id, default.units = "npc",
+                                 gp = grid::gpar(col = NA, fill = fill, alpha = alpha))
+
+      # Cut edges of opaque pieces, each from a vertex to the next in its ring
+      n <- length(id)
+      nxt <- seq_len(n) + 1L
+      last <- c(id[-1] != id[-n], TRUE)
+      nxt[last] <- which(first)[id[last]]
+      opaque <- (alpha >= 1 & !is.na(fill))[id]
+      e <- which(flag & opaque)
+      if (!length(e)) return(fills)
+      hair <- grid::segmentsGrob(x0 = d$x[e], y0 = d$y[e], x1 = d$x[nxt[e]], y1 = d$y[nxt[e]],
+                                 default.units = "npc",
+                                 gp = grid::gpar(col = fill[id[e]], lwd = 0.5, lineend = "round"))
+      grid::grobTree(fills, hair)
 }
 
 
@@ -659,6 +857,75 @@ segment_arrow_ends <- function(start_rows, arrow) {
 }
 
 
+#' A label drawn in a box, as by `geom_label()`
+#'
+#' The box is the label's text box widened by its padding on every side,
+#' with rounded corners, placed by the label's justification and turned by
+#' its angle. The text sits inside it, inset by the padding: its lines are
+#' aligned by `hjust` within the box, and its last baseline is raised by the
+#' font's descent above the bottom padding, so descenders fit, as
+#' `ggplot2::geom_label()` places it.
+#'
+#' @param label One label row, with `.label_pad`, `.label_r` (and their
+#'   units), `.label_border`, `.label_text`, `fill`, `linewidth`, and
+#'   `linetype`.
+#' @param text The label's text grob, placed at its anchor.
+#' @param fontsize,alpha The label's font size in points and alpha.
+#' @return A gTree of the box and the text.
+#' @keywords internal
+#' @noRd
+label_box_grob <- function(label, text, fontsize, alpha) {
+      lineheight <- label$lineheight %||% 1.2
+      pad <- label_unit_pt(label$.label_pad, label$.label_pad_unit, fontsize, lineheight)
+      r <- label_unit_pt(label$.label_r, label$.label_r_unit, fontsize, lineheight)
+      hjust <- label$hjust %||% 0.5
+      angle <- (label$angle %||% 0) * pi / 180
+      family <- label$family %||% ""
+      face <- label$fontface %||% 1
+      corners <- text_box_offsets(label$label, fontsize, family, face, lineheight, hjust,
+                                  label$vjust %||% 0.5, label$angle %||% 0, pad)
+      cx <- corners[1, 1:4]; cy <- corners[1, 5:8]
+      w <- sqrt((cx[2] - cx[1])^2 + (cy[2] - cy[1])^2)
+      h <- sqrt((cx[3] - cx[2])^2 + (cy[3] - cy[2])^2)
+      ux <- c(cos(angle), sin(angle)); uy <- c(-sin(angle), cos(angle))
+      # Offsets from the anchor, in points, of a point in the box's own frame
+      place <- function(lx, ly) list(x = cx[1] + lx * ux[1] + ly * uy[1], y = cy[1] + lx * ux[2] + ly * uy[2])
+
+      # A rounded rectangle
+      r <- max(0, min(r, w / 2, h / 2))
+      arc <- function(x0, y0, from) {
+            t <- seq(from, from + pi / 2, length.out = 8)
+            cbind(x0 + r * cos(t), y0 + r * sin(t))
+      }
+      local <- rbind(arc(w - r, r, -pi / 2), arc(w - r, h - r, 0), arc(r, h - r, pi / 2), arc(r, r, pi))
+      outline <- place(local[, 1], local[, 2])
+      colour <- label$colour
+      border <- if (is.na(label$.label_border)) colour else label$.label_border
+      lwd <- (label$linewidth %||% 0.25) * .pt
+      box <- grid::polygonGrob(
+            x = grid::unit(label$x, "npc") + grid::unit(outline$x, "pt"),
+            y = grid::unit(label$y, "npc") + grid::unit(outline$y, "pt"),
+            gp = grid::gpar(fill = alpha(label$fill %||% "white", alpha),
+                            col = if (is.na(lwd) || lwd <= 0) NA else alpha(border, alpha),
+                            lwd = lwd, lty = label$linetype %||% 1)
+      )
+
+      # The text inside the padding: aligned by hjust across the inner width,
+      # with its last baseline the font's descent above the inner bottom
+      ff <- as_fontface(face)
+      font <- systemfonts::match_fonts(family, italic = ff %in% c("italic", "bold.italic"),
+                                       weight = if (ff %in% c("bold", "bold.italic")) "bold" else "normal")
+      descent <- abs(systemfonts::font_info(path = font$path[1], index = font$index[1],
+                                            size = fontsize, res = 72)$max_descend[1])
+      at <- place(pad + hjust * (w - 2 * pad), pad + descent)
+      text$x <- grid::unit(label$x, "npc") + grid::unit(at$x, "pt")
+      text$y <- grid::unit(label$y, "npc") + grid::unit(at$y, "pt")
+      text$vjust <- 0
+      if (!is.na(label$.label_text)) text$gp$col <- alpha(label$.label_text, alpha)
+      grid::grobTree(box, text)
+}
+
+
 #' Copy of an arrow specification with different ends
 #' @keywords internal
 #' @noRd
@@ -686,8 +953,9 @@ render_texts <- function(data) {
       fontsize <- labels$size * .pt
       alpha <- ifelse(is.na(labels$alpha), 1, labels$alpha)
 
+      boxed <- if (".label_box" %in% names(labels)) labels$.label_box %in% TRUE else rep(FALSE, nrow(labels))
       grobs <- lapply(seq_len(nrow(labels)), function(i) {
-            grid::textGrob(
+            text <- grid::textGrob(
                   label = labels$label[i],
                   x = labels$x[i],
                   y = labels$y[i],
@@ -703,6 +971,8 @@ render_texts <- function(data) {
                         lineheight = labels$lineheight[i] %||% 1.2
                   )
             )
+            if (!boxed[i]) return(text)
+            label_box_grob(slice_rows(labels, i), text, fontsize[i], alpha[i])
       })
 
       if (length(grobs) == 1) return(grobs[[1]])

@@ -103,6 +103,8 @@ ggplot(mtcars) +
 
 }
 \seealso{
-\code{\link[=coord_3d]{coord_3d()}} for 3D coordinate systems, \code{\link[ggplot2:stat_density_2d]{ggplot2::stat_density_2d()}} and other
-2D statistical transformations that can be projected onto faces.
+\code{\link[=position_drape]{position_drape()}} for laying layers over the faces of other
+layers, such as surfaces. \code{\link[=coord_3d]{coord_3d()}} for 3D coordinate systems,
+\code{\link[ggplot2:stat_density_2d]{ggplot2::stat_density_2d()}} and other 2D statistical transformations
+that can be projected onto faces.
 }

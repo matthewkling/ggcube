@@ -27,11 +27,13 @@
 #' @param prepare Optional function of the rows and the panel size in points
 #'   (`function(rows, panel_pt)`), applied before sorting, for geometry that
 #'   depends on the panel's size.
+#' @param host Name of the layer grob whose faces a draped layer lies on (the
+#'   faces named in its rows' `.host` column).
 #' @return A `ggcube_layer` gTree, or a null grob for empty layers.
 #' @keywords internal
 #' @noRd
 layer_scene_grob <- function(rows, panel_params, finish = identity, render = list(),
-                             on_top = FALSE, prepare = NULL) {
+                             on_top = FALSE, prepare = NULL, host = NULL) {
       if (is.null(rows) || nrow(rows) == 0) return(grid::nullGrob())
       check_on_top(on_top)
       zoom <- if (is.null(panel_params$fit_bounds)) 1 else
@@ -39,6 +41,7 @@ layer_scene_grob <- function(rows, panel_params, finish = identity, render = lis
       grid::gTree(rows = rows, finish = finish, render = render, on_top = on_top, prepare = prepare,
                   proj = panel_params$proj, plot_bounds = panel_params$plot_bounds,
                   ratios = panel_params$effective_ratios, zoom = zoom,
+                  host = host,
                   cache = new.env(parent = emptyenv()), cl = "ggcube_layer")
 }
 
@@ -113,7 +116,7 @@ makeContent.ggcube_scene <- function(x) {
 # carried through sorting by row reference
 .sort_columns <- c("x", "y", "z", "depth", "depth_scale", "depth_3d", "group", ".prim",
                    ".x3d", ".y3d", ".z3d", "point_type", "segment_id",
-                   ".subgroup", "subgroup", ".seg_first", ".seg_last")
+                   ".subgroup", "subgroup", ".seg_first", ".seg_last", ".host", ".cut_edge")
 
 #' Sort, style, and render the layers of a scene
 #'
@@ -146,7 +149,25 @@ scene_children <- function(layers, cache = NULL) {
                   sel <- as.character(rows$.layer) == l
                   at[sel] <- match(rows$.key[sel], own_rows[[l]]$.key)
             }
-            for (idx in split(seq_len(nrow(rows)), run)) {
+            # Consecutive runs of plain polygons, from any layers, are drawn
+            # as one grob
+            plain <- logical(nrow(rows))
+            for (l in names(own_rows)) {
+                  sel <- as.character(rows$.layer) == l
+                  plain[sel] <- plain_polygon_rows(own_rows[[l]])[at[sel]]
+            }
+            runs <- split(seq_len(nrow(rows)), run)
+            run_plain <- vapply(runs, function(idx) all(plain[idx]), logical(1))
+            stretch <- cumsum(c(TRUE, !(run_plain[-1] & run_plain[-length(run_plain)])))
+            for (s in unique(stretch)) {
+                  k <- which(stretch == s)
+                  if (run_plain[k[1]]) {
+                        idx <- unlist(runs[k], use.names = FALSE)
+                        grobs[[length(grobs) + 1]] <- plain_polygons_grob(own_rows, as.character(rows$.layer[idx]),
+                                                                          at[idx], panel_pt)
+                        next
+                  }
+                  idx <- runs[[k]]
                   l <- as.character(rows$.layer[idx[1]])
                   layer <- layers[[rows$.layer[idx[1]]]]
                   own <- slice_rows(own_rows[[l]], at[idx])
@@ -194,7 +215,9 @@ scene_rows <- function(layers, panel_pt = NULL) {
       })
 
       # Sort-relevant columns of every layer, with a reference back to the
-      # full row. Group names are made unique across layers.
+      # full row. Group names are made unique across layers, and draped
+      # layers' host faces are named as their host layer's groups are.
+      layer_names <- vapply(layers, function(l) l$name, character(1))
       frames <- lapply(seq_along(layers), function(i) {
             r <- layer_rows[[i]]
             f <- r[intersect(.sort_columns, names(r))]
@@ -203,6 +226,10 @@ scene_rows <- function(layers, panel_pt = NULL) {
             if (multi) {
                   f$group <- paste0("L", i, "::", f$group)
                   if (".prim" %in% names(f)) f$.prim <- as.character(f$.prim)
+            }
+            if (".host" %in% names(f)) {
+                  h <- match(layers[[i]]$host %||% NA_character_, layer_names)
+                  f$.host <- if (multi && !is.na(h)) paste0("L", h, "::", f$.host) else NA_character_
             }
             f
       })
@@ -239,11 +266,14 @@ scene_rows <- function(layers, panel_pt = NULL) {
       # Drawn extents of point markers and lines, then the order
       ext <- bind_rows(lapply(styled, function(d) {
             e <- drawn_extents(d)
-            data.frame(.key = d$.key, radius = e$radius, halfwidth = e$halfwidth)
+            box <- as.data.frame(e$box)
+            names(box) <- paste0(".box_", names(box))
+            cbind(data.frame(.key = d$.key, radius = e$radius, halfwidth = e$halfwidth), box)
       }))
       at <- match(split$.key, ext$.key)
       split$.radius_pt <- ext$radius[at]
       split$.halfwidth_pt <- ext$halfwidth[at]
+      for (col in grep("^\\.box_", names(ext), value = TRUE)) split[[col]] <- ext[[col]][at]
       top <- on_top[split$.layer]
       ordered <- if (any(top) && !all(top)) {
             bind_rows(list(order_by_depth(split[!top, , drop = FALSE], proj, plot_bounds, panel_pt),
@@ -300,11 +330,14 @@ bind_layer_rows <- function(frames) {
 #'
 #' Marker radii follow grid's plotting symbols (a circle's radius is 0.375
 #' times the font size), plus half the outline for filled shapes; line
-#' half-widths follow the line width.
+#' half-widths follow the line width. Labels are boxes around their anchors
+#' (see `text_box_offsets()`).
 #'
 #' @param rows Styled rows (as passed to `render_mixed_grobs()`).
 #' @return List with `radius` (points; 0 for non-points) and `halfwidth`
-#'   (segments; 0 otherwise), per row.
+#'   (segments; 0 otherwise), per row, and `box`, a matrix of the offsets of
+#'   each label's corners from its anchor (columns `x1`--`x4`, `y1`--`y4`;
+#'   `NA` for rows that aren't labels).
 #' @keywords internal
 #' @noRd
 drawn_extents <- function(rows) {
@@ -322,8 +355,118 @@ drawn_extents <- function(rows) {
       lwd_pt <- 72.27 / 96                                      # grid lwd unit in points
       fontsize <- ifelse(filled, (size + 0.5 * stroke) * .pt, size * .pt)
       radius <- 0.375 * fontsize + ifelse(filled, stroke * .pt * lwd_pt / 2, 0)
+      box <- matrix(NA_real_, n, 8, dimnames = list(NULL, c(paste0("x", 1:4), paste0("y", 1:4))))
+      text <- which(prim %in% "text")
+      if (length(text)) {
+            col <- function(name, default) {
+                  if (name %in% names(rows)) rows[[name]][text] else rep(default, length(text))
+            }
+            fontsize <- size[text] * .pt
+            lineheight <- col("lineheight", 1.2)
+            pad <- if (".label_box" %in% names(rows)) {
+                  ifelse(rows$.label_box[text] %in% TRUE,
+                         label_unit_pt(rows$.label_pad[text], rows$.label_pad_unit[text], fontsize, lineheight), 0)
+            } else 0
+            box[text, ] <- text_box_offsets(col("label", ""), fontsize, col("family", ""),
+                                            col("fontface", 1), lineheight, col("hjust", 0.5),
+                                            col("vjust", 0.5), col("angle", 0), pad)
+      }
       list(radius = ifelse(prim %in% "point", radius, 0),
-           halfwidth = ifelse(prim %in% "segment", lw * .pt * lwd_pt / 2, 0))
+           halfwidth = ifelse(prim %in% "segment", lw * .pt * lwd_pt / 2, 0),
+           box = box)
+}
+
+#' A label box's padding or corner radius in points
+#'
+#' @param value,unit Sizes and their grid units; `"lines"` and `"char"` are
+#'   relative to the label's font.
+#' @param fontsize,lineheight The labels' font sizes (points) and line
+#'   heights.
+#' @return Sizes in points.
+#' @keywords internal
+#' @noRd
+label_unit_pt <- function(value, unit, fontsize, lineheight) {
+      per <- c(pt = 1, points = 1, bigpts = 72.27 / 72, mm = 72.27 / 25.4, cm = 72.27 / 2.54,
+               inches = 72.27, `in` = 72.27, picas = 12)
+      out <- value * per[as.character(unit)]
+      fontsize <- rep_len(fontsize, length(value))
+      lineheight <- rep_len(lineheight, length(value))
+      unit <- rep_len(unit, length(value))
+      lines <- unit %in% "lines"
+      out[lines] <- value[lines] * fontsize[lines] * lineheight[lines]
+      chars <- unit %in% "char"
+      out[chars] <- value[chars] * fontsize[chars]
+      out[is.na(out)] <- 0
+      unname(out)
+}
+
+#' Corners of labels' boxes, as offsets from their anchors in points
+#'
+#' A label's box is as wide as its widest line, measured with its font, and
+#' as tall as its lines (one font size for the first, and `lineheight` font
+#' sizes for each further line). It's placed by the label's justification
+#' and turned by its angle, as grid draws text.
+#'
+#' @param label,fontsize,family,fontface,lineheight,hjust,vjust,angle Per
+#'   label: text, font size in points, font family and face (number or name),
+#'   line height, justification (numbers or names like `"left"`), and angle
+#'   in degrees.
+#' @param pad Padding around the text, in points, for labels drawn in boxes:
+#'   the box is the text's box widened by the padding on every side, and
+#'   placed by the label's justification.
+#' @return Matrix with a row per label: the x offsets of its corners (`x1`--
+#'   `x4`, in order around the box) then their y offsets (`y1`--`y4`).
+#' @keywords internal
+#' @noRd
+text_box_offsets <- function(label, fontsize, family, fontface, lineheight, hjust, vjust, angle, pad = 0) {
+      n <- length(label)
+      label <- as.character(label)
+      label[is.na(label)] <- ""
+      fontsize <- rep_len(fontsize, n); family <- rep_len(family, n); fontface <- rep_len(fontface, n)
+      lineheight <- rep_len(lineheight, n); hjust <- rep_len(hjust, n); vjust <- rep_len(vjust, n)
+      angle <- rep_len(angle, n)
+      num <- function(v, default) {
+            v <- suppressWarnings(as.numeric(v))
+            ifelse(is.finite(v), v, default)
+      }
+      just <- function(v) {
+            if (is.numeric(v)) return(ifelse(is.finite(v), v, 0.5))
+            out <- c(left = 0, bottom = 0, center = 0.5, middle = 0.5, right = 1, top = 1)[as.character(v)]
+            out <- ifelse(is.na(out), num(v, 0.5), out)
+            unname(out)
+      }
+      fontsize <- num(fontsize, 11)
+      lineheight <- num(lineheight, 1.2)
+      hjust <- just(hjust)
+      vjust <- just(vjust)
+      angle <- num(angle, 0) * pi / 180
+      family <- as.character(family)
+      family[is.na(family)] <- ""
+      face <- as_fontface(fontface)
+      bold <- face %in% c("bold", "bold.italic")
+      italic <- face %in% c("italic", "bold.italic")
+
+      # Widths of every line of every label, at a tenth of a point
+      lines <- strsplit(label, "\n")
+      lines[lengths(lines) == 0] <- list("")
+      each <- rep(seq_len(n), lengths(lines))
+      res <- 720
+      line_width <- systemfonts::string_width(unlist(lines), family = family[each], italic = italic[each],
+                                              weight = ifelse(bold[each], "bold", "normal"),
+                                              size = fontsize[each], res = res) * 72 / res
+      width <- as.numeric(tapply(line_width, factor(each, levels = seq_len(n)), max))
+      width[!is.finite(width)] <- 0
+      height <- fontsize * (1 + lineheight * (lengths(lines) - 1))
+      pad <- rep_len(pad, n)
+      width <- width + 2 * pad
+      height <- height + 2 * pad
+
+      # Corners in order around the box, justified and turned about the anchor
+      dx <- cbind(-hjust, 1 - hjust, 1 - hjust, -hjust) * width
+      dy <- cbind(-vjust, -vjust, 1 - vjust, 1 - vjust) * height
+      out <- cbind(dx * cos(angle) - dy * sin(angle), dx * sin(angle) + dy * cos(angle))
+      colnames(out) <- c(paste0("x", 1:4), paste0("y", 1:4))
+      out
 }
 
 

@@ -2,7 +2,9 @@
 //
 // Candidate pairs are those whose screen bounding boxes overlap (found by a
 // sweep over x), excluding pairs that can never constrain each other
-// (point/text with point/text, and pieces cut from the same polygon). Each
+// (points and labels whose drawn size isn't known, and pieces cut from the
+// same polygon). Screen extents include markers' radii, lines' widths, and
+// labels' boxes, where the panel size is known. Each
 // candidate is compared with a type-specific screen-space test; where a
 // polygon is involved and cube-space geometry is available, the sign of the
 // constraint is then settled exactly from 3D geometry where possible.
@@ -45,7 +47,13 @@ struct Group {
       double touch = 0;
       double radius = 0;      // marker radius (points), in points
       double halfwidth = 0;   // half line width (segments), in points
+      // A label's box: its corners on screen (npc), in order around it, and
+      // in cube space, on the plane facing the viewer through its anchor
+      std::vector<double> qx, qy;
+      std::vector<Vec3> card;
       int layer = 0;
+      int host = -1;          // key of the face a draped primitive lies on
+      int key = -1;           // key of this primitive as a host face
 };
 
 struct Eye {
@@ -70,6 +78,8 @@ struct Scene {
       // Panel size in points; when known, marker and line extents are used
       bool sized = false;
       double pw = 0, ph = 0;
+      // Group index of each host face key (the first group with the key)
+      std::vector<int> key_group;
 };
 
 // Distance in points between two screen (npc) points
@@ -89,6 +99,36 @@ inline double dist_to_segment_pt(const Scene& s, double px, double py,
       cx = x1 + t * (x2 - x1);
       cy = y1 + t * (y2 - y1);
       return std::hypot(qx - (ax + t * dx), qy - (ay + t * dy));
+}
+
+inline bool boxed(const Group& g) { return g.type == TEXT && g.qx.size() == 4; }
+
+// Screen extent of a group, including its marker, line width, or label box
+// where known
+void screen_extent(const Scene& s, const Group& g, double& x0, double& x1, double& y0, double& y1) {
+      x0 = g.xmin; x1 = g.xmax; y0 = g.ymin; y1 = g.ymax;
+      if (!s.sized) return;
+      if (boxed(g)) {
+            for (int c = 0; c < 4; c++) {
+                  x0 = std::min(x0, g.qx[c]); x1 = std::max(x1, g.qx[c]);
+                  y0 = std::min(y0, g.qy[c]); y1 = std::max(y1, g.qy[c]);
+            }
+            return;
+      }
+      double e = std::max(g.radius, g.halfwidth);
+      x0 -= e / s.pw; x1 += e / s.pw; y0 -= e / s.ph; y1 += e / s.ph;
+}
+
+// Whether a marker's disc overlaps a convex screen ring
+bool disc_overlaps_ring(const Scene& s, double px, double py, double radius,
+                        const double* x, const double* y, int n) {
+      if (point_in_polygon(px, py, x, y, n)) return true;
+      for (int k = 0; k < n; k++) {
+            int q = (k + 1) % n;
+            double cx, cy;
+            if (dist_to_segment_pt(s, px, py, x[k], y[k], x[q], y[q], cx, cy) < radius) return true;
+      }
+      return false;
 }
 
 // Least-squares plane depth = b0 + b1 x + b2 y over a group's vertices,
@@ -246,6 +286,26 @@ double compare_poly_poly(const Scene& s, const Group& i, const Group& j,
 
 double compare_poly_point(const Scene& s, const Group& poly, const Group& pt) {
       double px = s.x[pt.start], py = s.y[pt.start], pz = s.d[pt.start];
+      if (boxed(pt)) {
+            // A label overlaps the polygon where its box does. It faces the
+            // viewer at its anchor's depth, so it's compared with the polygon
+            // at its anchor if the polygon covers it, and otherwise where the
+            // two overlap.
+            double x0, x1, y0, y1;
+            screen_extent(s, pt, x0, x1, y0, y1);
+            if (x1 < poly.xmin || x0 > poly.xmax || y1 < poly.ymin || y0 > poly.ymax) return NA_DBL;
+            if (point_in_polygon(px, py, s.x + poly.start, s.y + poly.start, poly.n)) {
+                  return interpolate_z(s, poly, px, py) - pz;
+            }
+            std::vector<double> ox, oy;
+            clip_convex(s.x + poly.start, s.y + poly.start, poly.n, pt.qx.data(), pt.qy.data(), 4, ox, oy);
+            double area, gx, gy, cx, cy;
+            if (!ring_centroid(ox, oy, gx, gy, area)) return NA_DBL;
+            double ref = std::fabs(ring_area(pt.qx.data(), pt.qy.data(), 4));
+            if (std::fabs(area) <= 1e-9 * ref) return NA_DBL;
+            interior_point(ox, oy, gx, gy, cx, cy);
+            return interpolate_z(s, poly, cx, cy) - pz;
+      }
       if (s.sized && pt.radius > 0) {
             // The marker overlaps the polygon if its centre is inside it or
             // its disc reaches one of its edges
@@ -356,16 +416,29 @@ double compare_seg_seg(const Scene& s, const Group& i, const Group& j) {
       return zi - zj;
 }
 
+// Positive if the point (or label) is farther than the segment where they
+// overlap
 double compare_point_seg(const Scene& s, const Group& pt, const Group& seg) {
       double px = s.x[pt.start], py = s.y[pt.start], pz = s.d[pt.start];
       int r = seg.start;
+      if (boxed(pt)) {
+            // A line crossing a label's box is compared with it where it
+            // crosses
+            std::vector<double> vx, vy;
+            if (segment_inside_pieces(s.x[r], s.y[r], s.x[r + 1], s.y[r + 1],
+                                      pt.qx.data(), pt.qy.data(), 4, vx, vy) == 0) return NA_DBL;
+            double mx = 0, my = 0;
+            longest_piece_midpoint(vx, vy, mx, my);
+            double seg_z = interpolate_z_on_segment(s.x[r], s.y[r], s.d[r], s.x[r + 1], s.y[r + 1], s.d[r + 1], mx, my);
+            return pz - seg_z;
+      }
       if (s.sized) {
             // The marker overlaps the drawn line
             double cx, cy;
             double dd = dist_to_segment_pt(s, px, py, s.x[r], s.y[r], s.x[r + 1], s.y[r + 1], cx, cy);
             if (dd >= pt.radius + seg.halfwidth) return NA_DBL;
             double seg_z = interpolate_z_on_segment(s.x[r], s.y[r], s.d[r], s.x[r + 1], s.y[r + 1], s.d[r + 1], cx, cy);
-            return seg_z - pz;
+            return pz - seg_z;
       }
       if (px < seg.xmin || px > seg.xmax || py < seg.ymin || py > seg.ymax) return NA_DBL;
       double x1 = s.x[r], y1 = s.y[r], x2 = s.x[r + 1], y2 = s.y[r + 1];
@@ -377,14 +450,25 @@ double compare_point_seg(const Scene& s, const Group& pt, const Group& seg) {
             cx = x1 + t * dx; cy = y1 + t * dy;
       }
       double seg_z = interpolate_z_on_segment(x1, y1, s.d[r], x2, y2, s.d[r + 1], cx, cy);
-      return seg_z - pz;
+      return pz - seg_z;
 }
 
-// Overlapping markers: the farther is drawn first
+// Overlapping markers and labels: the farther is drawn first
 double compare_point_point(const Scene& s, const Group& i, const Group& j) {
-      if (!s.sized || i.radius <= 0 || j.radius <= 0) return NA_DBL;
-      double dd = dist_pt(s, s.x[i.start], s.y[i.start], s.x[j.start], s.y[j.start]);
-      if (dd >= i.radius + j.radius) return NA_DBL;
+      if (!s.sized) return NA_DBL;
+      bool overlap;
+      if (boxed(i) && boxed(j)) {
+            overlap = sat_overlap(i.qx.data(), i.qy.data(), 4, j.qx.data(), j.qy.data(), 4);
+      } else if (boxed(i) || boxed(j)) {
+            const Group& box = boxed(i) ? i : j;
+            const Group& pt = boxed(i) ? j : i;
+            if (pt.type != POINT || pt.radius <= 0) return NA_DBL;
+            overlap = disc_overlaps_ring(s, s.x[pt.start], s.y[pt.start], pt.radius, box.qx.data(), box.qy.data(), 4);
+      } else {
+            if (i.type != POINT || j.type != POINT || i.radius <= 0 || j.radius <= 0) return NA_DBL;
+            overlap = dist_pt(s, s.x[i.start], s.y[i.start], s.x[j.start], s.y[j.start]) < i.radius + j.radius;
+      }
+      if (!overlap) return NA_DBL;
       return s.d[i.start] - s.d[j.start];
 }
 
@@ -412,7 +496,7 @@ double compare_pair(const Scene& s, int ii, int jj, const double* given_xy,
             dlt = compare_point_seg(s, i, j);
       } else if (is_pointlike(tj) && ti == SEGMENT) {
             dlt = -compare_point_seg(s, j, i);
-      } else if (ti == POINT && tj == POINT) {
+      } else if (is_pointlike(ti) && is_pointlike(tj)) {
             dlt = compare_point_point(s, i, j);
       }
       if (!std::isnan(dlt) && std::fabs(dlt) < COPLANAR_TOL) {
@@ -453,14 +537,20 @@ int eye_side_of_plane(const Plane& pl, const Eye& eye) {
       return s > 0 ? 1 : -1;
 }
 
+// The points deciding which side of a plane a primitive is on: a label's
+// box, or a primitive's vertices
+inline const std::vector<Vec3>& side_points(const Group& g) {
+      return g.card.empty() ? g.pts : g.card;
+}
+
 int plane_side_order(const Group& gi, const Group& gj, const Eye& eye, double tol = 1e-6) {
       if (gi.plane.valid) {
-            int s = side_of_plane(gj.pts, gi.plane, tol, gj.touch);
+            int s = side_of_plane(side_points(gj), gi.plane, tol, gj.touch);
             int e = eye_side_of_plane(gi.plane, eye);
             if (s != 0 && e != 0) return s == e ? 1 : -1;
       }
       if (gj.plane.valid) {
-            int s = side_of_plane(gi.pts, gj.plane, tol, gi.touch);
+            int s = side_of_plane(side_points(gi), gj.plane, tol, gi.touch);
             int e = eye_side_of_plane(gj.plane, eye);
             if (s != 0 && e != 0) return s == e ? -1 : 1;
       }
@@ -602,9 +692,25 @@ int touching_order(const Scene& s, const Group& gi, const Group& gj, double tol 
       return i_poly ? 1 : -1;
 }
 
-// Full comparison of one pair. Returns false if deferred to R.
-bool resolve_pair(const Scene& s, int i, int j, const double* given_xy,
-                  double& strength, bool& locked) {
+// A draped marker or label overlapping a face that doesn't cover its anchor
+// on screen, so reaching over the face only by its size, is drawn over it:
+// it's hidden only where what it marks is hidden.
+int draped_marker_order(const Scene& s, const Group& gi, const Group& gj) {
+      bool i_poly = gi.type == POLYGON && is_pointlike(gj.type);
+      bool j_poly = gj.type == POLYGON && is_pointlike(gi.type);
+      if (!i_poly && !j_poly) return 0;
+      const Group& poly = i_poly ? gi : gj;
+      const Group& pt = i_poly ? gj : gi;
+      if (pt.host < 0 || pt.host == poly.key) return 0;
+      double px = s.x[pt.start], py = s.y[pt.start];
+      if (point_in_polygon(px, py, s.x + poly.start, s.y + poly.start, poly.n)) return 0;
+      return i_poly ? 1 : -1;
+}
+
+// Full comparison of one pair, before draped primitives are considered.
+// Returns false if deferred to R.
+bool resolve_pair_core(const Scene& s, int i, int j, const double* given_xy,
+                       double& strength, bool& locked) {
       bool deferred = false, has_xy = false;
       double xy[2];
       double dlt = compare_pair(s, i, j, given_xy, deferred, xy, has_xy);
@@ -619,6 +725,7 @@ bool resolve_pair(const Scene& s, int i, int j, const double* given_xy,
             // enter (e.g. a contour line at the edge of the next tile) overlaps
             // it only by its width, so it's drawn over it
             int touch = touching_order(s, gi, gj);
+            if (touch == 0) touch = draped_marker_order(s, gi, gj);
             if (touch != 0) {
                   strength = touch * std::max(std::fabs(dlt), COPLANAR_TOL);
                   locked = true;
@@ -651,6 +758,59 @@ bool resolve_pair(const Scene& s, int i, int j, const double* given_xy,
             }
       }
       return true;
+}
+
+// Full comparison of one pair. Returns false if deferred to R.
+//
+// A draped primitive is cut at the edges of the faces it lies on, so its
+// pieces end on the edges of neighboring faces, where the order found
+// against them is least reliable. Constraints between a draped primitive and
+// faces other than its own are given up before those between faces when
+// breaking cycles, since a misplaced piece of a line is a smaller flaw than a
+// misplaced face.
+bool resolve_pair(const Scene& s, int i, int j, const double* given_xy,
+                  double& strength, bool& locked) {
+      if (!resolve_pair_core(s, i, j, given_xy, strength, locked)) return false;
+      const Group& gi = s.g[i];
+      const Group& gj = s.g[j];
+      bool draped_i = gi.host >= 0 && gj.type == POLYGON && gi.host != gj.key;
+      bool draped_j = gj.host >= 0 && gi.type == POLYGON && gj.host != gi.key;
+      if ((draped_i || draped_j) && std::isfinite(strength)) locked = false;
+      return true;
+}
+
+// A label's box on screen, from its corners' offsets in points, and in cube
+// space, where the lines of sight through its corners meet the plane facing
+// the viewer through its anchor
+void set_box(const Scene& s, Group& g, const doubles& box_x, const doubles& box_y, int gi) {
+      std::vector<double> qx(4), qy(4);
+      for (int c = 0; c < 4; c++) {
+            double dx = box_x[4 * gi + c], dy = box_y[4 * gi + c];
+            if (!std::isfinite(dx) || !std::isfinite(dy)) return;
+            qx[c] = s.x[g.start] + dx / s.pw;
+            qy[c] = s.y[g.start] + dy / s.ph;
+      }
+      g.qx = qx;
+      g.qy = qy;
+      if (!g.has3d || !s.proj.valid || g.pts.empty()) return;
+      Vec3 a = g.pts[0];
+      // The viewing axis, as the line of sight of an orthographic view
+      Proj ortho = s.proj;
+      ortho.persp = false;
+      Vec3 o, axis;
+      screen_ray(ortho, s.x[g.start], s.y[g.start], o, axis);
+      double na = dot3_sum(axis, axis);
+      if (!(na > 0)) return;
+      std::vector<Vec3> card(4);
+      for (int c = 0; c < 4; c++) {
+            Vec3 d;
+            screen_ray(s.proj, qx[c], qy[c], o, d);
+            double den = dot3_sum(axis, d);
+            if (std::fabs(den) < 1e-12) return;
+            double t = dot3_sum(axis, sub3(a, o)) / den;
+            card[c] = {o.x + t * d.x, o.y + t * d.y, o.z + t * d.z};
+      }
+      g.card = card;
 }
 
 Scene build_scene(doubles x, doubles y, doubles d, doubles x3, doubles y3, doubles z3,
@@ -699,29 +859,45 @@ Scene build_scene(doubles x, doubles y, doubles d, doubles x3, doubles y3, doubl
             s.eye.persp = eye[0] != 0;
             s.eye.v = {eye[1], eye[2], eye[3]};
       }
-      // Optional marker extents, layers, and panel size
-      if (marks.size() > 0) {
-            doubles panel(marks["panel"]);
-            doubles radius(marks["radius"]);
-            doubles halfwidth(marks["halfwidth"]);
-            integers layer(marks["layer"]);
-            if (panel.size() == 2 && panel[0] > 0 && panel[1] > 0) {
-                  s.sized = true;
-                  s.pw = panel[0];
-                  s.ph = panel[1];
-            }
-            for (int gi = 0; gi < k; gi++) {
-                  if (radius.size() == k && !ISNAN(radius[gi])) s.g[gi].radius = radius[gi];
-                  if (halfwidth.size() == k && !ISNAN(halfwidth[gi])) s.g[gi].halfwidth = halfwidth[gi];
-                  if (layer.size() == k) s.g[gi].layer = layer[gi];
-            }
-      }
       if (proj.size() == 15) {
             s.proj.valid = true;
             s.proj.persp = proj[0] != 0;
             s.proj.dist = proj[1];
             for (int q = 0; q < 9; q++) s.proj.rot[q] = proj[2 + q];
             for (int q = 0; q < 4; q++) s.proj.pb[q] = proj[11 + q];
+      }
+      // Optional marker extents, label boxes, layers, and panel size
+      if (marks.size() > 0) {
+            doubles panel(marks["panel"]);
+            doubles radius(marks["radius"]);
+            doubles halfwidth(marks["halfwidth"]);
+            integers layer(marks["layer"]);
+            integers host(marks["host"]);
+            integers key(marks["key"]);
+            if (panel.size() == 2 && panel[0] > 0 && panel[1] > 0) {
+                  s.sized = true;
+                  s.pw = panel[0];
+                  s.ph = panel[1];
+            }
+            doubles box_x(marks["box_x"]);
+            doubles box_y(marks["box_y"]);
+            bool have_box = s.sized && box_x.size() == 4 * k && box_y.size() == 4 * k;
+            for (int gi = 0; gi < k; gi++) {
+                  if (have_box && s.g[gi].type == TEXT) set_box(s, s.g[gi], box_x, box_y, gi);
+                  if (radius.size() == k && !ISNAN(radius[gi])) s.g[gi].radius = radius[gi];
+                  if (halfwidth.size() == k && !ISNAN(halfwidth[gi])) s.g[gi].halfwidth = halfwidth[gi];
+                  if (layer.size() == k) s.g[gi].layer = layer[gi];
+                  if (host.size() == k) s.g[gi].host = host[gi];
+                  if (key.size() == k) s.g[gi].key = key[gi];
+            }
+            if (key.size() == k) {
+                  for (int gi = 0; gi < k; gi++) {
+                        int kk = s.g[gi].key;
+                        if (kk < 0) continue;
+                        if (kk >= (int) s.key_group.size()) s.key_group.resize(kk + 1, -1);
+                        if (s.key_group[kk] < 0) s.key_group[kk] = gi;
+                  }
+            }
       }
       return s;
 }
@@ -730,7 +906,9 @@ bool eligible(const Scene& s, int i, int j) {
       const Group& a = s.g[i];
       const Group& b = s.g[j];
       if (is_pointlike(a.type) && is_pointlike(b.type)) {
-            if (!(s.sized && a.type == POINT && b.type == POINT && a.radius > 0 && b.radius > 0)) return false;
+            // Markers and labels can overlap only where their sizes are known
+            auto sized = [](const Group& g) { return boxed(g) || (g.type == POINT && g.radius > 0); };
+            if (!(s.sized && sized(a) && sized(b))) return false;
       }
       if (a.cut_parent >= 0 && a.cut_parent == b.cut_parent) return false;
       return true;
@@ -746,15 +924,7 @@ static std::vector<std::pair<int, int>> candidate_pairs(const Scene& s) {
       int k = s.g.size();
       // Screen boxes, widened by marker and line extents when known
       std::vector<double> x0(k), x1(k), y0(k), y1(k);
-      for (int q = 0; q < k; q++) {
-            const Group& g = s.g[q];
-            double ex = 0, ey = 0;
-            if (s.sized) {
-                  double e = std::max(g.radius, g.halfwidth);
-                  ex = e / s.pw; ey = e / s.ph;
-            }
-            x0[q] = g.xmin - ex; x1[q] = g.xmax + ex; y0[q] = g.ymin - ey; y1[q] = g.ymax + ey;
-      }
+      for (int q = 0; q < k; q++) screen_extent(s, s.g[q], x0[q], x1[q], y0[q], y1[q]);
       std::vector<int> ord(k);
       std::iota(ord.begin(), ord.end(), 0);
       std::sort(ord.begin(), ord.end(), [&](int a, int b) {
@@ -789,6 +959,18 @@ list pw_constraints_cpp(doubles x, doubles y, doubles d, doubles x3, doubles y3,
       for (const auto& pr : cand) {
             double st;
             bool lk;
+            // A draped primitive is drawn over the face it lies on, as surely
+            // as a primitive lying on a polygon
+            const Group& a = s.g[pr.first];
+            const Group& b = s.g[pr.second];
+            if ((a.host >= 0 && a.host == b.key) || (b.host >= 0 && b.host == a.key)) {
+                  bool a_on_b = a.host >= 0 && a.host == b.key;
+                  from.push_back(a_on_b ? pr.second : pr.first);
+                  to.push_back(a_on_b ? pr.first : pr.second);
+                  strength.push_back(INFINITY);
+                  locked.push_back(TRUE);
+                  continue;
+            }
             if (!resolve_pair(s, pr.first, pr.second, nullptr, st, lk)) {
                   def_i.push_back(pr.first);
                   def_j.push_back(pr.second);

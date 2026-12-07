@@ -198,7 +198,7 @@ stat_surface_3d <- function(mapping = NULL, data = NULL,
 
       layer(
             data = data,
-            mapping = mapping,
+            mapping = unmap_set_defaults(mapping, StatSurface3D, list(...)),
             stat = StatSurface3D,
             geom = get_proto(geom, "geom", list(...)),
             position = position,
@@ -237,10 +237,11 @@ geom_surface_3d <- function(mapping = NULL, data = NULL,
                             inherit.aes = TRUE) {
       check_sort_method(sort_method, "geom_surface_3d")
 
+      stat <- get_proto(stat, "stat")
       out <- layer(
             data = data,
-            mapping = mapping,
-            stat = get_proto(stat, "stat"),
+            mapping = unmap_set_defaults(mapping, stat, list(...)),
+            stat = stat,
             geom = GeomSurface3D,
             position = position,
             show.legend = show.legend,

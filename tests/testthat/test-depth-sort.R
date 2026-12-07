@@ -593,3 +593,190 @@ test_that("constraints placing a segment on its polygon outlast others in cycles
       expect_true(any(pruned$from == 1 & pruned$to == 2))
       expect_false(any(pruned$from == 2 & pruned$to == 3))
 })
+
+
+# Draped primitives ----------------------------------------------------------
+
+test_that("a draped primitive is drawn over the face it lies on", {
+      # A segment just behind the plane (on the side away from the viewer)
+      # is drawn before it, unless it is draped onto it
+      pl <- ggcube:::polygon_plane(tilted_plane)
+      side_eye <- eye_side(pl, ggcube:::eye_in_cube_space(proj_p))
+      s <- rbind(c(-0.2, -0.1, 0.42 * -0.1), c(0.2, 0.1, 0.42 * 0.1))
+      s <- s - 0.02 * side_eye * matrix(pl$normal, 2, 3, byrow = TRUE)
+      p <- rbind(-0.1, 0.2, 0.42 * 0.2) - 0.02 * side_eye * pl$normal
+      d <- rbind(scene_rows(tilted_plane, "plane", "polygon", proj_p),
+                 scene_rows(s, "s", "segment", proj_p),
+                 scene_rows(matrix(p, 1), "p", "point", proj_p))
+      order_of <- function(d) {
+            res <- ggcube:::pw_render_order(d, "depth", proj_p, pb)
+            unique(res$data$group[order(res$render_order)])
+      }
+      expect_equal(order_of(d)[3], "plane")
+      d$.host <- ifelse(d$group == "plane", NA, "plane")
+      expect_equal(order_of(d)[1], "plane")
+})
+
+test_that("a draped marker reaching over a neighboring face only by its radius is drawn over it", {
+      # Q is the face the point lies on; R shares Q's near edge and falls
+      # away from it. Extended past that edge, R's plane passes in front of
+      # the point, so unless the point is draped onto Q, R would cover the
+      # part of its marker reaching over R.
+      q <- cbind(c(-0.2, 0.2, 0.2, -0.2), c(0, 0, 0.4, 0.4), 0)
+      r <- cbind(c(-0.2, 0.2, 0.2, -0.2), c(-0.4, -0.4, 0, 0), c(-0.1, -0.1, 0, 0))
+      pt <- matrix(c(0, 0.01, 0), 1)
+      d <- rbind(scene_rows(q, "Q", "polygon", proj_o), scene_rows(r, "R", "polygon", proj_o),
+                 scene_rows(pt, "P", "point", proj_o))
+      d$.radius_pt <- ifelse(d$group == "P", 8, 0)
+      drawn <- function(d) unique(ggcube:::order_by_depth(d, proj_o, pb, panel_pt = c(400, 400))$group)
+      expect_equal(drawn(d), c("Q", "P", "R"))
+      d$.host <- ifelse(d$group == "P", "Q", NA)
+      expect_equal(drawn(d), c("Q", "R", "P"))
+})
+
+
+# Labels -----------------------------------------------------------------------
+# Seen from straight above without perspective, cube x and y map to screen x
+# and y (one cube unit is half the panel, 200 points of a 400-point panel),
+# and higher z is nearer.
+
+proj_top <- list(pitch = 0, roll = 0, yaw = 0, persp = FALSE, dist = 2)
+
+# Rows of a label at a cube-space point, with a box `w` by `h` points placed
+# by `hjust` and `vjust` and turned by `angle` degrees
+label_rows <- function(p, group, w, h, hjust = 0.5, vjust = 0.5, angle = 0, proj = proj_top) {
+      d <- scene_rows(matrix(p, 1), group, "text", proj)
+      a <- angle * pi / 180
+      dx <- c(-hjust, 1 - hjust, 1 - hjust, -hjust) * w
+      dy <- c(-vjust, -vjust, 1 - vjust, 1 - vjust) * h
+      for (k in 1:4) {
+            d[[paste0(".box_x", k)]] <- dx[k] * cos(a) - dy[k] * sin(a)
+            d[[paste0(".box_y", k)]] <- dx[k] * sin(a) + dy[k] * cos(a)
+      }
+      d
+}
+
+# Rows of several primitives, with columns missing from some filled with NA
+rows_of <- function(...) ggcube:::bind_rows(list(...))
+
+# A square in cube space spanning `x` and `y`, with heights `z` at its corners
+square <- function(x, y, z) cbind(x[c(1, 2, 2, 1)], y[c(1, 1, 2, 2)], z)
+
+drawn_order <- function(d, proj = proj_top) {
+      d$.radius_pt <- ifelse(d$.prim == "point", 8, 0)
+      unique(ggcube:::order_by_depth(d, proj, pb, panel_pt = c(400, 400))$group)
+}
+no_boxes <- function(d) d[!grepl("^\\.box_", names(d))]
+
+test_that("a label is ordered against faces its box overlaps but its anchor doesn't", {
+      # The label's box runs right from its anchor. Face N, to the right of
+      # the anchor, slopes down away from it: its part under the label is
+      # nearer than the label, though on average it's farther. Face F, also
+      # to the right, is farther throughout.
+      lab <- label_rows(c(0, 0, 0), "L", w = 80, h = 20, hjust = 0)
+      n <- square(c(0.2, 0.6), c(-0.2, 0.2), c(0.4, -0.6, -0.6, 0.4))
+      f <- square(c(0.2, 0.6), c(-0.2, 0.2), -0.3)
+      d <- rows_of(scene_rows(n, "N", "polygon", proj_top), lab)
+      expect_equal(drawn_order(d), c("L", "N"))
+      # Seen as a point, the label isn't ordered against N, which is drawn
+      # by its average depth
+      expect_equal(drawn_order(no_boxes(d)), c("N", "L"))
+
+      d <- rows_of(lab, scene_rows(f, "F", "polygon", proj_top))
+      expect_equal(drawn_order(d), c("F", "L"))
+})
+
+test_that("a label's box is turned by its angle", {
+      # Face N, above the anchor, slopes down away from it, as in the test
+      # above. Turned a quarter turn, the box runs up from the anchor, over N.
+      n <- square(c(-0.2, 0.2), c(0.2, 0.6), c(0.4, 0.4, -0.6, -0.6))
+      d <- function(angle) {
+            rows_of(scene_rows(n, "N", "polygon", proj_top),
+                  label_rows(c(0, 0, 0), "L", w = 80, h = 20, hjust = 0, angle = angle))
+      }
+      expect_equal(drawn_order(d(0)), c("N", "L"))
+      expect_equal(drawn_order(d(90)), c("L", "N"))
+})
+
+test_that("labels are ordered against lines crossing their boxes, and markers and labels they overlap", {
+      lab <- label_rows(c(0, 0, 0), "L", w = 80, h = 20, hjust = 0)
+      # A line crossing the box, clear of the anchor
+      seg <- function(z) rbind(c(0.2, -0.3, z), c(0.2, 0.3, z))
+      expect_equal(drawn_order(rows_of(lab, scene_rows(seg(-0.2), "S", "segment", proj_top))), c("S", "L"))
+      expect_equal(drawn_order(rows_of(scene_rows(seg(0.2), "S", "segment", proj_top), lab)), c("L", "S"))
+
+      # A marker on the box, clear of the anchor
+      pt <- function(z) scene_rows(matrix(c(0.3, 0, z), 1), "P", "point", proj_top)
+      expect_equal(drawn_order(rows_of(lab, pt(-0.2))), c("P", "L"))
+      expect_equal(drawn_order(rows_of(pt(0.2), lab)), c("L", "P"))
+
+      # Overlapping labels, the farther first
+      other <- function(z) label_rows(c(0.3, 0.05, z), "M", w = 80, h = 20, hjust = 0)
+      expect_equal(drawn_order(rows_of(lab, other(-0.2))), c("M", "L"))
+      expect_equal(drawn_order(rows_of(other(0.2), lab)), c("L", "M"))
+})
+
+test_that("a draped label is drawn over faces that don't cover its anchor", {
+      # The label lies on face H. Face N, nearer, overlaps its box but not its
+      # anchor; face C, nearer, covers its anchor.
+      h <- square(c(-0.2, 0.2), c(-0.2, 0.2), 0)
+      n <- square(c(0.25, 0.6), c(-0.2, 0.2), 0.1)
+      c_ <- square(c(-0.1, 0.1), c(-0.1, 0.1), 0.1)
+      lab <- label_rows(c(0, 0, 0), "L", w = 120, h = 20, hjust = 0)
+      d <- rows_of(scene_rows(h, "H", "polygon", proj_top), scene_rows(n, "N", "polygon", proj_top), lab)
+      expect_equal(drawn_order(d)[3], "N")
+      d$.host <- ifelse(d$group == "L", "H", NA)
+      expect_equal(drawn_order(d)[3], "L")
+
+      d <- rows_of(scene_rows(h, "H", "polygon", proj_top), scene_rows(c_, "C", "polygon", proj_top), lab)
+      d$.host <- ifelse(d$group == "L", "H", NA)
+      expect_equal(drawn_order(d)[3], "C")
+})
+
+test_that("labels' boxes are measured from their fonts and placed by their justification and angle", {
+      size <- 12
+      w <- systemfonts::string_width("Ridge", size = size, res = 720) * 72 / 720
+      b <- ggcube:::text_box_offsets("Ridge", size, "", 1, 1.2, 0, 1, 0)
+      expect_equal(unname(b[1, ]), c(0, w, w, 0, -size, -size, 0, 0))
+      b <- ggcube:::text_box_offsets("Ridge", size, "", 1, 1.2, "right", "center", 90)
+      expect_equal(unname(b[1, ]), c(size / 2, size / 2, -size / 2, -size / 2, -w, 0, 0, -w), tolerance = 1e-12)
+
+      # Lines after the first add `lineheight` font sizes; the widest sets
+      # the width
+      wide <- systemfonts::string_width("Wide line", size = size, res = 720) * 72 / 720
+      b <- ggcube:::text_box_offsets("Wide line\nab", size, "", 1, 1.5, 0, 0, 0)
+      expect_equal(unname(b[1, ]), c(0, wide, wide, 0, 0, 0, size * 2.5, size * 2.5))
+      bold <- ggcube:::text_box_offsets("Ridge", size, "", "bold", 1.2, 0, 0, 0)
+      expect_gt(bold[1, "x2"], w)
+})
+
+test_that("markers and lines crossing them are drawn farther first", {
+      pt <- scene_rows(matrix(c(0, 0, 0), 1), "P", "point", proj_top)
+      seg <- function(z) scene_rows(rbind(c(-0.3, 0, z), c(0.3, 0, z)), "S", "segment", proj_top)
+      expect_equal(drawn_order(rows_of(pt, seg(-0.2))), c("S", "P"))
+      expect_equal(drawn_order(rows_of(seg(-0.2), pt)), c("S", "P"))
+      expect_equal(drawn_order(rows_of(pt, seg(0.2))), c("P", "S"))
+      expect_equal(drawn_order(rows_of(seg(0.2), pt)), c("P", "S"))
+})
+
+test_that("a draped primitive's constraints with faces other than its own give way first in cycles", {
+      # A segment draped on face H, crossing face N in front of it on screen
+      h <- square(c(-0.2, 0.2), c(-0.2, 0.2), 0)
+      n <- square(c(0.1, 0.5), c(-0.2, 0.2), 0.1)
+      s <- rbind(c(-0.1, 0, 0), c(0.15, 0, 0))
+      d <- rows_of(scene_rows(h, "H", "polygon", proj_top), scene_rows(n, "N", "polygon", proj_top),
+                   scene_rows(s, "S", "segment", proj_top))
+      edge <- function(d, a, b) {
+            scene <- ggcube:::pw_scene(d, "depth", proj_top, pb, c(400, 400))
+            e <- ggcube:::pw_constraints(scene)$edges
+            ia <- match(a, scene$groups); ib <- match(b, scene$groups)
+            e[(e$from == ia & e$to == ib) | (e$from == ib & e$to == ia), ]
+      }
+      expect_true(edge(d, "S", "N")$locked)
+      d$.host <- ifelse(d$group == "S", "H", NA)
+      sn <- edge(d, "S", "N")
+      expect_false(sn$locked)
+      expect_equal(sn$from, match("S", unique(d$group)))
+      expect_true(edge(d, "S", "H")$locked)
+      expect_true(edge(d, "H", "N")$locked)
+})

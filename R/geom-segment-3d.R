@@ -10,7 +10,10 @@
 #' @param data The data to be displayed in this layer.
 #' @param stat The statistical transformation to use on the data. Defaults to `"segment_3d"`.
 #' @param geom The geometric object used to display the data. Defaults to `"segment_3d"`.
-#' @param position Position adjustment, defaults to "identity".
+#' @param position Position adjustment, defaults to `"identity"`. Use
+#'   [position_on_face()] to place the layer on faces of the panel, or
+#'   [position_drape()] to lay it over another layer's faces, such as a
+#'   surface.
 #' @param ... Other arguments passed on to [ggplot2::layer()].
 #' @param na.rm If `FALSE`, missing values are removed with a warning.
 #' @param show.legend Logical indicating whether this layer should be included in legends.
@@ -79,7 +82,8 @@ geom_segment_3d <- function(mapping = NULL, data = NULL,
       check_on_top(on_top)
       check_arrow(arrow, arrow.fill)
 
-      out <- layer(data = data, mapping = mapping, stat = get_proto(stat, "stat"), geom = GeomSegment3D,
+      out <- layer(data = data, mapping = mapping, stat = drape_proto(get_proto(stat, "stat"), position),
+                   geom = drape_proto(GeomSegment3D, position),
                    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
                    params = list(
                          na.rm = na.rm,
@@ -105,7 +109,8 @@ stat_segment_3d <- function(mapping = NULL, data = NULL,
       check_sort_method(sort_method, "stat_segment_3d")
       check_arrow(arrow, arrow.fill)
 
-      layer(data = data, mapping = mapping, stat = StatSegment3D, geom = get_proto(geom, "geom"),
+      layer(data = data, mapping = mapping, stat = drape_proto(StatSegment3D, position),
+            geom = drape_proto(get_proto(geom, "geom"), position),
             position = position, show.legend = show.legend, inherit.aes = inherit.aes,
             params = list(
                   na.rm = na.rm,
@@ -130,7 +135,8 @@ StatSegment3D <- ggproto("StatSegment3D", Stat,
 
                                # Remove missing values if requested
                                if (na.rm) {
-                                     complete_cases <- complete.cases(data[c("x", "y", "z", "xend", "yend", "zend")])
+                                     complete_cases <- complete.cases(data[intersect(c("x", "y", "z", "xend", "yend", "zend"),
+                                                                                     names(data))])
                                      data <- data[complete_cases, ]
                                }
 
@@ -210,7 +216,6 @@ GeomSegment3D <- ggproto("GeomSegment3D", Geom,
                                start_data <- data.frame(
                                      x = data$x,
                                      y = data$y,
-                                     z = data$z,
                                      group = data$group,
                                      segment_id = seq_len(n_segments),
                                      point_type = "start",
@@ -220,7 +225,6 @@ GeomSegment3D <- ggproto("GeomSegment3D", Geom,
                                end_data <- data.frame(
                                      x = data$xend,
                                      y = data$yend,
-                                     z = data$zend,
                                      group = data$group,
                                      segment_id = seq_len(n_segments),
                                      point_type = "end",
@@ -233,6 +237,12 @@ GeomSegment3D <- ggproto("GeomSegment3D", Geom,
                                for (col_name in other_cols) {
                                      start_data[[col_name]] <- data[[col_name]]
                                      end_data[[col_name]] <- data[[col_name]]
+                               }
+
+                               # Draped segments can be 2D
+                               if ("z" %in% names(data)) {
+                                     start_data <- cbind(start_data[1:2], z = data$z, start_data[-(1:2)])
+                                     end_data <- cbind(end_data[1:2], z = data$zend, end_data[-(1:2)])
                                }
 
                                long_data <- rbind(start_data, end_data)

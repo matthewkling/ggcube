@@ -6,7 +6,7 @@ Changes to default behaviors, which alter the rendering of some plots relative t
 
 * All ggcube layers in a panel are now depth-sorted together, as one scene, so the geometry of one layer can pass in front of or behind that of another. Previously each layer was sorted on its own and drawn on top of the layers before it.
 * Depth sorting is now always pairwise, using a much faster engine rewritten in C++. The approximate `"painter"` and `"auto"` methods are gone, and the `sort_method` argument of layer functions is deprecated. Layers that used painter sorting by default, such as points, paths, segments, and large surfaces, are now drawn correctly where their elements overlap.
-* Point markers and lines are now ordered using their drawn size, so overlapping markers are drawn in the right order.
+* Point markers and lines are now ordered using their drawn size, so overlapping markers are drawn in the right order. Text labels are ordered using their drawn box, measured from their font, so they're ordered against everything they overlap rather than only what overlaps their anchor point. Markers and lines that cross are now drawn in the right order; the farther was drawn on top.
 * `geom_point_3d()`, `geom_segment_3d()`, `geom_path_3d()`, `geom_polygon_3d()`, `geom_text_3d()`, and the new geoms listed below gain an `on_top` argument, which draws the layer on top of the rest of the scene instead of depth-sorting it, e.g. to keep labels legible.
 
 ## Annotations
@@ -57,9 +57,13 @@ Changes to default behaviors, which alter the rendering of most lit plots relati
 * New `geom_isofunction_3d()` and `stat_isofunction_3d()` draw isosurfaces of a function of three variables, such as the implicit surface `f(x, y, z) = 0`.
 * These layers require the rmarchingcubes package. Their surfaces are cut cleanly at scale limits, and can be closed there with flat caps (`cap = TRUE`).
 
+## Draped layers
+
+* New `position_drape()` drapes 2D layers onto the faces of another layer: paths, points, text, polygons, and tiles from ggplot2 geoms such as `geom_path()`, `geom_point()`, `geom_text()`, `geom_tile()`, `geom_raster()`, and `geom_density_2d_filled()`, as well as ggcube's point, path, segment, polygon, and text layers, which can be draped as 2D layers without a `z`. Draped geometry follows the drawn faces exactly, tile by tile, is shaded with them, and is depth-sorted with them, so it's hidden where the surface hides it. Layers drape onto the plot's first surface layer by default, or onto any layer of polygons chosen with `onto`, such as columns or voxels, and from any side of the cube with `from`. Points from `geom_point_3d(flat = TRUE)` are drawn as markers lying on the faces. Draped markers and labels are drawn over faces that don't cover the spot they mark, so they're hidden only where that spot is. Labels from `geom_label()` are drawn in their boxes, and paths with arrows get arrowheads where they start or end on the faces. `position_drape(light)` sets the lighting of layers whose geom has no `light` argument of its own.
+
 ## Contour lines
 
-* `geom_contour_3d()` and `stat_contour_3d()` gain `filled = FALSE`, which draws contour lines lying on a surface instead of filled bands. Lines are cut from the same tiles that `geom_surface_3d()` draws from the same data and `grid`, so a contour line layer drapes over a surface layer. Lines are lit like the tiles they lie on, as if painted on the surface (use `light = "none"` for lines in their exact color; copies on cube faces aren't lit). Lines can also be copied onto the floor with `position_on_face(c("3D", "zmin"))`, and drawn from other surface stats with e.g. `stat_function_3d(geom = "contour_3d", filled = FALSE)`.
+* `geom_contour_3d()` and `stat_contour_3d()` gain `filled = FALSE`, which draws contour lines instead of filled bands. Lines are computed from the layer's grid, as ggplot2 contours a grid, and by default are draped over the plot's first surface layer with `position_drape()`, so they follow its faces, are depth-sorted with them, and are lit like them, as if painted on (use `light = "none"` for lines in their exact color). Without a surface layer they're drawn at their levels. Filled bands can be draped too, with `position = position_drape()`, coloring a surface by its levels. Contours can also be drawn from other surface stats, e.g. `stat_function_3d(geom = "contour_3d", filled = FALSE)`, and copied onto cube faces with `position_on_face()`.
 
 ## Scale limits
 
@@ -71,6 +75,7 @@ Changes to default behaviors, which alter the rendering of most lit plots relati
 
 ## Other changes
 
+* New `geom_label_3d()` draws text labels in boxes, as `ggplot2::geom_label()` does, facing the viewer and depth-sorted by their boxes. Labels can be draped onto surfaces with `position_drape()`.
 * `coord_3d()` now returns a coord, like ggplot2's coordinate functions, rather than a list containing one.
 * ggcube now requires ggplot2 4.0.0 or later, and systemfonts 1.2.0 or later.
 * ggcube no longer depends on dplyr, tidyr, purrr, stringr, or magrittr. Layer data computed by ggcube's stats (e.g. from `layer_data()`) are now plain data frames rather than tibbles.
@@ -93,6 +98,7 @@ Changes to default behaviors, which alter the rendering of most lit plots relati
 
 ## Bug fixes
 
+* Surface layers with a constant fill, such as `geom_surface_3d(fill = "grey85")`, no longer train a fill scale on z (or density) that's never drawn. It clashed with discrete fills in other layers.
 * With `coord_3d()` between two `+ light()`s, e.g. `p + light(A) + coord_3d() + light(B)`, the first light was used. The last one now is, as for any other repeated component, with the usual message that it replaces the first.
 * `geom_text_3d(method = "polygon")` now uses the `ratio`, `scales`, and view of the `coord` it's given, which were previously ignored. `camera_facing(coord = )` also accepts a plot's `$coordinates`.
 * Missing `z` values in gridded surface data now leave holes in `geom_surface_3d()` and in contour lines. Previously their rows were removed, so the remaining points were no longer recognized as a grid, and Delaunay triangles were drawn across the gap.

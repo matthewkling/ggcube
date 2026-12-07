@@ -363,12 +363,17 @@ animate_3d(p, yaw = c(0, 360), nframes = 72, fps = 8, width = 700, cores = 8)
 
 ![](https://raw.githubusercontent.com/matthewkling/ggcube/main/man/figures/README-anim-1.gif)
 
-## Face projection
+## Mixing 2D and 3D
 
-3D and 2D layers can be mixed by using `position_on_face()` to project
-data onto 2D cube faces. We saw this in the `geom_path_3d()` example
-above, but here’s another example that mixes different geoms, including
-natively-2D layers like `ggplot2::stat_density_2d()`:
+Two position adjustments bring 2D content into a 3D plot:
+`position_on_face()` projects layers onto the faces of the cube, and
+`position_drape()` lays them over the faces of another layer.
+
+### Onto the cube’s faces
+
+We saw `position_on_face()` in the `geom_path_3d()` example above, but
+here’s another example that mixes different geoms, including natively-2D
+layers like `ggplot2::stat_density_2d()`:
 
 ``` r
 
@@ -392,6 +397,46 @@ ggplot(iris, aes(Sepal.Length, Sepal.Width, Petal.Length,
 ```
 
 <img src="man/figures/README-position-1.png" alt="" width="100%" />
+
+### Onto other layers
+
+`position_drape()` drapes 2D layers like paths, points, text, and tiles
+over a surface (or any other layer of polygons), following its faces and
+depth-sorted with them. Here a trail drawn with `ggplot2::geom_path()`,
+campsites drawn as flat markers, and their labels lie on a terrain
+surface:
+
+``` r
+trail <- data.frame(x = seq(.15, .85, length.out = 60))
+trail$y <- .45 + .25 * sin(trail$x * 10)
+camps <- data.frame(x = c(.25, .4, .6), y = c(.3, .6, .15),
+                    name = c("Camp", "Lake", "Ridge"))
+
+ggplot(mountain, aes(x, y, z)) +
+      geom_surface_3d(fill = "grey85", 
+                      color = "grey70", linewidth = .05) +
+      
+      # 2D path draped onto the surface
+      geom_path(aes(x, y), data = trail, inherit.aes = FALSE,
+                color = "darkred", linewidth = 1, position = position_drape()) +
+      
+      # flat markers lying on the surface
+      geom_point_3d(aes(x, y), data = camps, inherit.aes = FALSE,
+                    flat = TRUE, shape = 21, size = 4, fill = "gold",
+                    position = position_drape()) +
+      
+      # 2D labels draped onto the surface
+      geom_text(aes(x, y, label = name), data = camps, inherit.aes = FALSE,
+                vjust = -1, fontface = "bold", position = position_drape()) +
+      
+      coord_3d(pitch = 0, roll = -60, yaw = -30)
+```
+
+<img src="man/figures/README-drape-1.png" alt="" width="100%" />
+
+See the
+[surfaces](https://matthewkling.github.io/ggcube/articles/surfaces.html#draping-layers-onto-surfaces)
+article for more on draping.
 
 ## Related packages
 

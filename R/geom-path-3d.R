@@ -10,7 +10,10 @@
 #' @param data The data to be displayed in this layer.
 #' @param stat The statistical transformation to use on the data. Defaults to `"path_3d"`.
 #' @param geom The geometric object used to display the data. Defaults to `"segment_3d"`.
-#' @param position Position adjustment, defaults to "identity".
+#' @param position Position adjustment, defaults to `"identity"`. Use
+#'   [position_on_face()] to place the layer on faces of the panel, or
+#'   [position_drape()] to lay it over another layer's faces, such as a
+#'   surface.
 #' @param ... Other arguments passed on to [ggplot2::layer()].
 #' @param na.rm If `FALSE`, missing values are removed with a warning.
 #' @param show.legend Logical indicating whether this layer should be included in legends.
@@ -86,7 +89,8 @@ geom_path_3d <- function(mapping = NULL, data = NULL,
       check_on_top(on_top)
       check_arrow(arrow, arrow.fill)
 
-      out <- layer(data = data, mapping = mapping, stat = get_proto(stat, "stat"), geom = GeomSegment3D,
+      out <- layer(data = data, mapping = mapping, stat = drape_proto(get_proto(stat, "stat"), position),
+                   geom = drape_proto(GeomSegment3D, position),
                    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
                    params = list(
                          na.rm = na.rm,
@@ -112,7 +116,8 @@ stat_path_3d <- function(mapping = NULL, data = NULL,
       check_sort_method(sort_method, "stat_path_3d")
       check_arrow(arrow, arrow.fill)
 
-      layer(data = data, mapping = mapping, stat = StatPath3D, geom = get_proto(geom, "geom"),
+      layer(data = data, mapping = mapping, stat = drape_proto(StatPath3D, position),
+            geom = drape_proto(get_proto(geom, "geom"), position),
             position = position, show.legend = show.legend, inherit.aes = inherit.aes,
             params = list(
                   na.rm = na.rm,
@@ -143,7 +148,7 @@ StatPath3D <- ggproto("StatPath3D", Stat,
 
                             # Remove missing values if requested
                             if (na.rm) {
-                                  complete_cases <- complete.cases(data[c("x", "y", "z")])
+                                  complete_cases <- complete.cases(data[intersect(c("x", "y", "z"), names(data))])
                                   data <- data[complete_cases, ]
                             }
 
@@ -186,11 +191,15 @@ StatPath3D <- ggproto("StatPath3D", Stat,
                             segments <- data.frame(
                                   x = data$x[1:n_segments],
                                   y = data$y[1:n_segments],
-                                  z = data$z[1:n_segments],
                                   xend = data$x[2:n_points],
-                                  yend = data$y[2:n_points],
-                                  zend = data$z[2:n_points]
+                                  yend = data$y[2:n_points]
                             )
+                            # Draped paths can be 2D
+                            if ("z" %in% names(data)) {
+                                  segments$z <- data$z[1:n_segments]
+                                  segments$zend <- data$z[2:n_points]
+                                  segments <- segments[c("x", "y", "z", "xend", "yend", "zend")]
+                            }
 
                             # Create hierarchical group IDs
                             original_group <- data$group[1]

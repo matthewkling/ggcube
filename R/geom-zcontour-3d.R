@@ -191,39 +191,35 @@ points_to_contours <- function(data,
 #'
 #' Renders the contours of a surface, either as stacked horizontal bands
 #' (`filled = TRUE`), each a polygon placed at its z level, or as contour lines
-#' lying on the surface (`filled = FALSE`).
+#' (`filled = FALSE`), draped over a surface layer.
 #'
-#' This geom takes point data (like that produced by [stat_surface_3d()],
-#' [stat_function_3d()], [stat_smooth_3d()], or [stat_density_3d()]). Filled
-#' bands are computed from a regular grid with the `isoband` package. Contour
-#' lines are cut from the same tiles that [geom_surface_3d()] draws from the
-#' same data, `method`, and `grid`, so they lie exactly on those tiles and are
-#' drawn on top of them: add a surface layer and a contour line layer to drape
-#' contours over a surface. Lines work with irregular point data too, cut from
-#' the same Delaunay triangles as the surface.
+#' This geom takes a rectangular grid of points, like that produced by
+#' [stat_surface_3d()] from gridded data, or by [stat_function_3d()],
+#' [stat_smooth_3d()], or [stat_density_3d()]. Contours are computed from the
+#' grid with the `isoband` package, as by [ggplot2::geom_contour()] and
+#' [ggplot2::geom_contour_filled()]. Scattered points can be fit to a grid
+#' first, as with [geom_smooth_3d()].
 #'
 #' @param mapping Set of aesthetic mappings created by [aes()].
 #' @param data Point data with x, y, z coordinates.
 #' @param stat Statistical transformation. Defaults to `"surface_3d"`.
 #' @param geom Geometry function used to display the data. Defaults to `"contour_3d"`.
-#' @param position Position adjustment, defaults to "identity". Contour lines
-#'   can be copied onto cube faces with [position_on_face()], e.g.
-#'   `position_on_face(c("3D", "zmin"))` to draw them on the surface and on the
-#'   floor.
+#' @param position Position adjustment. By default, contour lines are draped
+#'   over the plot's first surface layer, as by [position_drape()], or drawn at
+#'   their levels if the plot has no surface layer; filled bands are drawn at
+#'   their levels. Use `position_drape()` to choose the layer lines are draped
+#'   onto, or to drape filled bands, `"identity"` to draw lines at their levels
+#'   whether or not there's a surface, or [position_on_face()] to draw contours
+#'   on cube faces.
 #' @param ... Other arguments passed to the layer.
 #' @param filled If `TRUE` (the default), draws filled contour bands; if
 #'   `FALSE`, draws contour lines. `cull_backfaces` and `force_convex` apply
-#'   only to bands, and `method` and `grid` only to lines.
+#'   only to bands.
 #' @param bins Number of contour levels. Default is 20. Ignored if `breaks` or
 #'   `binwidth` is provided.
 #' @param binwidth Width of each contour band. Overrides `bins` if provided.
 #' @param breaks Numeric vector specifying exact contour break points. Overrides
 #'   both `bins` and `binwidth` if provided.
-#' @param method,grid For contour lines only: the tessellation of the surface
-#'   that lines are cut from, as in [geom_surface_3d()]. Use the same values as
-#'   the surface layer the lines are drawn on. `method` is "auto" (default),
-#'   "grid", or "delaunay"; `grid` is "rectangle" (default), "right1",
-#'   "right2", or "equilateral".
 #' @inheritParams polygon_params
 #' @inheritParams light_param
 #' @inheritParams annotate_params
@@ -250,36 +246,35 @@ points_to_contours <- function(data,
 #'     `aes(colour = after_stat(z))`.}
 #'   \item{linewidth}{Line width (default: 0.25), scaled by depth with
 #'     `scale_depth`}
-#'   \item{linetype}{Line type. Lines are drawn as one segment per tile, so
-#'     dash patterns restart at each tile edge.}
+#'   \item{linetype}{Line type. Draped lines are drawn as one segment per
+#'     face, so dash patterns restart at each face's edge.}
 #'   \item{alpha}{Transparency}
 #' }
+#'
+#' @section Contour lines:
+#' Draped lines follow the faces of the surface they're draped onto, are
+#' depth-sorted with them, and are lit like them, as if painted on the
+#' surface. Use `light = "none"` on the line layer for lines in their exact
+#' color. Lines drawn at their levels, without a surface, aren't lit.
+#'
+#' Lines are computed from the contour layer's grid, which takes values to be
+#' linear along each grid cell's edges and runs straight across each cell.
+#' Draped onto a surface tiled from the same grid with rectangles (the
+#' default), they lie exactly at their levels. On a surface tiled with
+#' triangles, whose levels bend where they cross each tile's diagonal, they
+#' stray slightly from their levels inside cells, by less on finer grids.
+#'
+#' Lines stop at holes left by missing `z` values (see [stat_surface_3d()]).
 #'
 #' @section Lighting:
 #' Unlike most 3D layers, contour bands aren't lit by default. All their faces point
 #' the same way, so lighting could only shift all their colors at once. Lighting
 #' set explicitly, with the layer's `light` argument or with `+ light()` or
-#' `coord_3d(light = )`, still applies.
-#'
-#' Contour lines are lit like the surface tiles they lie on, as if painted on
-#' the surface, so they're shaded wherever the surface is. Use `light = "none"`
-#' on the line layer for lines in their exact color. Lines copied onto a cube
-#' face with [position_on_face()] aren't lit.
-#'
-#' @section Contour lines:
-#' A level that falls exactly on an edge between two tiles is drawn once, along
-#' that edge. Lines aren't drawn along the outer edge of the surface, along
-#' cuts made by scale limits, or around holes left by missing `z` values (see
-#' [stat_surface_3d()]), so contours running off the surface end there.
-#'
-#' Tiles of a rectangular grid are generally not flat, and on coarse grids of
-#' strongly curved surfaces they can fold over one another where the surface
-#' turns away from the viewer, which shows as artifacts in the surface and in
-#' the lines drawn on it. A finer grid, or a triangular `grid` (which has flat
-#' tiles), avoids this.
+#' `coord_3d(light = )`, still applies. Draped bands are lit like the faces
+#' they lie on.
 #'
 #' @section Computed variables:
-#' Each contour band is placed at its corresponding z-level (the upper boundary
+#' Each contour band is placed at its corresponding z-level (the lower boundary
 #' of the band), and each contour line at its level. To color by elevation, use
 #' `aes(fill = after_stat(z))` for bands or `aes(colour = after_stat(z))` for
 #' lines.
@@ -306,10 +301,10 @@ points_to_contours <- function(data,
 #' d <- expand.grid(x = seq(-1, 1, length.out = 31), y = seq(-1, 1, length.out = 31))
 #' d$z <- d$x^3 - 3 * d$x * d$y^2 # monkey saddle
 #' ggplot(d, aes(x, y, z, fill = z)) +
-#'   geom_surface_3d(grid = "right2") +
-#'   geom_contour_3d(filled = FALSE, grid = "right2", color = "white",
+#'   geom_surface_3d() +
+#'   geom_contour_3d(filled = FALSE, color = "white",
 #'                   breaks = seq(-2, 2, by = 0.25), linewidth = 0.5) +
-#'   geom_contour_3d(aes(color = after_stat(z)), filled = FALSE, grid = "right2",
+#'   geom_contour_3d(aes(color = after_stat(z)), filled = FALSE,
 #'                   breaks = seq(-2, 2, by = 0.25), linewidth = 0.5, show.legend = FALSE,
 #'                   position = position_on_face("zmin")) +
 #'   scale_color_viridis_c() +
@@ -317,6 +312,14 @@ points_to_contours <- function(data,
 #'   coord_3d()
 #'
 #' \donttest{
+#' # Filled bands draped over a surface
+#' ggplot(mountain, aes(x, y, z)) +
+#'   geom_surface_3d(fill = "gray80", color = NA) +
+#'   geom_contour_3d(aes(fill = after_stat(z)), bins = 8, color = NA,
+#'                   position = position_drape()) +
+#'   scale_fill_viridis_c() +
+#'   coord_3d()
+#'
 #' # With stat_density_3d
 #' ggplot(faithful, aes(eruptions, waiting)) +
 #'   stat_density_3d(geom = "contour_3d") +
@@ -339,7 +342,8 @@ points_to_contours <- function(data,
 #'   geom_function_3d(fun = f, xlim = c(-pi, pi), ylim = c(-pi, pi),
 #'                    fill = "gray80", color = "gray80") +
 #'   stat_function_3d(fun = f, xlim = c(-pi, pi), ylim = c(-pi, pi),
-#'                    geom = "contour_3d", filled = FALSE, bins = 15) +
+#'                    geom = "contour_3d", filled = FALSE, bins = 15,
+#'                    position = position_drape()) +
 #'   coord_3d()
 #' }
 #'
@@ -347,6 +351,7 @@ points_to_contours <- function(data,
 #'   [geom_ridgeline_3d()] for cross-sectional ridgeline rendering,
 #'   [stat_function_3d()] for mathematical function surfaces,
 #'   [stat_smooth_3d()] for fitted model surfaces,
+#'   [position_drape()] for draping other layers over surfaces,
 #'   [coord_3d()] for 3D coordinate systems,
 #'   [ggplot2::geom_contour_filled()] and [ggplot2::geom_contour()] for the 2D
 #'   equivalents.
@@ -354,15 +359,13 @@ points_to_contours <- function(data,
 #' @return A `Layer` object that can be added to a ggplot.
 #' @export
 geom_contour_3d <- function(mapping = NULL, data = NULL,
-                            stat = "surface_3d", position = "identity",
+                            stat = "surface_3d", position = NULL,
                             ...,
                             annotate = deprecated(),
                             filled = TRUE,
                             bins = 20,
                             binwidth = NULL,
                             breaks = NULL,
-                            method = NULL,
-                            grid = NULL,
                             cull_backfaces = FALSE,
                             sort_method = deprecated(),
                             scale_depth = TRUE,
@@ -372,15 +375,16 @@ geom_contour_3d <- function(mapping = NULL, data = NULL,
                             show.legend = NA,
                             inherit.aes = TRUE) {
       check_sort_method(sort_method, "geom_contour_3d")
-      params <- contour_layer_params(filled, bins, binwidth, breaks, method, grid,
+      params <- contour_layer_params(filled, bins, binwidth, breaks,
                                      cull_backfaces, scale_depth, force_convex, light, na.rm)
+      stat <- get_proto(stat, "stat")
 
       out <- layer(
             data = data,
-            mapping = mapping,
-            stat = get_proto(stat, "stat"),
+            mapping = unmap_set_defaults(mapping, stat, list(...)),
+            stat = stat,
             geom = if (filled) GeomContour3D else GeomContourLines3D,
-            position = position,
+            position = position %||% if (filled) "identity" else contour_position(),
             show.legend = show.legend,
             inherit.aes = inherit.aes,
             params = c(params, list(...))
@@ -392,14 +396,12 @@ geom_contour_3d <- function(mapping = NULL, data = NULL,
 #' @rdname geom_contour_3d
 #' @export
 stat_contour_3d <- function(mapping = NULL, data = NULL,
-                            geom = "contour_3d", position = "identity",
+                            geom = "contour_3d", position = NULL,
                             ...,
                             filled = TRUE,
                             bins = 20,
                             binwidth = NULL,
                             breaks = NULL,
-                            method = NULL,
-                            grid = NULL,
                             cull_backfaces = FALSE,
                             sort_method = deprecated(),
                             scale_depth = TRUE,
@@ -409,15 +411,16 @@ stat_contour_3d <- function(mapping = NULL, data = NULL,
                             show.legend = NA,
                             inherit.aes = TRUE) {
       check_sort_method(sort_method, "stat_contour_3d")
-      params <- contour_layer_params(filled, bins, binwidth, breaks, method, grid,
+      params <- contour_layer_params(filled, bins, binwidth, breaks,
                                      cull_backfaces, scale_depth, force_convex, light, na.rm)
+      geom <- get_proto(geom, "geom", list(filled = filled))
 
       layer(
             data = data,
-            mapping = mapping,
+            mapping = unmap_set_defaults(mapping, StatSurface3D, list(...)),
             stat = StatSurface3D,
-            geom = get_proto(geom, "geom", list(filled = filled)),
-            position = position,
+            geom = geom,
+            position = position %||% if (identical(geom, GeomContourLines3D)) contour_position() else "identity",
             show.legend = show.legend,
             inherit.aes = inherit.aes,
             params = c(params, list(...))
@@ -427,13 +430,12 @@ stat_contour_3d <- function(mapping = NULL, data = NULL,
 
 #' Check and assemble the parameters of a contour layer
 #'
-#' Arguments that apply only to bands or only to lines are an error when given
-#' for the other.
+#' Arguments that apply only to bands are an error when given for lines.
 #'
 #' @return List of layer parameters.
 #' @keywords internal
 #' @noRd
-contour_layer_params <- function(filled, bins, binwidth, breaks, method, grid,
+contour_layer_params <- function(filled, bins, binwidth, breaks,
                                  cull_backfaces, scale_depth, force_convex, light, na.rm,
                                  call = rlang::caller_env()) {
       if (!isTRUE(filled) && !isFALSE(filled)) {
@@ -442,10 +444,6 @@ contour_layer_params <- function(filled, bins, binwidth, breaks, method, grid,
       shared <- list(bins = bins, binwidth = binwidth, breaks = breaks,
                      scale_depth = scale_depth, na.rm = na.rm)
       if (filled) {
-            if (!is.null(method) || !is.null(grid)) {
-                  rlang::abort("`method` and `grid` apply only to contour lines (`filled = FALSE`).",
-                               call = call)
-            }
             return(c(shared, list(cull_backfaces = cull_backfaces,
                                   force_convex = force_convex, light = light)))
       }
@@ -453,8 +451,5 @@ contour_layer_params <- function(filled, bins, binwidth, breaks, method, grid,
             rlang::abort(paste("`cull_backfaces` and `force_convex` apply only to",
                                "filled contour bands (`filled = TRUE`)."), call = call)
       }
-      # `method` and `grid` are passed only when given, since stats can have
-      # parameters of the same names (e.g. the model of stat_smooth_3d())
-      c(shared, list(filled = FALSE, light = light),
-        Filter(Negate(is.null), list(method = method, grid = grid)))
+      c(shared, list(filled = FALSE, light = light))
 }

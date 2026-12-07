@@ -169,6 +169,17 @@ pw_scene <- function(data, depth_var = "depth", proj = NULL, plot_bounds = NULL,
       parent <- sub("__cut[0-9]+$", "", gname)
       cut_parent <- ifelse(is_cut, match(parent, unique(parent[is_cut])) - 1L, -1L)
 
+      # Draped primitives name the face they lie on (`.host`); faces are keyed
+      # by group, with pieces cut from one face sharing its key
+      host <- key <- integer(0)
+      if (".host" %in% names(data)) {
+            draped <- as.character(data$.host[first])
+            keys <- unique(parent)
+            key <- match(parent, keys) - 1L
+            host <- match(draped, keys) - 1L
+            host[is.na(host)] <- -1L
+      }
+
       has3d <- all(c(".x3d", ".y3d", ".z3d") %in% names(data))
       num <- function(v) as.numeric(v[ord])
 
@@ -181,14 +192,25 @@ pw_scene <- function(data, depth_var = "depth", proj = NULL, plot_bounds = NULL,
            eye = eye_vector(proj), proj = proj_vector(proj, plot_bounds),
            marks = list(panel = as.numeric(panel_pt %||% numeric(0)),
                         radius = group_value(data, ".radius_pt", first),
+                        box_x = box_value(data, "x", first),
+                        box_y = box_value(data, "y", first),
                         halfwidth = group_value(data, ".halfwidth_pt", first),
-                        layer = as.integer(group_value(data, ".layer", first))),
+                        layer = as.integer(group_value(data, ".layer", first)),
+                        host = as.integer(host), key = as.integer(key)),
            groups = groups, k = k, order = ord)
 }
 
 # A column's value at each group's first row, or empty if absent
 group_value <- function(data, col, first) {
       if (col %in% names(data)) as.numeric(data[[col]][first]) else numeric(0)
+}
+
+# Offsets of labels' box corners along one axis (`"x"` or `"y"`), four per
+# group (NA for groups that aren't labels), or empty if absent
+box_value <- function(data, axis, first) {
+      cols <- paste0(".box_", axis, 1:4)
+      if (!all(cols %in% names(data))) return(numeric(0))
+      as.numeric(t(as.matrix(data[first, cols, drop = FALSE])))
 }
 
 eye_vector <- function(proj) {
@@ -325,8 +347,9 @@ split_for_sorting <- function(data, proj, plot_bounds) {
 #' Order (already split) primitives back to front
 #'
 #' @param data Split sort-stage data. Optional columns `.radius_pt` and
-#'   `.halfwidth_pt` give the drawn extents of point markers and lines, and
-#'   `.layer` each row's layer.
+#'   `.halfwidth_pt` give the drawn extents of point markers and lines,
+#'   `.box_x1`--`.box_x4` and `.box_y1`--`.box_y4` the corners of labels'
+#'   boxes (offsets from their anchors), and `.layer` each row's layer.
 #' @param panel_pt Panel width and height in points, if known; marker and
 #'   line extents are used only when given.
 #' @return `data` with rows in drawing order.
@@ -547,6 +570,10 @@ split_intersecting_polygons <- function(data, proj, plot_bounds, tol = 1e-6) {
             is_poly <- rep(TRUE, length(grp_idx))
       }
       is_poly <- is_poly & lengths(grp_idx) >= 3
+      # Draped pieces lie on their faces: they neither cut nor are cut
+      if (".host" %in% names(data)) {
+            is_poly <- is_poly & vapply(grp_idx, function(idx) is.na(data$.host[idx[1]]), logical(1))
+      }
       if (sum(is_poly) < 2) return(data)
 
       sg_col <- intersect(c(".subgroup", "subgroup"), names(data))
@@ -568,7 +595,7 @@ split_intersecting_polygons <- function(data, proj, plot_bounds, tol = 1e-6) {
       # Assemble the pieces, copying each new vertex's other columns from the
       # vertex it was cut from
       data$group <- as.character(data$group)
-      data$.cut_edge <- FALSE
+      if (is.null(data$.cut_edge)) data$.cut_edge <- FALSE
       new_rows <- data[poly_rows[pc$src + 1L], , drop = FALSE]
       new_rows$.x3d <- pc$x3
       new_rows$.y3d <- pc$y3

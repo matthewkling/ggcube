@@ -5,6 +5,27 @@
 #include "cpp11/declarations.hpp"
 #include <R_ext/Visibility.h>
 
+// drape.cpp
+doubles face_heights_cpp(doubles fu, doubles fv, doubles fw, integers fstart, integers face, doubles pu, doubles pv, double tol);
+extern "C" SEXP _ggcube_face_heights_cpp(SEXP fu, SEXP fv, SEXP fw, SEXP fstart, SEXP face, SEXP pu, SEXP pv, SEXP tol) {
+  BEGIN_CPP11
+    return cpp11::as_sexp(face_heights_cpp(cpp11::as_cpp<cpp11::decay_t<doubles>>(fu), cpp11::as_cpp<cpp11::decay_t<doubles>>(fv), cpp11::as_cpp<cpp11::decay_t<doubles>>(fw), cpp11::as_cpp<cpp11::decay_t<integers>>(fstart), cpp11::as_cpp<cpp11::decay_t<integers>>(face), cpp11::as_cpp<cpp11::decay_t<doubles>>(pu), cpp11::as_cpp<cpp11::decay_t<doubles>>(pv), cpp11::as_cpp<cpp11::decay_t<double>>(tol)));
+  END_CPP11
+}
+// drape.cpp
+list drape_clip_convex_cpp(doubles su, doubles sv, doubles fu, doubles fv, doubles fw, integers fstart, integers cand, double tol);
+extern "C" SEXP _ggcube_drape_clip_convex_cpp(SEXP su, SEXP sv, SEXP fu, SEXP fv, SEXP fw, SEXP fstart, SEXP cand, SEXP tol) {
+  BEGIN_CPP11
+    return cpp11::as_sexp(drape_clip_convex_cpp(cpp11::as_cpp<cpp11::decay_t<doubles>>(su), cpp11::as_cpp<cpp11::decay_t<doubles>>(sv), cpp11::as_cpp<cpp11::decay_t<doubles>>(fu), cpp11::as_cpp<cpp11::decay_t<doubles>>(fv), cpp11::as_cpp<cpp11::decay_t<doubles>>(fw), cpp11::as_cpp<cpp11::decay_t<integers>>(fstart), cpp11::as_cpp<cpp11::decay_t<integers>>(cand), cpp11::as_cpp<cpp11::decay_t<double>>(tol)));
+  END_CPP11
+}
+// drape.cpp
+logicals rings_convex_cpp(doubles x, doubles y, integers start);
+extern "C" SEXP _ggcube_rings_convex_cpp(SEXP x, SEXP y, SEXP start) {
+  BEGIN_CPP11
+    return cpp11::as_sexp(rings_convex_cpp(cpp11::as_cpp<cpp11::decay_t<doubles>>(x), cpp11::as_cpp<cpp11::decay_t<doubles>>(y), cpp11::as_cpp<cpp11::decay_t<integers>>(start)));
+  END_CPP11
+}
 // graph.cpp
 integers scc_cpp(int n, integers from, integers to);
 extern "C" SEXP _ggcube_scc_cpp(SEXP n, SEXP from, SEXP to) {
@@ -93,11 +114,14 @@ extern "C" SEXP _ggcube_points_in_polygons_cpp(SEXP px, SEXP py, SEXP poly, SEXP
 extern "C" {
 static const R_CallMethodDef CallEntries[] = {
     {"_ggcube_break_cycles_cpp",             (DL_FUNC) &_ggcube_break_cycles_cpp,              5},
+    {"_ggcube_drape_clip_convex_cpp",        (DL_FUNC) &_ggcube_drape_clip_convex_cpp,         8},
+    {"_ggcube_face_heights_cpp",             (DL_FUNC) &_ggcube_face_heights_cpp,              8},
     {"_ggcube_interior_point_cpp",           (DL_FUNC) &_ggcube_interior_point_cpp,            2},
     {"_ggcube_pair_order_cpp",               (DL_FUNC) &_ggcube_pair_order_cpp,               10},
     {"_ggcube_points_in_polygons_cpp",       (DL_FUNC) &_ggcube_points_in_polygons_cpp,        6},
     {"_ggcube_pw_constraints_cpp",           (DL_FUNC) &_ggcube_pw_constraints_cpp,           12},
     {"_ggcube_pw_finish_pairs_cpp",          (DL_FUNC) &_ggcube_pw_finish_pairs_cpp,          16},
+    {"_ggcube_rings_convex_cpp",             (DL_FUNC) &_ggcube_rings_convex_cpp,              3},
     {"_ggcube_scc_cpp",                      (DL_FUNC) &_ggcube_scc_cpp,                       3},
     {"_ggcube_screen_ray_cpp",               (DL_FUNC) &_ggcube_screen_ray_cpp,                3},
     {"_ggcube_segment_crossings_cpp",        (DL_FUNC) &_ggcube_segment_crossings_cpp,        11},

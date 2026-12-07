@@ -78,8 +78,10 @@ the standard point aesthetics, \code{geom_point_3d()} requires x, y, and z coord
 
 \item{stat}{The statistical transformation to use on the data. Defaults to \code{"point_3d"}.}
 
-\item{position}{Position adjustment, defaults to "identity". Use
-\code{\link[=position_on_face]{position_on_face()}} to place points on faces of the panel.}
+\item{position}{Position adjustment, defaults to \code{"identity"}. Use
+\code{\link[=position_on_face]{position_on_face()}} to place the layer on faces of the panel, or
+\code{\link[=position_drape]{position_drape()}} to lay it over another layer's faces, such as a
+surface.}
 
 \item{...}{Other arguments passed on to \code{\link[ggplot2:layer]{ggplot2::layer()}}.}
 
@@ -113,7 +115,8 @@ size of ordinary markers at the center of the panel, and are drawn in
 true perspective, outlines included, whatever \code{scale_depth} is. They can be open, solid, or filled circles, squares,
 diamonds, or triangles (shapes 0, 1, 2, 5, 6, and 15 to 25). Points not
 on a face (e.g. with \code{position_on_face(c("3D", "zmin"))}) are drawn as
-usual. Default \code{FALSE}.}
+usual. Points draped onto another layer's faces by \code{\link[=position_drape]{position_drape()}}
+are drawn lying on those faces in the same way. Default \code{FALSE}.}
 
 \item{raw_points, ref_lines, ref_points, ref_faces, ref_circle_radius, ref_circle_vertices}{Deprecated. Reference elements are now drawn by separate layers: drop
 lines by \code{\link[=geom_dropline_3d]{geom_dropline_3d()}}, and reference points by \code{geom_point_3d()}

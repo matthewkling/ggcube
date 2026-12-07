@@ -1,11 +1,11 @@
-# Contour lines of surfaces, cut from the faces the surface is drawn with
+# Contour lines of surfaces, from a grid of values
 
 # Geom ggproto object ---------------------------------------------------------
 
-# Lines are cut from the same tiles a surface layer with the same data and
-# `method`/`grid` draws, after the same cuts at the scale limits, so each line
-# lies on the tile it crosses and is drawn on top of it. Each segment carries
-# its tile's normal, so it's lit as the tile is, like paint on the surface.
+# Lines are contoured from the layer's grid of points, as ggplot2 contours a
+# grid, and placed at their levels. Draped (the default when the plot has a
+# surface to drape onto), they're laid over the faces of that surface, sorted
+# and lit with them; otherwise they're drawn where they are.
 GeomContourLines3D <- ggproto("GeomContourLines3D", Geom,
 
                               required_aes = c("x", "y", "z"),
@@ -20,34 +20,28 @@ GeomContourLines3D <- ggproto("GeomContourLines3D", Geom,
                               # `force_convex` is accepted, and ignored, since surface
                               # stats such as stat_density_3d() always pass it
                               extra_params = c("na.rm", "bins", "binwidth", "breaks",
-                                               "method", "grid", "filled", "force_convex"),
+                                               "filled", "force_convex"),
 
                               setup_params = function(data, params) {
                                     params$bins <- params$bins %||% 10
-                                    params$method <- params$method %||% "auto"
-                                    params$grid <- params$grid %||% "rectangle"
-                                    params$grid <- match.arg(params$grid, c("rectangle", "right1",
-                                                                            "right2", "equilateral"))
                                     params
                               },
 
                               setup_data = function(data, params) {
-                                    tiles <- contour_tiles(data, params$method, params$grid)
-                                    z <- tiles$z[is.finite(tiles$z)]
-                                    if (length(z) == 0) return(slice_tiles(tiles, numeric(0)))
-                                    levels <- contour_levels(range(z), params$breaks,
-                                                             params$bins, params$binwidth)
-                                    slice_tiles(tiles, levels)
+                                    grids <- contour_grids(data)
+                                    z <- unlist(lapply(grids, function(g) g$z[is.finite(g$z)]))
+                                    levels <- if (length(z)) {
+                                          contour_levels(range(z), params$breaks, params$bins, params$binwidth)
+                                    } else numeric(0)
+                                    contour_lines(grids, levels)
                               },
 
                               draw_panel = function(data, panel_params, coord, scale_depth = TRUE) {
                                     validate_coord3d(coord)
                                     if (nrow(data) == 0) return(grid::nullGrob())
 
-                                    coords <- coord$transform(data, panel_params, sort = FALSE)
-                                    finish <- function(coords) {
-                                          blend_line_light(apply_depth_scaling(coords, scale_depth))
-                                    }
+                                    coords <- coord$transform(path_segments(data), panel_params, sort = FALSE)
+                                    finish <- function(coords) apply_depth_scaling(coords, scale_depth)
 
                                     # Round ends join each line's segments without gaps
                                     layer_scene_grob(coords, panel_params, finish, list(lineend = "round"))
@@ -59,31 +53,98 @@ GeomContourLines3D <- ggproto("GeomContourLines3D", Geom,
 
 # Helpers ----------------------------------------------------------------------
 
-#' Tiles of the surface that contour lines are cut from
+#' Grids of values to contour
 #'
-#' Point data are tiled as by `geom_surface_3d()`; tile data (from
-#' `stat_smooth_3d()`) are used as they are, keeping only the fitted surface.
-#' Either way the tiles are then cut at the scale limits, as surface tiles are.
+#' A layer's points are split by panel and group, each a rectangular grid,
+#' perhaps with points missing (as when `stat_density_3d()` drops low
+#' densities) or with missing `z` values, which leave holes. Tile data (from
+#' `stat_smooth_3d()`) are reduced to the vertices of the fitted surface's
+#' tiles that lie on its grid, dropping those where tiles were clipped (as to
+#' the data's convex hull), so lines stop at the last whole grid cell.
 #'
 #' @param data Layer data.
-#' @param method,grid Tiling parameters, as in `geom_surface_3d()`.
-#' @return Tile polygons, with each tile's rows contiguous and in ring order.
+#' @return List of grids, each with the grid's `x` and `y` values, a matrix of
+#'   each double column (`z` among them) with a row per `y` value and a column
+#'   per `x` value, and `other`, one row of the other columns.
 #' @keywords internal
 #' @noRd
-contour_tiles <- function(data, method, grid) {
-      if (nrow(data) == 0) return(data)
+contour_grids <- function(data) {
+      if (nrow(data) == 0) return(list())
       tile <- grepl("^surface__tile", data$group)
       if (any(tile)) {
             keep <- tile
             if (".prim" %in% names(data)) keep <- keep & (is.na(data$.prim) | data$.prim == "polygon")
             if ("level" %in% names(data)) keep <- keep & as.character(data$level) == "fitted"
-            tiles <- data[keep, , drop = FALSE]
-            tiles$level <- NULL
+            data <- data[keep, , drop = FALSE]
+            data$level <- NULL
+            data$group <- sub("^surface__tile[^:]*::", "", data$group)
+            data <- data[!duplicated(data[intersect(c("PANEL", "group", "x", "y"), names(data))]), , drop = FALSE]
+            partial <- TRUE
       } else {
-            tiles <- points_to_tiles(data, method = method, grid_type = grid,
-                                     group_prefix = "surface__tile")
+            partial <- FALSE
       }
-      clip_to_limits(tiles)
+      panel <- if ("PANEL" %in% names(data)) as.character(data$PANEL) else rep("1", nrow(data))
+      key <- paste(panel, data$group, sep = "\r")
+      lapply(split(seq_len(nrow(data)), factor(key, levels = unique(key))), function(i) {
+            contour_grid(data[i, , drop = FALSE], partial)
+      })
+}
+
+#' One grid of values to contour
+#'
+#' @param d Points of one panel and group.
+#' @param partial Whether `d` holds the vertices of tiles, some clipped:
+#'   then only vertices whose x and y values are shared with others along the
+#'   grid's lines are kept, and grid points may be missing.
+#' @return A grid, as in `contour_grids()`.
+#' @keywords internal
+#' @noRd
+contour_grid <- function(d, partial = FALSE) {
+      not_grid <- function() {
+            rlang::abort(c("Contours need a rectangular grid of points.",
+                           i = paste("Scattered points can be fit to a grid first, as with `geom_smooth_3d()`;",
+                                     "surfaces of other grid types can be draped with contours computed on a",
+                                     "rectangular grid.")),
+                         call = NULL)
+      }
+      if (all(c("row", "column") %in% names(d))) {
+            # Grid indices, with x the same down each column and y along each row
+            col_x <- tapply(d$x, d$column, range)
+            row_y <- tapply(d$y, d$row, range)
+            span <- function(v) diff(range(unlist(v)))
+            tol <- 1e-8 * max(span(col_x), span(row_y), 1e-300)
+            if (any(vapply(col_x, diff, numeric(1)) > tol) || any(vapply(row_y, diff, numeric(1)) > tol)) not_grid()
+            cols <- sort(unique(d$column)); rows <- sort(unique(d$row))
+            x <- vapply(col_x[as.character(cols)], `[`, numeric(1), 1)
+            y <- vapply(row_y[as.character(rows)], `[`, numeric(1), 1)
+            j <- match(d$column, cols); i <- match(d$row, rows)
+            if (is.unsorted(x)) { o <- order(x); x <- x[o]; j <- match(j, o) }
+            if (is.unsorted(y)) { o <- order(y); y <- y[o]; i <- match(i, o) }
+      } else {
+            if (partial) {
+                  # Grid lines hold many vertices; clipped tiles' vertices
+                  # lie off them
+                  on_line <- function(v) { u <- unique(v); u[tabulate(match(v, u)) >= 3] }
+                  d <- d[d$x %in% on_line(d$x) & d$y %in% on_line(d$y), , drop = FALSE]
+            }
+            x <- sort(unique(d$x)); y <- sort(unique(d$y))
+            if (if (partial) nrow(d) < 4 else length(x) * length(y) != nrow(d)) not_grid()
+            j <- match(d$x, x); i <- match(d$y, y)
+      }
+      if (length(x) < 2 || length(y) < 2) {
+            rlang::abort("Contours need a grid of at least 2 by 2 points.", call = NULL)
+      }
+
+      doubles <- names(d)[vapply(d, is.double, logical(1))]
+      doubles <- setdiff(doubles, c("x", "y", "row", "column", "order"))
+      mats <- lapply(doubles, function(col) {
+            m <- matrix(NA_real_, length(y), length(x))
+            m[cbind(i, j)] <- d[[col]]
+            m
+      })
+      names(mats) <- doubles
+      other <- d[1, setdiff(names(d), c(doubles, "x", "y", "row", "column", "order")), drop = FALSE]
+      list(x = x, y = y, values = mats, z = mats$z, other = other)
 }
 
 #' Contour levels for a range of values
@@ -109,206 +170,93 @@ contour_levels <- function(z_range, breaks = NULL, bins = NULL, binwidth = NULL)
       sort(unique(breaks))
 }
 
-#' Cut contour line segments from polygon tiles
+#' Contour lines of grids
 #'
-#' Each tile is cut at each level, giving a line segment across the tile
-#' between the points where its edges cross the level. Values are taken to be
-#' linear along each edge, and vertices at a level count as above it, so a
-#' level running exactly along an edge is drawn once, by the tile on its lower
-#' side, rather than by neither. Crossings within rounding error of a vertex
-#' are placed at the vertex. Where a quadrilateral is crossed four times (a
-#' saddle), the crossings are paired so that the side of the level holding the
-#' tile's mean value stays connected.
+#' Lines are traced with `isoband::isolines()`, which takes values to be
+#' linear along each grid cell's edges and joins the crossings with straight
+#' lines across the cell. Cells with a missing value at a corner aren't
+#' contoured, so lines stop at holes.
 #'
-#' Segments along an edge shared by two tiles are kept once; segments along an
-#' edge of only one tile, at the boundary of the surface or where it's cut by
-#' a scale limit, are dropped, so lines don't outline the surface.
-#'
-#' Double columns (coordinates, and aesthetics such as a color mapped to
-#' `after_stat(z)`) are interpolated to the crossings, then averaged over each
-#' segment; other columns are taken from the tile.
-#'
-#' @param tiles Polygon rows, each tile's rows contiguous and in ring order,
-#'   with `x`, `y`, `z`, and `group`.
+#' @param grids Grids, from `contour_grids()`.
 #' @param levels Contour levels.
-#' @return Segment rows, two per segment (`point_type` "start" and "end"),
-#'   with `.prim = "segment"`, a unique `group` and `segment_id` per segment,
-#'   the segment's `level`, and the normal and center of its tile
-#'   (`normal_x`, `normal_y`, `normal_z`, and `.tile_x`, `.tile_y`, `.tile_z`,
-#'   in data space), so it can be lit as the tile is.
+#' @return Path rows, one path per `group`, each placed at its level (`z` and
+#'   `level`). Other double columns are interpolated along the grid cells'
+#'   edges to the lines' vertices; the rest are taken from the grid.
 #' @keywords internal
 #' @noRd
-slice_tiles <- function(tiles, levels) {
-      empty <- function() {
-            out <- tiles[0, setdiff(names(tiles), "order"), drop = FALSE]
-            out$level <- numeric(0)
-            out$normal_x <- out$normal_y <- out$normal_z <- numeric(0)
-            out$.tile_x <- out$.tile_y <- out$.tile_z <- numeric(0)
-            out$point_type <- character(0)
-            out$segment_id <- integer(0)
-            out$.prim <- character(0)
-            out
-      }
-      if (nrow(tiles) == 0 || length(levels) == 0) return(empty())
-
-      # Tiles as rings: index of each row's ring, and of the next vertex around it
-      panel <- if ("PANEL" %in% names(tiles)) as.character(tiles$PANEL) else rep("", nrow(tiles))
-      ring <- paste(panel, tiles$group, sep = "\r")
-      id <- match(ring, unique(ring))
-      bad <- unique(id[!is.finite(tiles$z)])
-      keep <- !id %in% bad
-      tiles <- tiles[keep, , drop = FALSE]
-      panel <- panel[keep]
-      id <- match(id[keep], unique(id[keep]))
-      if (nrow(tiles) == 0) return(empty())
-      ord <- order(id)
-      tiles <- tiles[ord, , drop = FALSE]
-      panel <- panel[ord]
-      id <- id[ord]
-      next_vertex <- function(id) {
-            n <- length(id)
-            last <- c(id[-1] != id[-n], TRUE)
-            nxt <- seq_len(n) + 1L
-            nxt[last] <- which(!duplicated(id))[match(id[last], unique(id))]
-            nxt
-      }
-
-      # Repeated vertices, as left by cuts at scale limits passing through
-      # vertices, are dropped, so each edge joins two distinct vertices
-      nxt <- next_vertex(id)
-      repeated <- tiles$x == tiles$x[nxt] & tiles$y == tiles$y[nxt] & tiles$z == tiles$z[nxt] &
-            seq_along(nxt) != nxt
-      if (any(repeated)) {
-            tiles <- tiles[!repeated, , drop = FALSE]
-            panel <- panel[!repeated]
-            id <- id[!repeated]
-      }
-      ring_size <- tabulate(id, nbins = max(id))
-      keep <- ring_size[id] >= 3
-      tiles <- tiles[keep, , drop = FALSE]
-      panel <- panel[keep]
-      id <- match(id[keep], unique(id[keep]))
-      if (nrow(tiles) == 0) return(empty())
-      nxt <- next_vertex(id)
-
-      z <- tiles$z
-      center <- (rowsum(z, id)[, 1] / tabulate(id))[id]
-
-      # Edges, identified by their end vertices, and how many tiles share each
-      vkey <- paste(panel, signif(tiles$x, 12), signif(tiles$y, 12), signif(z, 12), sep = "\r")
-      edge_key <- function(a, b) ifelse(a < b, paste(a, b, sep = "\n"), paste(b, a, sep = "\n"))
-      edge_count <- table(edge_key(vkey, vkey[nxt]))
-
-      # Crossings of each level, in ring order within each tile
-      crossings <- lapply(seq_along(levels), function(li) {
-            above <- z >= levels[li]
-            cr <- which(above != above[nxt])
-            if (length(cr) == 0) return(NULL)
-            to <- nxt[cr]
-            t <- (levels[li] - z[cr]) / (z[to] - z[cr])
-            # Crossings within rounding error of a vertex are at the vertex
-            t[t < 1e-10] <- 0
-            t[t > 1 - 1e-10] <- 1
-            rid <- id[cr]
-            first <- match(rid, rid)
-            k <- seq_along(cr) - first + 1L
-            m <- tabulate(rid, nbins = max(id))[rid]
-
-            # Pair consecutive crossings (1-2, 3-4, ...), or for saddles where the
-            # tile's center is on the other side from the first crossing's start
-            # vertex, (2-3, ..., m-1)
-            shift <- m > 2L & above[cr[first]] != (center[cr] >= levels[li])
-            kk <- ifelse(shift, (k - 2L) %% m + 1L, k)
-            data.frame(from = cr, to = to, t = t, level = li,
-                       seg = paste(rid, li, (kk + 1L) %/% 2L),
-                       end = 2L - kk %% 2L)
+contour_lines <- function(grids, levels) {
+      out <- lapply(seq_along(grids), function(k) {
+            g <- grids[[k]]
+            if (!length(levels)) return(NULL)
+            lines <- isoband::isolines(g$x, g$y, g$z, levels)
+            pieces <- lapply(seq_along(levels), function(l) {
+                  p <- lines[[l]]
+                  if (!length(p$x)) return(NULL)
+                  d <- data.frame(x = p$x, y = p$y)
+                  for (col in setdiff(names(g$values), "z")) d[[col]] <- grid_value(g, col, p$x, p$y)
+                  d$z <- rep(levels[l], length(p$x))
+                  d$level <- rep(levels[l], length(p$x))
+                  d$group <- paste0("contour__line", k, "_", l, "_", p$id)
+                  d
+            })
+            pieces <- bind_rows(pieces)
+            if (!nrow(pieces)) return(NULL)
+            other <- g$other[rep(1, nrow(pieces)), setdiff(names(g$other), "group"), drop = FALSE]
+            rownames(other) <- NULL
+            cbind(pieces, other)
       })
-      cr <- do.call(rbind, crossings)
-      if (is.null(cr)) return(empty())
-      cr <- cr[order(cr$seg, cr$end), , drop = FALSE]
-
-      # Segments with both ends at the same point
-      t <- cr$t
-      from <- cr$from
-      to <- cr$to
-      vertex <- ifelse(t == 0, from, ifelse(t == 1, to, NA_integer_))
-      s1 <- seq(1, nrow(cr), by = 2)
-      s2 <- s1 + 1L
-      lerp <- function(v) v[from] * (1 - t) + v[to] * t
-      px <- lerp(tiles$x)
-      py <- lerp(tiles$y)
-      pz <- lerp(z)
-      keep_seg <- !(px[s1] == px[s2] & py[s1] == py[s2] & pz[s1] == pz[s2])
-
-      # Segments along a tile edge: kept once if the edge is shared, else dropped
-      v1 <- vertex[s1]
-      v2 <- vertex[s2]
-      along <- !is.na(v1) & !is.na(v2) & (nxt[v1] == v2 | nxt[v2] == v1)
-      key <- rep(NA_character_, length(s1))
-      key[along] <- edge_key(vkey[v1[along]], vkey[v2[along]])
-      tiles_on_edge <- rep(2L, length(s1))
-      tiles_on_edge[along] <- as.integer(edge_count[key[along]])
-      keep_seg <- keep_seg & tiles_on_edge > 1 & !duplicated(key, incomparables = NA)
-      keep_row <- rep(keep_seg, each = 2)
-      if (!any(keep_row)) return(empty())
-
-      # Segment rows: double columns interpolated, others from the tile
-      out <- tiles[from, setdiff(names(tiles), "order"), drop = FALSE]
-      dbl <- setdiff(names(out)[vapply(out, is.double, logical(1))], c("x", "y", "z"))
-      for (col in dbl) {
-            v <- lerp(tiles[[col]])
-            out[[col]] <- rep((v[s1] + v[s2]) / 2, each = 2)
+      out <- bind_rows(out)
+      if (!length(out) || !nrow(out)) {
+            return(data.frame(x = numeric(0), y = numeric(0), z = numeric(0), level = numeric(0),
+                              group = character(0)))
       }
-      out$x <- px
-      out$y <- py
-      out$z <- pz
-      out$level <- levels[cr$level]
-      grad <- tile_gradients(tiles$x, tiles$y, z, id)
-      out$normal_x <- -grad$dzdx[id[from]]
-      out$normal_y <- -grad$dzdy[id[from]]
-      out$normal_z <- 1
-      center <- function(v) (rowsum(v, id, reorder = TRUE)[, 1] / tabulate(id))[id[from]]
-      out$.tile_x <- center(tiles$x)
-      out$.tile_y <- center(tiles$y)
-      out$.tile_z <- center(z)
-      out$group <- paste0(tiles$group[from], "::contour", match(cr$seg, unique(cr$seg)))
-      out <- out[keep_row, , drop = FALSE]
-      out$point_type <- rep(c("start", "end"), length.out = nrow(out))
-      out$segment_id <- rep(seq_len(nrow(out) / 2), each = 2)
-      out$.prim <- "segment"
-      rownames(out) <- NULL
       out
 }
 
-#' Gradients of the least-squares plane through each tile
+#' Values of a grid's column at points on the grid, interpolated bilinearly
 #'
-#' The fit used for the normals of surface tiles in
-#' `compute_surface_gradients_from_vertices()`. Least-squares slopes rescale
-#' with the axes, so normals computed in data space and transformed to the
-#' standardized space match those computed there.
-#'
-#' @param x,y,z Vertex coordinates.
-#' @param id Integer tile index of each vertex.
-#' @return List of `dzdx` and `dzdy`, one per tile.
+#' @param g A grid, from `contour_grid()`.
+#' @param col Name of a double column.
+#' @param px,py Points.
+#' @return Values at the points (`NA` in cells with a missing corner value).
 #' @keywords internal
 #' @noRd
-tile_gradients <- function(x, y, z, id) {
-      sums <- function(v) rowsum(v, id, reorder = TRUE)[, 1]
-      n <- tabulate(id)
-      sx <- sums(x); sy <- sums(y); sz <- sums(z)
-      Sxx <- n * sums(x * x) - sx^2
-      Syy <- n * sums(y * y) - sy^2
-      Sxy <- n * sums(x * y) - sx * sy
-      Sxz <- n * sums(x * z) - sx * sz
-      Syz <- n * sums(y * z) - sy * sz
-      denom <- Sxx * Syy - Sxy^2
-      list(dzdx = ifelse(abs(denom) > 1e-10, (Syy * Sxz - Sxy * Syz) / denom,
-                         ifelse(abs(Sxx) > 1e-10, Sxz / Sxx, 0)),
-           dzdy = ifelse(abs(denom) > 1e-10, (Sxx * Syz - Sxy * Sxz) / denom,
-                         ifelse(abs(Syy) > 1e-10, Syz / Syy, 0)))
+grid_value <- function(g, col, px, py) {
+      m <- g$values[[col]]
+      nx <- length(g$x); ny <- length(g$y)
+      j <- pmin(findInterval(px, g$x, all.inside = TRUE), nx - 1)
+      i <- pmin(findInterval(py, g$y, all.inside = TRUE), ny - 1)
+      tx <- (px - g$x[j]) / (g$x[j + 1] - g$x[j])
+      ty <- (py - g$y[i]) / (g$y[i + 1] - g$y[i])
+      v00 <- m[cbind(i, j)]; v10 <- m[cbind(i, j + 1)]
+      v01 <- m[cbind(i + 1, j)]; v11 <- m[cbind(i + 1, j + 1)]
+      (1 - ty) * ((1 - tx) * v00 + tx * v10) + ty * ((1 - tx) * v01 + tx * v11)
 }
 
-#' Light the colors of contour lines
+#' Paths as segment rows
+#'
+#' @param data Path rows, each path's rows contiguous and in order.
+#' @return Two rows per segment between consecutive vertices of a path
+#'   (`point_type` "start" and "end"), each segment its own `group`, with
+#'   `.prim = "segment"`.
+#' @keywords internal
+#' @noRd
+path_segments <- function(data) {
+      n <- nrow(data)
+      starts <- which(data$group[-n] == data$group[-1])
+      if (!length(starts)) return(data[0, , drop = FALSE])
+      out <- data[c(rbind(starts, starts + 1)), , drop = FALSE]
+      rownames(out) <- NULL
+      id <- rep(seq_along(starts), each = 2)
+      out$group <- paste0(out$group, "__seg", id)
+      out$segment_id <- id
+      out$point_type <- rep(c("start", "end"), length(starts))
+      out$.prim <- rep("segment", nrow(out))
+      out
+}
+
+
+#' Light the colors of draped lines
 #'
 #' Lines are shaded in their own color, whichever colors the light targets on
 #' polygons, unless the light shades neither. They get no specular glints.

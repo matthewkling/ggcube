@@ -130,7 +130,10 @@ GeomPolygon3D <- ggproto("GeomPolygon3D", Geom,
 #'   hole coordinates are interpreted. See [ggplot2::geom_polygon()] for reference.
 #' @inheritParams polygon_params
 #' @inheritParams light_param
-#' @inheritParams position_param
+#' @param position Position adjustment, defaults to `"identity"`. Use
+#'   [position_on_face()] to place the layer on faces of the panel, or
+#'   [position_drape()] to lay it over another layer's faces, such as a
+#'   surface.
 #' @inheritParams on_top_param
 #' @inheritParams annotate_params
 #'
@@ -193,7 +196,8 @@ geom_polygon_3d <- function(mapping = NULL, data = NULL, stat = StatIdentity3D,
       check_on_top(on_top)
 
       out <- layer(
-            geom = GeomPolygon3D, mapping = mapping, data = data, stat = get_proto(stat, "stat"),
+            geom = drape_proto(GeomPolygon3D, position), mapping = mapping, data = data,
+            stat = drape_proto(get_proto(stat, "stat"), position),
             position = position, show.legend = show.legend, inherit.aes = inherit.aes,
             params = list(rule = rule,
                           scale_depth = scale_depth, on_top = on_top,
