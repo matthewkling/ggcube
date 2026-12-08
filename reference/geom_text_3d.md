@@ -35,6 +35,7 @@ geom_text_3d(
   fontface = "plain",
   spacing = 0,
   tolerance = 0.01,
+  parse = FALSE,
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE
@@ -66,6 +67,7 @@ stat_text_3d(
   fontface = "plain",
   spacing = 0,
   tolerance = 0.01,
+  parse = FALSE,
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE
@@ -207,6 +209,14 @@ stat_text_3d(
 
   (Polygon method only) Bezier curve tolerance for text outlines. Lower
   values give smoother curves but more vertices.
+
+- parse:
+
+  (Billboard method only) If `TRUE`, labels are parsed into expressions
+  and displayed as described in
+  [grDevices::plotmath](https://rdrr.io/r/grDevices/plotmath.html), as
+  [`ggplot2::geom_text()`](https://ggplot2.tidyverse.org/reference/geom_text.html)
+  does.
 
 - na.rm:
 

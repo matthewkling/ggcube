@@ -21,6 +21,8 @@ geom_path_3d(
   arrow = NULL,
   arrow.fill = NULL,
   lineend = "butt",
+  linejoin = "round",
+  linemitre = 10,
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE
@@ -37,6 +39,8 @@ stat_path_3d(
   arrow = NULL,
   arrow.fill = NULL,
   lineend = "butt",
+  linejoin = "round",
+  linemitre = 10,
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE
@@ -120,6 +124,15 @@ stat_path_3d(
 - lineend:
 
   Line end style, one of "round", "butt", "square".
+
+- linejoin:
+
+  Line join style, one of "round", "mitre", "bevel", where consecutive
+  segments of a path are drawn as one line, and at arrowheads.
+
+- linemitre:
+
+  Line mitre limit, a number greater than 1, for `linejoin = "mitre"`.
 
 - na.rm:
 

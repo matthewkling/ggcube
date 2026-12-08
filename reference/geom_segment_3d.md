@@ -21,6 +21,7 @@ geom_segment_3d(
   arrow = NULL,
   arrow.fill = NULL,
   lineend = "butt",
+  linejoin = "round",
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE
@@ -37,6 +38,7 @@ stat_segment_3d(
   arrow = NULL,
   arrow.fill = NULL,
   lineend = "butt",
+  linejoin = "round",
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE
@@ -119,6 +121,12 @@ stat_segment_3d(
 - lineend:
 
   Line end style, one of "round", "butt", "square".
+
+- linejoin:
+
+  Line join style, one of "round", "mitre", "bevel", used at arrowheads,
+  and where segments meeting end to start in the same style are drawn as
+  one line.
 
 - na.rm:
 

@@ -25,6 +25,7 @@ geom_label_3d(
   border.color = NULL,
   text.colour = NULL,
   text.color = NULL,
+  parse = FALSE,
   scale_depth = TRUE,
   on_top = FALSE,
   na.rm = FALSE,
@@ -79,6 +80,14 @@ geom_label_3d(
 - text.colour, text.color:
 
   Color of the text; by default, `colour`.
+
+- parse:
+
+  If `TRUE`, labels are parsed into expressions and displayed as
+  described in
+  [grDevices::plotmath](https://rdrr.io/r/grDevices/plotmath.html), as
+  [`ggplot2::geom_label()`](https://ggplot2.tidyverse.org/reference/geom_text.html)
+  does.
 
 - scale_depth:
 

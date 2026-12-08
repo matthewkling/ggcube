@@ -371,6 +371,16 @@ plots relative to the prior version:
   [`geom_path_3d()`](https://matthewkling.github.io/ggcube/reference/geom_path_3d.md)
   gain an `arrow.fill` argument. Closed arrowheads are now filled with
   the line color by default, as in ggplot2.
+- [`geom_path_3d()`](https://matthewkling.github.io/ggcube/reference/geom_path_3d.md)
+  gains `linejoin` and `linemitre` arguments, and
+  [`geom_segment_3d()`](https://matthewkling.github.io/ggcube/reference/geom_segment_3d.md)
+  a `linejoin` argument, as in ggplot2.
+- [`geom_text_3d()`](https://matthewkling.github.io/ggcube/reference/geom_text_3d.md)
+  (billboard method) and
+  [`geom_label_3d()`](https://matthewkling.github.io/ggcube/reference/geom_label_3d.md)
+  gain a `parse` argument, which displays labels as plotmath
+  expressions, as in
+  [`ggplot2::geom_text()`](https://ggplot2.tidyverse.org/reference/geom_text.html).
 - New
   [`ggarrow_3d()`](https://matthewkling.github.io/ggcube/reference/ggarrow_3d.md)
   draws arrows with the heads and fins of the ggarrow package, projected

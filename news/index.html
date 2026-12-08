@@ -163,6 +163,10 @@
 <li>Axis titles in <code><a href="../reference/coord_3d.html">coord_3d()</a></code> now sit straight out from the middle of their axis, as in ggplot2.</li>
 <li>
 <code><a href="../reference/geom_segment_3d.html">geom_segment_3d()</a></code> and <code><a href="../reference/geom_path_3d.html">geom_path_3d()</a></code> gain an <code>arrow.fill</code> argument. Closed arrowheads are now filled with the line color by default, as in ggplot2.</li>
+<li>
+<code><a href="../reference/geom_path_3d.html">geom_path_3d()</a></code> gains <code>linejoin</code> and <code>linemitre</code> arguments, and <code><a href="../reference/geom_segment_3d.html">geom_segment_3d()</a></code> a <code>linejoin</code> argument, as in ggplot2.</li>
+<li>
+<code><a href="../reference/geom_text_3d.html">geom_text_3d()</a></code> (billboard method) and <code><a href="../reference/geom_label_3d.html">geom_label_3d()</a></code> gain a <code>parse</code> argument, which displays labels as plotmath expressions, as in <code><a href="https://ggplot2.tidyverse.org/reference/geom_text.html" class="external-link">ggplot2::geom_text()</a></code>.</li>
 <li>New <code><a href="../reference/ggarrow_3d.html">ggarrow_3d()</a></code> draws arrows with the heads and fins of the ggarrow package, projected as 3D geometry (<a href="https://github.com/matthewkling/ggcube/issues/24" class="external-link">#24</a>).</li>
 <li>Arrowheads from <code><a href="https://rdrr.io/r/grid/arrow.html" class="external-link">grid::arrow()</a></code> are now drawn as projected 3D geometry, foreshortened and depth-scaled with the plot.</li>
 <li>

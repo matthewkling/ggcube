@@ -70,6 +70,7 @@ the whole of their boxes, so they're hidden by what's in front of them.</p>
 <span>  border.color <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  text.colour <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  text.color <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  parse <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  scale_depth <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  on_top <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  na.rm <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -122,6 +123,11 @@ the text's color (<code>colour</code>).</p></dd>
 
 <dt id="arg-text-colour-text-color">text.colour, text.color<a class="anchor" aria-label="anchor" href="#arg-text-colour-text-color"></a></dt>
 <dd><p>Color of the text; by default, <code>colour</code>.</p></dd>
+
+
+<dt id="arg-parse">parse<a class="anchor" aria-label="anchor" href="#arg-parse"></a></dt>
+<dd><p>If <code>TRUE</code>, labels are parsed into expressions and displayed
+as described in <a href="https://rdrr.io/r/grDevices/plotmath.html" class="external-link">grDevices::plotmath</a>, as <code><a href="https://ggplot2.tidyverse.org/reference/geom_text.html" class="external-link">ggplot2::geom_label()</a></code> does.</p></dd>
 
 
 <dt id="arg-scale-depth">scale_depth<a class="anchor" aria-label="anchor" href="#arg-scale-depth"></a></dt>
