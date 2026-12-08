@@ -43,13 +43,23 @@ parameters for different faces and on the primary 3D layer, add each as a separa
 
 \strong{For 2D layers} (\code{axes = c("dim1", "dim2")}):
 \itemize{
-\item Renames the layer's x,y columns to match the specified 3D axes
+\item Renames the layer's x,y columns (and their ends, minima, and maxima) to
+match the specified 3D axes
 \item Adds the missing third dimension
 \item Adds projection metadata for coord_3d
 \item Only single faces are supported for 2D layers
 }
 
 The actual projection happens during coordinate transformation in coord_3d.
+
+ggplot2's points, text and labels, paths, lines, steps, segments,
+rectangles, tiles, rasters, and polygons are laid on the face as part of
+the plot's 3D scene, as \code{\link[=position_drape]{position_drape()}} lays layers on other layers, so
+they're hidden behind 3D layers in front of the face, and stacked in layer
+order with other layers on it. They're unlit and not scaled by depth. Text
+layers support \code{parse = TRUE}, but not \code{check_overlap = TRUE}. Other
+2D layers, such as \code{geom_smooth()}, are drawn by their own geoms, over or
+under the 3D scene by layer order.
 
 \strong{Compatibility Note:} This position adjustment is not compatible with all 2D stats.
 It works well with \code{stat_density_2d()} and other

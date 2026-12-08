@@ -45,9 +45,10 @@ ggplot(mpg, aes(x = displ, y = hwy, z = drv, color = class)) +
       coord_3d()
 ```
 
-Some standard ggplot2 layers like `geom_point()` work in 3D automatically. ggcube also
-provides 3D-specific layer functions for surfaces, paths, volumes, and text, described
-below.
+Standard ggplot2 points, lines, paths, segments, polygons, and text work in 3D when given
+a `z`: they're projected into the cube and depth-sorted with the plot's other layers,
+while looking as they do in 2D. ggcube also provides 3D-specific layer functions for
+surfaces, paths, volumes, and text, described below.
 
 
 ## Controlling the view
@@ -87,11 +88,11 @@ all view parameters.
 
 ## 3D layers
 
-Most standard ggplot2 geoms are designed around 2D coordinate assumptions, and won't
-render correctly with `coord_3d()`. (An exception is `geom_point()`, which works out
-of the box as shown above, albeit with ordering and sizing limitations.) ggcube provides 
-a range of 3D-native layer functions that cover common 3D plot types, including points, 
-surfaces, bars, paths, and text.
+Many standard ggplot2 geoms are designed around 2D coordinate assumptions, and won't
+render correctly with `coord_3d()`. (The exceptions are points, lines, paths, segments,
+polygons, and text, which work out of the box as shown above, but without depth cues
+such as perspective-scaled sizes.) ggcube provides a range of 3D-native layer functions
+that cover common 3D plot types, including points, surfaces, bars, paths, and text.
 
 Here's a quick tour of the main categories.
 

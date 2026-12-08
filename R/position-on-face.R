@@ -27,12 +27,22 @@
 #'          parameters for different faces and on the primary 3D layer, add each as a separate layer call.
 #'
 #' **For 2D layers** (`axes = c("dim1", "dim2")`):
-#' - Renames the layer's x,y columns to match the specified 3D axes
+#' - Renames the layer's x,y columns (and their ends, minima, and maxima) to
+#'   match the specified 3D axes
 #' - Adds the missing third dimension
 #' - Adds projection metadata for coord_3d
 #' - Only single faces are supported for 2D layers
 #'
 #' The actual projection happens during coordinate transformation in coord_3d.
+#'
+#' ggplot2's points, text and labels, paths, lines, steps, segments,
+#' rectangles, tiles, rasters, and polygons are laid on the face as part of
+#' the plot's 3D scene, as [position_drape()] lays layers on other layers, so
+#' they're hidden behind 3D layers in front of the face, and stacked in layer
+#' order with other layers on it. They're unlit and not scaled by depth. Text
+#' layers support `parse = TRUE`, but not `check_overlap = TRUE`. Other
+#' 2D layers, such as `geom_smooth()`, are drawn by their own geoms, over or
+#' under the 3D scene by layer order.
 #'
 #' **Compatibility Note:** This position adjustment is not compatible with all 2D stats.
 #' It works well with `stat_density_2d()` and other
@@ -253,17 +263,16 @@ PositionOnFace <- ggproto("PositionOnFace", Position,
                                       } else {
                                             # 2D case
                                             # If the layer doesn't have both x and y aesthetics, return unchanged
-                                            if (!all(c("x", "y") %in% names(data))) {
+                                            if (!all(c("x", "y") %in% names(data)) && !all(c("xmin", "ymin") %in% names(data))) {
                                                   warning("position_on_face requires both x and y aesthetics")
                                                   return(data)
                                             }
 
                                             if(face == "3D") stop("the selected stat or `axes` specification is incompatible with `faces = '3D'` .")
 
-                                            face_data <- data
-                                            # Map the 2D x,y columns to the correct 3D dimensions
-                                            # Rename columns based on axes specification
-                                            names(face_data)[match(c("x", "y"), names(face_data))] <- self$axes
+                                            # Map the 2D x and y columns (and their ends,
+                                            # minima, and maxima) to the face's axes
+                                            face_data <- rename_face_axes(data, self$axes)
 
                                             # Add the missing dimension with placeholder value
                                             missing_dim <- setdiff(c("x", "y", "z"), self$axes)
@@ -291,6 +300,10 @@ PositionOnFace <- ggproto("PositionOnFace", Position,
 
                                       all_face_data[[length(all_face_data) + 1]] <- face_data
                                 }
+
+                                # ggplot2's 2D layers are laid on the faces when drawn,
+                                # in the depth-sorted scene
+                                if (!is.null(self$axes)) use_on_face_geom()
 
                                 # Combine all face data
                                 if (length(all_face_data) == 1) {
@@ -330,4 +343,42 @@ allow_dropped_z <- function(plot) {
 stat_dropping_z <- function(stat) {
       force(stat)
       ggproto(NULL, stat, dropped_aes = c(stat$dropped_aes, "z"))
+}
+
+
+#' Rename a 2D layer's position columns to a face's axes
+#'
+#' @param data The layer's data.
+#' @param axes The axes the layer's `x` and `y` go on, e.g. `c("x", "z")`.
+#' @return `data`, with `x`, `xend`, `xmin`, `xmax` renamed to `axes[1]`'s,
+#'   and `y`'s to `axes[2]`'s.
+#' @keywords internal
+#' @noRd
+rename_face_axes <- function(data, axes) {
+      suffix <- c("", "end", "min", "max")
+      old <- c(paste0("x", suffix), paste0("y", suffix))
+      new <- c(paste0(axes[1], suffix), paste0(axes[2], suffix))
+      hit <- match(names(data), old)
+      names(data)[!is.na(hit)] <- new[hit[!is.na(hit)]]
+      data
+}
+
+#' Draw the layer being built on faces of the panel, in the scene
+#'
+#' ggplot2's 2D layers placed with `position_on_face(axes = )` are drawn by
+#' `on_face_geom()`, which lays them on the faces as part of the depth-sorted
+#' scene. ggcube's layers are already in the scene, and geoms that can't be
+#' laid on faces this way are drawn by their own geoms, as before.
+#'
+#' @return `NULL`, invisibly.
+#' @keywords internal
+#' @noRd
+use_on_face_geom <- function() {
+      build <- find_build_layer()
+      if (is.null(build)) return(invisible())
+      layer <- build$layers[[build$index]]
+      geom <- if (inherits(layer$geom, "GeomOnFace")) layer$geom$face_geom else layer$geom
+      if (is_ggcube_proto(geom) || is.null(drape_kind(geom))) return(invisible())
+      layer$geom <- on_face_geom(geom)
+      invisible()
 }

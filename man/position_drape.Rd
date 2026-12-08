@@ -82,9 +82,12 @@ in boxes facing the viewer, as \code{geom_label()} draws them), paths and lines
 point, path, segment, polygon, and text layers, and reference lines from
 \code{\link[=geom_refline_3d]{geom_refline_3d()}} (in place of \code{geom_hline()}, \code{geom_vline()}, and
 \code{geom_abline()}). Where draped layers overlap, later layers are drawn on
-top, as in ggplot2, and within a layer, later rows. Draped lines are drawn
-with round ends. Their arrows are drawn where paths start or end on the
-faces, not where they run off them.
+top, as in ggplot2, and within a layer, later rows. Draped lines use their
+layer's \code{lineend} and \code{linejoin}; with \code{lineend = "butt"}, thick lines can
+show small notches where they break between differently shaded pieces,
+which \code{lineend = "round"} hides. Their arrows are drawn where paths start
+or end on the faces, not where they run off them. Text layers support
+\code{parse = TRUE}, but not \code{check_overlap = TRUE}.
 }
 \examples{
 p <- ggplot(mountain, aes(x, y, z)) +

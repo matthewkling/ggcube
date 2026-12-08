@@ -134,7 +134,8 @@ test_that("layers whose columns differ in type are drawn together, each with its
             suppressWarnings(geom_point_3d(aes(x, y, z), inherit.aes = FALSE, ref_lines = TRUE,
                           data = data.frame(x = 0.5, y = 0.5, z = 0.5))) +
             coord_3d()
-      segs <- find_grobs(drawn_grob(p), "segments")
+      g <- drawn_grob(p)
+      segs <- c(find_grobs(g, "segments"), find_grobs(g, "polyline"))
       ltys <- unlist(lapply(segs, function(s) s$gp$lty))
       expect_true("dashed" %in% ltys)
       expect_true(any(ltys %in% c(1, "1", "solid")))

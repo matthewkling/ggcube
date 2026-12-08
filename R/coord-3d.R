@@ -593,7 +593,9 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
 
                    # Runs before the layers' stats are computed
                    setup_params = function(self, data) {
-                         allow_dropped_z(find_build_plot())
+                         plot <- find_build_plot()
+                         allow_dropped_z(plot)
+                         use_scene_geoms(plot)
                          ggproto_parent(CoordCartesian, self)$setup_params(data)
                    },
 

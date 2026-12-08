@@ -228,8 +228,16 @@ scene_rows <- function(layers, panel_pt = NULL) {
                   if (".prim" %in% names(f)) f$.prim <- as.character(f$.prim)
             }
             if (".host" %in% names(f)) {
-                  h <- match(layers[[i]]$host %||% NA_character_, layer_names)
-                  f$.host <- if (multi && !is.na(h)) paste0("L", h, "::", f$.host, recycle0 = TRUE) else rep(NA_character_, nrow(f))
+                  # Layers on faces of the panel name their faces themselves
+                  host <- layers[[i]]$host %||% NA_character_
+                  h <- match(host, layer_names)
+                  f$.host <- if (identical(host, ".faces")) {
+                        as.character(f$.host)
+                  } else if (multi && !is.na(h)) {
+                        paste0("L", h, "::", f$.host, recycle0 = TRUE)
+                  } else {
+                        rep(NA_character_, nrow(f))
+                  }
             }
             f
       })
@@ -369,7 +377,8 @@ drawn_extents <- function(rows) {
             } else 0
             box[text, ] <- text_box_offsets(col("label", ""), fontsize, col("family", ""),
                                             col("fontface", 1), lineheight, col("hjust", 0.5),
-                                            col("vjust", 0.5), col("angle", 0), pad)
+                                            col("vjust", 0.5), col("angle", 0), pad,
+                                            parse = col(".parse", FALSE) %in% TRUE)
       }
       list(radius = ifelse(prim %in% "point", radius, 0),
            halfwidth = ifelse(prim %in% "segment", lw * .pt * lwd_pt / 2, 0),
@@ -414,11 +423,15 @@ label_unit_pt <- function(value, unit, fontsize, lineheight) {
 #' @param pad Padding around the text, in points, for labels drawn in boxes:
 #'   the box is the text's box widened by the padding on every side, and
 #'   placed by the label's justification.
+#' @param parse Per label, whether it's parsed into an expression (see
+#'   `parse_label()`). An expression's box is its extent as grid draws it on
+#'   the current device.
 #' @return Matrix with a row per label: the x offsets of its corners (`x1`--
 #'   `x4`, in order around the box) then their y offsets (`y1`--`y4`).
 #' @keywords internal
 #' @noRd
-text_box_offsets <- function(label, fontsize, family, fontface, lineheight, hjust, vjust, angle, pad = 0) {
+text_box_offsets <- function(label, fontsize, family, fontface, lineheight, hjust, vjust, angle, pad = 0,
+                             parse = FALSE) {
       n <- length(label)
       label <- as.character(label)
       label[is.na(label)] <- ""
@@ -457,6 +470,12 @@ text_box_offsets <- function(label, fontsize, family, fontface, lineheight, hjus
       width <- as.numeric(tapply(line_width, factor(each, levels = seq_len(n)), max))
       width[!is.finite(width)] <- 0
       height <- fontsize * (1 + lineheight * (lengths(lines) - 1))
+      for (i in which(rep_len(parse, n) %in% TRUE)) {
+            text <- grid::textGrob(parse_label(label[i]),
+                                   gp = grid::gpar(fontsize = fontsize[i], fontfamily = family[i], fontface = face[i]))
+            width[i] <- grid::convertWidth(grid::grobWidth(text), "points", valueOnly = TRUE)
+            height[i] <- grid::convertHeight(grid::grobHeight(text), "points", valueOnly = TRUE)
+      }
       pad <- rep_len(pad, n)
       width <- width + 2 * pad
       height <- height + 2 * pad

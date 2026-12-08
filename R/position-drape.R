@@ -68,9 +68,12 @@
 #' point, path, segment, polygon, and text layers, and reference lines from
 #' [geom_refline_3d()] (in place of `geom_hline()`, `geom_vline()`, and
 #' `geom_abline()`). Where draped layers overlap, later layers are drawn on
-#' top, as in ggplot2, and within a layer, later rows. Draped lines are drawn
-#' with round ends. Their arrows are drawn where paths start or end on the
-#' faces, not where they run off them.
+#' top, as in ggplot2, and within a layer, later rows. Draped lines use their
+#' layer's `lineend` and `linejoin`; with `lineend = "butt"`, thick lines can
+#' show small notches where they break between differently shaded pieces,
+#' which `lineend = "round"` hides. Their arrows are drawn where paths start
+#' or end on the faces, not where they run off them. Text layers support
+#' `parse = TRUE`, but not `check_overlap = TRUE`.
 #'
 #' @return A ggplot2 position object.
 #' @seealso [position_on_face()] for placing layers flat on the faces of the
@@ -427,10 +430,11 @@ drape_geom <- function(geom, spec) {
                           kind <- "flat"
                           check_flat_shapes(data$shape)
                     }
-                    if (inherits(self$draped_geom, c("GeomLabel", "GeomLabel3D"))) panels <- lapply(panels, label_columns, params = params)
+                    if (kind == "text") panels <- lapply(panels, text_columns, geom = self$draped_geom, params = params)
                     lapply(panels, function(d) {
                           if (nrow(d) == 0) return(zeroGrob())
                           panel_params <- layout$panel_params[[d$PANEL[1]]]
+                          if (kind %in% c("polygon", "rect")) d <- fill_alpha(d, self$draped_geom)
                           if (kind == "refline") {
                                 d <- refline_drape_rows(d, params, panel_params, self$drape_spec$from)
                                 kind <- "segment"
@@ -438,10 +442,41 @@ drape_geom <- function(geom, spec) {
                           }
                           grid::gTree(prims = drape_primitives(d, kind, drape_axes(self$drape_spec$from), params),
                                       kind = kind, spec = self$drape_spec,
-                                      arrow = params$arrow, arrow.fill = params$arrow.fill,
+                                      arrow = params$arrow, arrow.fill = params$arrow.fill, line = line_style(params),
                                       panel_params = panel_params, coord = coord, cl = "ggcube_drape")
                     })
               })
+}
+
+#' A line layer's end and join styles
+#'
+#' @param params The layer's parameters.
+#' @return List of `lineend`, `linejoin`, and `linemitre`, as the layer sets
+#'   them, or ggplot2's defaults.
+#' @keywords internal
+#' @noRd
+line_style <- function(params) {
+      list(lineend = params$lineend %||% "butt", linejoin = params$linejoin %||% "round",
+           linemitre = params$linemitre %||% 10)
+}
+
+#' Apply a 2D layer's alpha to its polygons' fill only
+#'
+#' ggplot2's polygon and rectangle geoms apply `alpha` to their fill, not
+#' their outline, but the scene applies it to both, so it's folded into the
+#' fill.
+#'
+#' @param data The layer's rows.
+#' @param geom The layer's geom.
+#' @return `data`, with `alpha` folded into `fill` for ggplot2's geoms.
+#' @keywords internal
+#' @noRd
+fill_alpha <- function(data, geom) {
+      if (is_ggcube_proto(geom) || !all(c("fill", "alpha") %in% names(data))) return(data)
+      a <- data$alpha
+      data$fill <- ifelse(is.na(a), data$fill, alpha(data$fill, a))
+      data$alpha <- NA_real_
+      data
 }
 
 #' Error message for a layer position_drape() can't drape
@@ -641,11 +676,14 @@ drape_stairstep <- function(data, A, B, direction = "hv") {
 #' @keywords internal
 #' @noRd
 resolve_drapes <- function(grobs) {
+      # Layers on faces of the panel first, since they're not hosts
+      on_face <- which(vapply(grobs, inherits, logical(1), "ggcube_face_drapes"))
+      for (k in on_face) grobs[[k]] <- resolve_face_drapes(grobs[[k]])
       is_drape <- vapply(grobs, inherits, logical(1), "ggcube_drape")
       if (!any(is_drape)) return(grobs)
       for (k in which(is_drape)) {
             d <- grobs[[k]]
-            host <- drape_host(grobs, d$spec, draped = which(is_drape))
+            host <- drape_host(grobs, d$spec, draped = c(which(is_drape), on_face))
             if (is.null(host)) {
                   what <- if (is.null(d$spec$onto)) "no layer of polygons" else
                         paste0("layer ", d$spec$onto, " has no faces")
@@ -745,6 +783,21 @@ hidden_drape_faces <- function(faces, rows_of, normal, id, ax, side) {
 #' @keywords internal
 #' @noRd
 drape_onto <- function(d, host) {
+      out <- drape_rows(d, host)
+      if (is.null(out)) return(grid::nullGrob())
+      drape_layer_grob(d, out, host$grob$name)
+}
+
+#' Rows of a layer draped onto a host's faces
+#'
+#' @param d A `ggcube_drape` grob.
+#' @param host The host, from `drape_host()` or `face_host()`.
+#' @return `NULL` if nothing lands on the faces, or a list of the draped rows
+#'   (in data space, with `.host` naming their faces), the kind of
+#'   primitive, and, for flat markers, their centers and the draping context.
+#' @keywords internal
+#' @noRd
+drape_rows <- function(d, host) {
       pp <- d$panel_params
       ax <- drape_axes(d$spec$from)
       lim <- lapply(c(x = "x", y = "y", z = "z"), function(a) pp$scale_info[[a]]$limits)
@@ -863,30 +916,128 @@ drape_onto <- function(d, host) {
       }
       # Flat markers' centers stay, to place their outlines' pieces
       if (length(ctx$hidden) && pr$kind != "flat") rows <- slice_rows(rows, !rows$.host %in% ctx$hidden)
-      if (!nrow(rows)) return(grid::nullGrob())
+      if (!nrow(rows)) return(NULL)
       if (!is.null(d$spec$light)) rows <- attach_light(rows, d$spec$light)
+      list(rows = rows, kind = pr$kind, centers = if (pr$kind == "flat") centers, ctx = ctx)
+}
 
-      coords <- d$coord$transform(rows, pp, sort = FALSE)
-      kind <- pr$kind
+#' The layer grob of a draped layer's rows
+#'
+#' @param d The `ggcube_drape` grob.
+#' @param out Output of `drape_rows()`.
+#' @param host The host's name, as the scene knows it.
+#' @return A layer grob for the scene.
+#' @keywords internal
+#' @noRd
+drape_layer_grob <- function(d, out, host) {
+      pp <- d$panel_params
+      coords <- d$coord$transform(out$rows, pp, sort = FALSE)
+      kind <- out$kind
       if (kind == "flat") {
+            centers <- out$centers; ctx <- out$ctx
             prepare <- function(rows, panel_pt) {
                   drape_flat_markers(rows, panel_pt, centers, ctx, d$coord, d$spec$light)
             }
             finish <- function(coords) blend_light(style_flat_markers(coords))
-            return(layer_scene_grob(coords, pp, finish, list(rule = "evenodd"), prepare = prepare,
-                                    host = host$grob$name))
+            return(layer_scene_grob(coords, pp, finish, list(rule = "evenodd"), prepare = prepare, host = host))
       }
+      depth <- d$spec$scale_depth %||% TRUE
       finish <- switch(kind,
                        point = function(coords) {
                              if (!"linewidth" %in% names(coords)) coords$linewidth <- 0.5
-                             apply_depth_scaling(coords, TRUE)
+                             apply_depth_scaling(coords, depth)
                        },
-                       text = function(coords) apply_depth_scaling(coords, TRUE),
-                       segment = function(coords) blend_line_light(apply_depth_scaling(coords, TRUE)),
-                       polygon = function(coords) blend_light(apply_depth_scaling(coords, TRUE)))
-      render <- switch(kind, segment = list(lineend = "round", arrow = d$arrow, arrow.fill = d$arrow.fill),
+                       text = function(coords) apply_depth_scaling(coords, depth),
+                       segment = function(coords) blend_line_light(apply_depth_scaling(coords, depth)),
+                       polygon = function(coords) blend_light(apply_depth_scaling(coords, depth)))
+      render <- switch(kind, segment = c(d$line %||% line_style(list()), list(arrow = d$arrow, arrow.fill = d$arrow.fill)),
                        polygon = list(rule = "evenodd"), list())
-      layer_scene_grob(coords, pp, finish, render, host = host$grob$name)
+      layer_scene_grob(coords, pp, finish, render, host = host)
+}
+
+#' A face of the panel, as a host to lay a layer on
+#'
+#' @param pp The panel's parameters.
+#' @param face The face, e.g. `"zmin"`.
+#' @return A host like `drape_host()`'s: a list with `grob$rows`, the face as
+#'   one polygon in cube space (its group, `"face:<face>"`, names the face
+#'   its rows lie on), and `grob$name`, `".faces"`.
+#' @keywords internal
+#' @noRd
+face_host <- function(pp, face) {
+      ax <- drape_axes(face)
+      lim <- lapply(c(x = "x", y = "y", z = "z"), function(a) pp$scale_info[[a]]$limits)
+      eff <- stats::setNames(compute_effective_ratios(lim, pp$scales, pp$ratio), c("x", "y", "z"))
+      half <- eff / 2
+      rows <- data.frame(group = paste0("face:", face), a = half[[ax$a]] * c(-1, 1, 1, -1),
+                         b = half[[ax$b]] * c(-1, -1, 1, 1),
+                         w = half[[ax$w]] * if (ax$side == "max") 1 else -1)
+      names(rows)[2:4] <- paste0(".", c(ax$a, ax$b, ax$w), "3d")
+      list(grob = list(rows = rows, name = ".faces"))
+}
+
+#' A geom drawing a 2D layer on faces of the panel, in the scene
+#'
+#' 2D ggplot2 layers placed on faces with `position_on_face(axes = )` are
+#' laid on each face as they would be draped onto it, so they're depth-sorted
+#' with the plot's other layers. They're unlit and not scaled by depth, as
+#' ggplot2 draws them.
+#'
+#' @param geom The layer's geom, of a kind `drape_kind()` supports.
+#' @return A child of `geom` whose `draw_layer()` gives, per panel, a
+#'   `ggcube_face_drapes` grob of one `ggcube_drape` grob per face, which
+#'   `resolve_drapes()` turns into one layer grob.
+#' @keywords internal
+#' @noRd
+on_face_geom <- function(geom) {
+      kind <- drape_kind(geom)
+      ggproto("GeomOnFace", geom,
+              face_geom = geom,
+              face_kind = kind,
+              draw_layer = function(self, data, params, layout, coord) {
+                    validate_coord3d(coord)
+                    n <- if (is.factor(data$PANEL)) nlevels(data$PANEL) else 1L
+                    if (nrow(data) == 0) return(rep(list(zeroGrob()), n))
+                    panels <- if (nlevels(as.factor(data$PANEL)) > 1L) split(data, data$PANEL) else list(data)
+                    if (self$face_kind == "text") panels <- lapply(panels, text_columns, geom = self$face_geom, params = params)
+                    lapply(panels, function(d) {
+                          if (nrow(d) == 0) return(zeroGrob())
+                          panel_params <- layout$panel_params[[d$PANEL[1]]]
+                          if (self$face_kind %in% c("polygon", "rect")) d <- fill_alpha(d, self$face_geom)
+                          faces <- unique(d$project_to_face)
+                          drapes <- lapply(faces, function(face) {
+                                fd <- d[d$project_to_face == face, setdiff(names(d), "project_to_face"), drop = FALSE]
+                                spec <- list(from = face, light = "none", side = "both", face = face,
+                                             scale_depth = FALSE)
+                                grid::gTree(prims = drape_primitives(fd, self$face_kind, drape_axes(face), params),
+                                            kind = self$face_kind, spec = spec,
+                                            arrow = params$arrow, arrow.fill = params$arrow.fill,
+                                            line = line_style(params),
+                                            panel_params = panel_params, coord = coord, cl = "ggcube_drape")
+                          })
+                          grid::gTree(drapes = drapes, cl = "ggcube_face_drapes")
+                    })
+              })
+}
+
+#' Lay a 2D layer on faces of the panel
+#'
+#' @param g A `ggcube_face_drapes` grob.
+#' @return A layer grob for the scene, of the layer's parts on all its faces.
+#' @keywords internal
+#' @noRd
+resolve_face_drapes <- function(g) {
+      outs <- lapply(g$drapes, function(d) {
+            out <- drape_rows(d, face_host(d$panel_params, d$spec$face))
+            # Groups are named per face
+            if (!is.null(out)) out$rows$group <- paste0(d$spec$face, ":", out$rows$group)
+            out
+      })
+      outs <- Filter(Negate(is.null), outs)
+      if (!length(outs)) return(grid::nullGrob())
+      out <- outs[[1]]
+      out$rows <- bind_rows(lapply(outs, `[[`, "rows"))
+      drape_layer_grob(g$drapes[[1]], out, ".faces")
 }
 
 #' Drape polygons, as data-space rows

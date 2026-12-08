@@ -99,13 +99,16 @@ apply_depth_scaling <- function(coords, strength){
 #' @param arrow.fill Fill color for closed arrowheads on the layer's own
 #'   segments; `NULL` uses each segment's color.
 #' @param lineend Line end style for segments.
+#' @param linejoin,linemitre Line join style for segments, and its limit for
+#'   mitred joins: where segments are joined into lines, and at arrowheads.
 #' @param view List of the panel's `proj` and `plot_bounds`, used to project
 #'   [ggarrow_3d()] ornaments; NULL to draw them flat.
 #' @return A grid grob.
 #' @keywords internal
 #' @noRd
 render_mixed_grobs <- function(data, rule = "evenodd",
-                               arrow = NULL, arrow.fill = NULL, lineend = "butt", view = NULL) {
+                               arrow = NULL, arrow.fill = NULL, lineend = "butt",
+                               linejoin = "round", linemitre = 10, view = NULL) {
 
       if (nrow(data) == 0) return(grid::nullGrob())
 
@@ -119,7 +122,8 @@ render_mixed_grobs <- function(data, rule = "evenodd",
 
       if (length(runs$.prim) == 1) {
             # Single type: fast path
-            return(render_single_type(data, runs$.prim[1], rule, arrow, arrow.fill, lineend, view))
+            return(render_single_type(data, runs$.prim[1], rule, arrow, arrow.fill, lineend,
+                                      linejoin, linemitre, view))
       }
 
       # Multiple types: render each run, assemble into grobTree
@@ -127,7 +131,7 @@ render_mixed_grobs <- function(data, rule = "evenodd",
       for (i in seq_along(runs$.prim)) {
             run_data <- slice_rows(data, runs$start[i]:runs$end[i])
             grobs[[i]] <- render_single_type(run_data, runs$.prim[i],
-                                             rule, arrow, arrow.fill, lineend, view)
+                                             rule, arrow, arrow.fill, lineend, linejoin, linemitre, view)
       }
 
       # Drop nullGrobs
@@ -203,11 +207,12 @@ slice_vector <- function(v, i) {
 #' Dispatch to the correct renderer for a single primitive type
 #' @keywords internal
 #' @noRd
-render_single_type <- function(data, prim_type, rule, arrow, arrow.fill, lineend, view = NULL) {
+render_single_type <- function(data, prim_type, rule, arrow, arrow.fill, lineend,
+                               linejoin = "round", linemitre = 10, view = NULL) {
       switch(prim_type,
              polygon = render_polygons(data, rule),
              point   = render_points(data),
-             segment = render_segments(data, arrow, arrow.fill, lineend, view),
+             segment = render_segments(data, arrow, arrow.fill, lineend, view, linejoin, linemitre),
              text    = render_texts(data),
              {
                    warning("Unknown .prim type: ", prim_type, "; skipping")
@@ -712,6 +717,78 @@ render_points <- function(data) {
 }
 
 
+#' Segments drawn as lines, joining ones that meet
+#'
+#' @param x0,y0,x1,y1 The segments' ends, in drawing order.
+#' @param col,lwd,lty,alpha Their styles.
+#' @param lineend,linejoin,linemitre Line end and join styles, and the limit
+#'   for mitred joins.
+#' @param any_order Whether segments may be joined into lines out of drawing
+#'   order (for lines lying on faces, which don't hide one another), or only
+#'   consecutive ones.
+#' @return A polyline grob, with one line per chain of segments that each
+#'   start where the one before ends, in the same style. Widths scaled by
+#'   depth vary a little from segment to segment, so a line is drawn at its
+#'   first segment's width, and runs on while widths stay within 5% of it.
+#'   Lines are drawn in the order of their first segments.
+#' @keywords internal
+#' @noRd
+chained_segments_grob <- function(x0, y0, x1, y1, col, lwd, lty, alpha, lineend, any_order = FALSE,
+                                  linejoin = "round", linemitre = 10) {
+      n <- length(x0)
+      alpha[is.na(alpha)] <- 1
+      style <- paste(col, lty, alpha)
+      at <- function(x, y) paste(style, sprintf("%.9f %.9f", x, y))
+      skey <- at(x0, y0); ekey <- at(x1, y1)
+      fits <- function(i, width) isTRUE(abs(lwd[i] / width - 1) <= 0.05)
+      used <- logical(n)
+      ord <- line <- integer(0)
+      if (any_order) {
+            by_start <- split(seq_len(n), skey)
+            by_end <- split(seq_len(n), ekey)
+      }
+      next_of <- function(cur, width) {
+            if (any_order) {
+                  cand <- by_start[[ekey[cur]]]
+            } else {
+                  cand <- if (cur < n && skey[cur + 1] == ekey[cur]) cur + 1L else integer(0)
+            }
+            cand <- cand[!used[cand]]
+            cand <- cand[vapply(cand, fits, logical(1), width)]
+            if (length(cand)) cand[1] else NA_integer_
+      }
+      prev_of <- function(cur, width) {
+            cand <- by_end[[skey[cur]]]
+            cand <- cand[!used[cand]]
+            cand <- cand[vapply(cand, fits, logical(1), width)]
+            if (length(cand)) cand[1] else NA_integer_
+      }
+      for (i in seq_len(n)) {
+            if (used[i]) next
+            used[i] <- TRUE
+            chain <- i
+            cur <- i
+            while (!is.na(cur <- next_of(cur, lwd[i]))) { used[cur] <- TRUE; chain <- c(chain, cur) }
+            if (any_order) {
+                  cur <- i
+                  while (!is.na(cur <- prev_of(cur, lwd[i]))) { used[cur] <- TRUE; chain <- c(cur, chain) }
+            }
+            ord <- c(ord, chain)
+            line <- c(line, rep(length(unique(line)) + 1L, length(chain)))
+      }
+      # Each line's first segment contributes its start; every segment its end
+      first <- !duplicated(line)
+      k <- rep(ord, ifelse(first, 2L, 1L))
+      id <- rep(line, ifelse(first, 2L, 1L))
+      at_start <- unlist(lapply(first, function(f) if (f) c(TRUE, FALSE) else FALSE))
+      lead <- ord[first]
+      grid::polylineGrob(x = ifelse(at_start, x0[k], x1[k]), y = ifelse(at_start, y0[k], y1[k]), id = id,
+                         default.units = "npc",
+                         gp = grid::gpar(col = col[lead], lwd = lwd[lead], lty = lty[lead], alpha = alpha[lead],
+                                         lineend = lineend, linejoin = linejoin, linemitre = linemitre))
+}
+
+
 #' Render segment primitives
 #'
 #' Each group is a segment with exactly two rows (start and end points).
@@ -726,10 +803,13 @@ render_points <- function(data) {
 #' @param lineend Line end style.
 #' @param view List of the panel's `proj` and `plot_bounds`, used to project
 #'   [ggarrow_3d()] ornaments; NULL to draw them flat.
+#' @param linejoin,linemitre Line join style, and its limit for mitred joins,
+#'   where segments are joined into lines, and at arrowheads.
 #' @return A segmentsGrob.
 #' @keywords internal
 #' @noRd
-render_segments <- function(data, arrow = NULL, arrow.fill = NULL, lineend = "butt", view = NULL) {
+render_segments <- function(data, arrow = NULL, arrow.fill = NULL, lineend = "butt", view = NULL,
+                            linejoin = "round", linemitre = 10) {
       if (nrow(data) == 0) return(grid::nullGrob())
 
       # Segments are stored as two rows per group: start and end
@@ -808,6 +888,8 @@ render_segments <- function(data, arrow = NULL, arrow.fill = NULL, lineend = "bu
                   lwd = start_rows$linewidth[r] * .pt,
                   lty = lty[r],
                   lineend = lineend,
+                  linejoin = linejoin,
+                  linemitre = linemitre,
                   alpha = ifelse(is.na(start_rows$alpha[r]), 1, start_rows$alpha[r])
             )
             if (!is.null(arrow_i)) gp$fill <- fill[r]
@@ -818,6 +900,18 @@ render_segments <- function(data, arrow = NULL, arrow.fill = NULL, lineend = "bu
                   arrow = arrow_i,
                   gp = gp
             )
+      }
+
+      # Without arrowheads, segments that join end to start, in the same
+      # style, are drawn as one line, so translucent lines don't darken where
+      # segments overlap at their joins. Lines lying on faces (draped, or on
+      # faces of the panel) don't hide one another, so their segments are
+      # joined whatever their drawing order; others only if consecutive.
+      if (all(ends == "none")) {
+            on_faces <- ".host" %in% names(start_rows) && !anyNA(start_rows$.host)
+            return(chained_segments_grob(x0, y0, x1, y1, start_rows$colour[src], start_rows$linewidth[src] * .pt,
+                                         lty[src], start_rows$alpha[src], lineend, any_order = on_faces,
+                                         linejoin = linejoin, linemitre = linemitre))
       }
 
       # Pieces of a split segment can carry only some of its arrowheads. Draw
@@ -864,11 +958,13 @@ segment_arrow_ends <- function(start_rows, arrow) {
 #' its angle. The text sits inside it, inset by the padding: its lines are
 #' aligned by `hjust` within the box, and its last baseline is raised by the
 #' font's descent above the bottom padding, so descenders fit, as
-#' `ggplot2::geom_label()` places it.
+#' `ggplot2::geom_label()` places it. Labels parsed into expressions (`.parse`)
+#' sit on the inner bottom, since an expression's extent includes its
+#' descenders.
 #'
 #' @param label One label row, with `.label_pad`, `.label_r` (and their
 #'   units), `.label_border`, `.label_text`, `fill`, `linewidth`, and
-#'   `linetype`.
+#'   `linetype`, and optionally `.parse`.
 #' @param text The label's text grob, placed at its anchor.
 #' @param fontsize,alpha The label's font size in points and alpha.
 #' @return A gTree of the box and the text.
@@ -882,8 +978,9 @@ label_box_grob <- function(label, text, fontsize, alpha) {
       angle <- (label$angle %||% 0) * pi / 180
       family <- label$family %||% ""
       face <- label$fontface %||% 1
+      parsed <- isTRUE(label$.parse)
       corners <- text_box_offsets(label$label, fontsize, family, face, lineheight, hjust,
-                                  label$vjust %||% 0.5, label$angle %||% 0, pad)
+                                  label$vjust %||% 0.5, label$angle %||% 0, pad, parse = parsed)
       cx <- corners[1, 1:4]; cy <- corners[1, 5:8]
       w <- sqrt((cx[2] - cx[1])^2 + (cy[2] - cy[1])^2)
       h <- sqrt((cx[3] - cx[2])^2 + (cy[3] - cy[2])^2)
@@ -912,11 +1009,14 @@ label_box_grob <- function(label, text, fontsize, alpha) {
 
       # The text inside the padding: aligned by hjust across the inner width,
       # with its last baseline the font's descent above the inner bottom
-      ff <- as_fontface(face)
-      font <- systemfonts::match_fonts(family, italic = ff %in% c("italic", "bold.italic"),
-                                       weight = if (ff %in% c("bold", "bold.italic")) "bold" else "normal")
-      descent <- abs(systemfonts::font_info(path = font$path[1], index = font$index[1],
-                                            size = fontsize, res = 72)$max_descend[1])
+      descent <- 0
+      if (!parsed) {
+            ff <- as_fontface(face)
+            font <- systemfonts::match_fonts(family, italic = ff %in% c("italic", "bold.italic"),
+                                             weight = if (ff %in% c("bold", "bold.italic")) "bold" else "normal")
+            descent <- abs(systemfonts::font_info(path = font$path[1], index = font$index[1],
+                                                  size = fontsize, res = 72)$max_descend[1])
+      }
       at <- place(pad + hjust * (w - 2 * pad), pad + descent)
       text$x <- grid::unit(label$x, "npc") + grid::unit(at$x, "pt")
       text$y <- grid::unit(label$y, "npc") + grid::unit(at$y, "pt")
@@ -940,7 +1040,9 @@ arrow_with_ends <- function(arrow, ends) {
 #' Each group is a single text label. Rendered as individual textGrobs
 #' assembled into a grobTree.
 #'
-#' @param data Text data with x, y, label, and aesthetic columns.
+#' @param data Text data with x, y, label, and aesthetic columns, and
+#'   optionally `.parse`, whether to parse labels into expressions, as
+#'   `geom_text(parse = TRUE)` does.
 #' @return A grobTree of textGrobs.
 #' @keywords internal
 #' @noRd
@@ -954,9 +1056,10 @@ render_texts <- function(data) {
       alpha <- ifelse(is.na(labels$alpha), 1, labels$alpha)
 
       boxed <- if (".label_box" %in% names(labels)) labels$.label_box %in% TRUE else rep(FALSE, nrow(labels))
+      parsed <- if (".parse" %in% names(labels)) labels$.parse %in% TRUE else rep(FALSE, nrow(labels))
       grobs <- lapply(seq_len(nrow(labels)), function(i) {
             text <- grid::textGrob(
-                  label = labels$label[i],
+                  label = if (parsed[i]) parse_label(labels$label[i]) else labels$label[i],
                   x = labels$x[i],
                   y = labels$y[i],
                   default.units = "npc",
@@ -977,4 +1080,24 @@ render_texts <- function(data) {
 
       if (length(grobs) == 1) return(grobs[[1]])
       do.call(grid::grobTree, grobs)
+}
+
+
+#' Labels parsed into expressions
+#'
+#' As `geom_text(parse = TRUE)` parses them: each label is parsed as R code,
+#' and its first expression kept (`NA` for an empty label).
+#'
+#' @param text Labels.
+#' @return An expression vector, one element per label.
+#' @keywords internal
+#' @noRd
+parse_label <- function(text) {
+      text <- as.character(text)
+      out <- vector("expression", length(text))
+      for (i in seq_along(text)) {
+            expr <- parse(text = text[[i]], keep.source = FALSE)
+            out[[i]] <- if (length(expr) == 0) NA else expr[[1]]
+      }
+      out
 }

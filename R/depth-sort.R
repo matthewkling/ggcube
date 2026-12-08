@@ -170,13 +170,17 @@ pw_scene <- function(data, depth_var = "depth", proj = NULL, plot_bounds = NULL,
       cut_parent <- ifelse(is_cut, match(parent, unique(parent[is_cut])) - 1L, -1L)
 
       # Draped primitives name the face they lie on (`.host`); faces are keyed
-      # by group, with pieces cut from one face sharing its key
+      # by group, with pieces cut from one face sharing its key. Faces that
+      # aren't drawn (such as the panel's faces, for layers on them) get keys
+      # of their own, so primitives on one are stacked together.
       host <- key <- integer(0)
       if (".host" %in% names(data)) {
             draped <- as.character(data$.host[first])
             keys <- unique(parent)
             key <- match(parent, keys) - 1L
             host <- match(draped, keys) - 1L
+            virtual <- is.na(host) & !is.na(draped)
+            host[virtual] <- length(keys) + match(draped[virtual], unique(draped[virtual])) - 1L
             host[is.na(host)] <- -1L
       }
 

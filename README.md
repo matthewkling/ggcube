@@ -210,10 +210,10 @@ ggplot(butterfly, aes(x, y, z, color = time)) +
 ## 3D points
 
 While `ggplot2::geom_point()` works with ggcube as demonstrated above,
-`geom_point_3d()` creates 3D-aware scatter plots with proper point
-ordering and depth-scaled point sizes. `geom_dropline_3d()` and
-`position_on_face()` add drop lines and reference points projecting 3D
-points onto 2D face panels:
+`geom_point_3d()` creates 3D-aware scatter plots with depth-scaled point
+sizes and 3D controls such as markers lying flat on faces.
+`geom_dropline_3d()` and `position_on_face()` add drop lines and
+reference points projecting 3D points onto 2D face panels:
 
 ``` r
 ggplot(mpg, aes(x = displ, y = hwy, z = drv, fill = class)) +
