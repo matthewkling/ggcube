@@ -93,7 +93,7 @@ test_that("plots with no data draw an empty cube", {
 test_that("coord_3d() warns about arguments it doesn't recognize", {
       expect_warning(coord_3d(rotate_lables = FALSE), "rotate_lables")
       expect_warning(coord_3d(foo = 1, bar = 2), "`foo`, `bar`")
-      expect_warning(coord_3d(0, -60, -30, NULL, TRUE, 2, TRUE, "off",
+      expect_warning(coord_3d(0, -60, -30, NULL, TRUE, 2, NULL, NULL, NULL, TRUE, "off",
                               "background", "auto", "auto", "auto", "inward",
                               lifecycle::deprecated(),
                               TRUE, "free", TRUE, c(1, 1, 1), 1, waiver(), 5),

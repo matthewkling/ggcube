@@ -7,7 +7,9 @@ StatBar3D <- ggproto("StatBar3D", Stat,
                      compute_panel = function(data, scales, na.rm = FALSE,
                                               bins = 10, binwidth = NULL, drop = TRUE,
                                               width = 1.0, faces = "all",
-                                              light = NULL, cull_backfaces = NULL) {
+                                              light = NULL, cap = FALSE, cull_backfaces = NULL) {
+                           check_cap(cap)
+
 
                            # Remove missing values if requested
                            if (na.rm) {
@@ -89,7 +91,10 @@ StatBar3D <- ggproto("StatBar3D", Stat,
                            }
 
                            col_faces <- average_aesthetics(col_faces)
-                           col_faces$cull_backfaces <- rep(cull_backfaces, length.out = nrow(col_faces))
+                           # Back faces are culled unless the coord's limits cut a box
+                           # open (see cut_boxes())
+                           col_faces$cull_backfaces <- rep(cull_backfaces %||% NA, length.out = nrow(col_faces))
+                           col_faces$.cap_cut <- rep(cap, length.out = nrow(col_faces))
                            attach_light(col_faces, light)
                      }
 )
@@ -407,6 +412,10 @@ compute_bar_stats <- function(agg_data) {
 #' - `density`: Count divided by (total count × bin area); integrates to 1 for continuous data
 #' - `ndensity`: Density scaled to maximum of 1
 #'
+#' Bars' heights are set by these variables only after the stat is computed,
+#' so unlike [geom_col_3d()], bars have no `cap` variable for telling apart
+#' the lids that `cap = TRUE` adds where the coord's limits cut them.
+#'
 #' @examples
 #' # Discrete x and y: count combinations
 #' d_discrete <- data.frame(
@@ -456,7 +465,7 @@ geom_bar_3d <- function(mapping = NULL, data = NULL,
                         bins = 10, binwidth = NULL, drop = TRUE,
                         width = 1.0, faces = "all",
                         light = NULL,
-                        cull_backfaces = TRUE, sort_method = deprecated(),
+                        cap = FALSE, cull_backfaces = NULL, sort_method = deprecated(),
                         scale_depth = TRUE, force_convex = FALSE,
                         na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "geom_bar_3d")
@@ -465,7 +474,7 @@ geom_bar_3d <- function(mapping = NULL, data = NULL,
                    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
                    params = list(na.rm = na.rm, bins = bins, binwidth = binwidth, drop = drop,
                                  width = width, faces = faces, light = light,
-                                 force_convex = force_convex, cull_backfaces = cull_backfaces,
+                                 force_convex = force_convex, cap = cap, cull_backfaces = cull_backfaces,
                                  scale_depth = scale_depth,
                                  ...)
       )
@@ -482,7 +491,7 @@ stat_bar_3d <- function(mapping = NULL, data = NULL,
                         bins = 10, binwidth = NULL, drop = TRUE,
                         width = 1.0, faces = "all",
                         light = NULL,
-                        cull_backfaces = TRUE, sort_method = deprecated(),
+                        cap = FALSE, cull_backfaces = NULL, sort_method = deprecated(),
                         scale_depth = TRUE, force_convex = FALSE,
                         na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "stat_bar_3d")
@@ -491,7 +500,7 @@ stat_bar_3d <- function(mapping = NULL, data = NULL,
             position = position, show.legend = show.legend, inherit.aes = inherit.aes,
             params = list(na.rm = na.rm, bins = bins, binwidth = binwidth, drop = drop,
                           width = width, faces = faces, light = light,
-                          force_convex = force_convex, cull_backfaces = cull_backfaces,
+                          force_convex = force_convex, cap = cap, cull_backfaces = cull_backfaces,
                           scale_depth = scale_depth,
                           ...)
       )

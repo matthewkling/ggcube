@@ -15,8 +15,9 @@ geom_hull_3d(
   method = "convex",
   radius = NULL,
   singular = FALSE,
+  cap = FALSE,
   light = NULL,
-  cull_backfaces = TRUE,
+  cull_backfaces = NULL,
   sort_method = deprecated(),
   scale_depth = TRUE,
   inherit.aes = TRUE,
@@ -32,8 +33,9 @@ stat_hull_3d(
   method = "convex",
   radius = NULL,
   singular = FALSE,
+  cap = FALSE,
   light = NULL,
-  cull_backfaces = TRUE,
+  cull_backfaces = NULL,
   sort_method = deprecated(),
   scale_depth = TRUE,
   inherit.aes = TRUE,
@@ -82,19 +84,21 @@ slightly too small. Because they enclose nothing, they have no well-defined
 outward direction: their lighting is arbitrary and they are never culled.
 Defaults to \code{FALSE}.}
 
+\item{cap}{Logical indicating whether to close hulls with flat caps where
+limits set on the coord (see \code{\link[=coord_3d]{coord_3d()}}) cut them open, so that they
+show solid cross sections. Defaults to \code{FALSE}.}
+
 \item{light}{A lighting specification object created by \code{\link[=light]{light()}}, \code{light("none")}
 or the string \code{"none"} to disable lighting, or \code{NULL} to inherit plot-level
 lighting. Set plot-level lighting by adding \code{\link[=light]{light()}} to the plot, and
 layer-specific lighting via the \code{light} argument of \verb{geom_*_3d()} functions,
 which takes precedence.}
 
-\item{cull_backfaces}{Logical indicating whether to remove back-facing polygons
-from rendering. This is primarily for performance optimization but may be useful
-for aesthetic reasons in some situations. Backfaces are determined using
-screen-space winding order after 3D transformation. Defaults vary by geometry
-type: FALSE for open surface-type geometries, TRUE for solid objects (hulls,
-voxels, etc. where backfaces are generally hidden unless frontfaces are transparent
-or explicitly disabled).}
+\item{cull_backfaces}{Logical indicating whether to remove faces that face
+away from the viewer, which are hidden behind the hull's front faces
+unless they are translucent. The default, \code{NULL}, removes them except
+where the coord's limits cut a hull open without a cap, so that its inside
+shows through the cut.}
 
 \item{sort_method}{Deprecated. All 3D layers in a
 panel are now depth-sorted together, pairwise, so this has no effect. See
@@ -133,6 +137,16 @@ dropped with a warning; this can happen when limits on the plot's scales
 remove most of a group's points.
 }
 
+\section{Limits}{
+
+As in ggplot2, limits set on the plot's scales, e.g. with \code{\link[ggplot2:xlim]{ggplot2::xlim()}}
+or \code{\link[=zlim]{zlim()}}, remove the points beyond them, and hulls are built from the
+points that remain. To instead cut hulls of all the points where they
+cross given limits, set the limits on the coord, with
+\code{coord_3d(xlim = , ylim = , zlim = )}, and use \code{cap = TRUE} to close the
+cuts.
+}
+
 \section{Alpha scale sensitivity}{
 
 Alpha shape method is highly sensitive to coordinate scales. \code{radius} is expressed
@@ -163,6 +177,8 @@ Guidelines for choosing radius:
 
 \itemize{
 \item \code{normal_x}, \code{normal_y}, \code{normal_z}: Surface normal components
+\item \code{cap}: Whether a face is part of a cap (see \code{cap}), e.g. for
+\code{aes(fill = after_stat(cap))}
 }
 }
 
@@ -190,6 +206,13 @@ ggplot(torus, aes(x, y, z)) +
 ggplot(torus, aes(x, y, z)) +
   geom_hull_3d(method = "alpha", radius = 0.6, fill = "gray40") +
   coord_3d(scales = "fixed")
+}
+
+# Use coord limits to cut a hull open, and `cap` to close the cut
+\donttest{
+ggplot(torus, aes(x, y, z)) +
+  geom_hull_3d(method = "alpha", radius = 0.6, cap = TRUE, fill = "gray40") +
+  coord_3d(scales = "fixed", zlim = c(NA, 0))
 }
 
 # Use `cull_backfaces = FALSE` to render far side of hull

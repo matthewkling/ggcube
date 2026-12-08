@@ -23,13 +23,21 @@
 #' @param dist Distance from viewer to center of the data cube. Only used when \code{persp = TRUE}.
 #'   Larger values create less perspective distortion. Default is 2.
 #'   Values less than 1 are allowed but can be problematic for rendering.
+#' @param xlim,ylim,zlim Limits of the cube along each axis, as length-2
+#'   numeric vectors in data units, or `NULL` (the default) to fit the data.
+#'   Like the limits of [ggplot2::coord_cartesian()], these zoom the view
+#'   without changing the data: layers are computed from all of their data, and
+#'   their geometry is then cut at the limits (see "Limits" below). Use `NA` to
+#'   leave one end fitted to the data.
 #' @param zoom Numeric value controlling the framing of the plot. Values greater
 #'   than 1 zoom in (tighter framing, may crop edges), values less than 1
 #'   zoom out (more whitespace around the plot). Default is 1.
 #' @param expand Logical indicating whether to expand axis ranges beyond the data range,
 #'   similar to standard ggplot2 behavior. If \code{TRUE} (the default), expansion behavior
 #'   can be controlled using standard axis scaling functions, e.g.
-#'   \code{... + scale_x_continuous(expand = expansion(.5))}.
+#'   \code{... + scale_x_continuous(expand = expansion(.5))}. Expansion applies to
+#'   `xlim`, `ylim`, and `zlim` too, so use `expand = FALSE` for the cube to end
+#'   exactly at them, where geometry is cut.
 #' @param clip Character string indicating clipping behavior. Use \code{"off"} (the default, recommended
 #'   for some 3D plots) to allow drawing outside the plot panel. Axis labels and titles are kept
 #'   inside the panel either way: the cube is shrunk as needed to make room for them.
@@ -150,6 +158,25 @@
 #' @param ... Reserved for internal use. Other arguments are ignored, with a
 #'   warning.
 #'
+#' @section Limits:
+#'
+#' As in ggplot2, limits can be set in two places, with different effects:
+#'
+#' - Limits on a **scale**, e.g. with [ggplot2::xlim()], [zlim()], or
+#'   `scale_x_continuous(limits = )`, remove data beyond them before layers
+#'   are computed, so that e.g. a hull or density surface is computed from the
+#'   remaining data only.
+#' - Limits on the **coord**, with `xlim`, `ylim`, and `zlim` here, change only
+#'   the extent of the cube. Layers are computed from all of their data, and
+#'   their geometry is cut at the limits: polygons, lines, columns, and voxels
+#'   end where they cross them, and points and text beyond them are dropped.
+#'   Solids are left open where they're cut, showing where, unless their
+#'   layer's `cap` argument closes them, as for [geom_hull_3d()],
+#'   [geom_col_3d()], and [geom_isosurface_3d()].
+#'
+#' The cube extends beyond coord limits by the scale's expansion, as the panel
+#' does in ggplot2; use `expand = FALSE` for its faces to lie at the cuts.
+#'
 #' @section Collapsed axes:
 #'
 #' An axis parallel to the viewing direction projects to a single point rather
@@ -219,6 +246,11 @@
 #' p + coord_3d(scales = "fixed", ratio = c(1, 2, 1))
 #'
 #'
+#' # Use `xlim`, `ylim`, and `zlim` to zoom in, cutting geometry at the cube --
+#'
+#' p + coord_3d(xlim = c(-pi, 0), zlim = c(NA, 0.5))
+#'
+#'
 #' # Use `panels` to select which cube faces to render ------------------------
 #'
 #' p + coord_3d(panels = c("xmin", "xmax", "zmax"))
@@ -243,6 +275,7 @@
 coord_3d <- function(pitch = 0, roll = -60, yaw = -30,
                      direction = NULL,
                      persp = TRUE, dist = 2,
+                     xlim = NULL, ylim = NULL, zlim = NULL,
                      expand = TRUE, clip = "off",
                      panels = "background",
                      xlabels = "auto", ylabels = "auto", zlabels = "auto",
@@ -282,6 +315,10 @@ coord_3d <- function(pitch = 0, roll = -60, yaw = -30,
             stop("ratio must be a positive numeric vector of length 3")
       }
 
+      check_coord_limits_3d(xlim, "xlim")
+      check_coord_limits_3d(ylim, "ylim")
+      check_coord_limits_3d(zlim, "zlim")
+
       if (!is.numeric(zoom) || length(zoom) != 1 || zoom <= 0) {
             stop("zoom must be a positive numeric value")
       }
@@ -307,6 +344,7 @@ coord_3d <- function(pitch = 0, roll = -60, yaw = -30,
       coord <- ggproto(NULL, Coord3D,
                        pitch = pitch, roll = roll, yaw = yaw,
                        persp = persp, dist = dist,
+                       limits = list(x = xlim, y = ylim, z = zlim),
                        expand = expand, clip = clip,
                        panels = panels,
                        rotate_labels = rotate_labels,
@@ -323,6 +361,22 @@ coord_3d <- function(pitch = 0, roll = -60, yaw = -30,
       )
 
       coord
+}
+
+# Check an `xlim`, `ylim`, or `zlim` argument of coord_3d(): NULL, or two
+# numbers, either of which may be NA to leave that end fitted to the data
+check_coord_limits_3d <- function(lim, arg) {
+      if (is.null(lim)) return(invisible())
+      ok <- (is.numeric(lim) || all(is.na(lim))) && length(lim) == 2 &&
+            !any(is.infinite(lim)) && !all(is.na(lim))
+      if (!ok) {
+            rlang::abort(sprintf("`%s` must be `NULL` or a length-2 numeric vector, with `NA` for an end left unset.",
+                                 arg), call = NULL)
+      }
+      if (!anyNA(lim) && lim[1] == lim[2]) {
+            rlang::abort(sprintf("`%s` must span a nonzero range.", arg), call = NULL)
+      }
+      invisible()
 }
 
 # Depth scaling -----------------------------------------------------------
@@ -519,6 +573,7 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                    yaw = 30,
                    persp = FALSE,
                    dist = 2,
+                   limits = list(x = NULL, y = NULL, z = NULL),
                    expand = TRUE,
                    clip = "off",
                    panels = "background",
@@ -597,9 +652,12 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                          # Scale info (including axis names)
                          panel_params$scales <- self$scales
                          panel_params$scale_info <- list(
-                               x = get_scale_info(scale_x, expand = self$expand, axis_name = "x"),
-                               y = get_scale_info(scale_y, expand = self$expand, axis_name = "y"),
-                               z = get_scale_info(scale_z, expand = self$expand, axis_name = "z")
+                               x = get_scale_info(scale_x, expand = self$expand, axis_name = "x",
+                                                  coord_limits = self$limits$x),
+                               y = get_scale_info(scale_y, expand = self$expand, axis_name = "y",
+                                                  coord_limits = self$limits$y),
+                               z = get_scale_info(scale_z, expand = self$expand, axis_name = "z",
+                                                  coord_limits = self$limits$z)
                          )
 
                          # Copies of the full scales, taken before their names are
@@ -836,6 +894,15 @@ Coord3D <- ggproto("Coord3D", CoordCartesian,
                          }
 
                          check_3d_positions(data)
+
+                         # Cut geometry where it passes beyond the cube, as when
+                         # coord limits zoom in on part of the data
+                         data <- cut_to_cube(data, panel_params$scale_info)
+                         if (nrow(data) == 0) return(data)
+                         # Back faces left to be culled unless cut open, and not cut open
+                         if (is.logical(data$cull_backfaces) && anyNA(data$cull_backfaces)) {
+                               data$cull_backfaces[is.na(data$cull_backfaces)] <- TRUE
+                         }
 
                          # Scale data to standard domain with aspect ratio
                          scale_ranges <- list(x = panel_params$scale_info$x$limits,
@@ -1284,19 +1351,29 @@ round_range_outward <- function(limits, breaks) {
       c(round(lower, digits), round(upper, digits))
 }
 
-get_scale_info <- function(scale_obj, expand = TRUE, axis_name = NULL) {
+get_scale_info <- function(scale_obj, expand = TRUE, axis_name = NULL, coord_limits = NULL) {
 
       default_expansion <- utils::getFromNamespace("default_expansion", "ggplot2")
       expand_limits_scale <- utils::getFromNamespace("expand_limits_scale", "ggplot2")
 
       expansion <- default_expansion(scale_obj, expand = expand)
       limits <- scale_obj$get_limits()
-      # Pass NULL for coord_limits since coord_3d doesn't support them yet
-      expanded_range <- expand_limits_scale(scale_obj, expansion, limits, coord_limits = NULL)
+      zoomed <- !is.null(coord_limits) && !scale_obj$is_discrete()
+      if (!zoomed) coord_limits <- NULL
+      expanded_range <- expand_limits_scale(scale_obj, expansion, limits, coord_limits = coord_limits)
 
-      # Get all breaks and labels
-      all_breaks <- scale_obj$get_breaks()
-      all_labels <- scale_obj$get_labels()
+      # Get all breaks and labels. Under coord limits, breaks are chosen for
+      # the range in view, as ggplot2 does, rather than for the scale's limits
+      if (zoomed) {
+            all_breaks <- scale_obj$get_breaks(sort(expanded_range))
+            all_labels <- scale_obj$get_labels(all_breaks)
+            # The range in view, before expansion, stands in for the scale's
+            # limits when describing the axis
+            limits <- coord_view_limits(scale_obj, limits, coord_limits)
+      } else {
+            all_breaks <- scale_obj$get_breaks()
+            all_labels <- scale_obj$get_labels()
+      }
 
       # Filter breaks to be within expanded limits
       if (is.numeric(all_breaks)) {
@@ -1372,7 +1449,16 @@ get_scale_info <- function(scale_obj, expand = TRUE, axis_name = NULL) {
             }
       }
 
+      # Geometry is cut at the coord limits where set, and at the cube's faces
+      # otherwise
+      cut_limits <- sort(expanded_range)
+      if (zoomed) {
+            set <- transformed_coord_limits(scale_obj, coord_limits)
+            cut_limits <- ifelse(is.na(set), cut_limits, set)
+      }
+
       result <- list(limits = expanded_range,
+                     cut_limits = cut_limits,
                      data_limits = data_limits,
                      range_labels = range_labels,
                      breaks = valid_breaks,
@@ -1384,6 +1470,14 @@ get_scale_info <- function(scale_obj, expand = TRUE, axis_name = NULL) {
       }
 
       return(result)
+}
+
+# The range a continuous scale shows under coord limits, before expansion, in
+# transformed units: the coord limits where set, and the scale's limits where
+# left NA
+coord_view_limits <- function(scale_obj, limits, coord_limits) {
+      lim <- transformed_coord_limits(scale_obj, coord_limits)
+      ifelse(is.na(lim), sort(limits), lim)
 }
 
 # Project data onto cube face, if applicable
@@ -1545,9 +1639,10 @@ process_backfaces <- function(data) {
             data$.tile_backface <- NULL
       }
 
-      # Apply culling if requested
-      if("cull_backfaces" %in% names(data) && data$cull_backfaces[1]) {
-            data <- slice_rows(data, !data$.backface)
+      # Apply culling where requested
+      if ("cull_backfaces" %in% names(data)) {
+            cull <- data$cull_backfaces %in% TRUE & data$.backface
+            if (any(cull)) data <- slice_rows(data, !cull)
       }
 
       # Apply lighting effects if present

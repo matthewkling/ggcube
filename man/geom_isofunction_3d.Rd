@@ -94,8 +94,8 @@ removes, and the direction of the computed normals.}
 
 \item{cap}{Logical indicating whether to close surfaces with flat caps
 where they meet the edges of the domain, or limits set on the plot's
-scales, so that they show solid cross sections rather than being left
-open there. Defaults to \code{FALSE}.}
+scales or on the coord, so that they show solid cross sections rather
+than being left open there. Defaults to \code{FALSE}.}
 
 \item{light}{A lighting specification object created by \code{\link[=light]{light()}}, \code{light("none")}
 or the string \code{"none"} to disable lighting, or \code{NULL} to inherit plot-level

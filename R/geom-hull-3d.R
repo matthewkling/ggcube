@@ -313,6 +313,147 @@ boundary_loop <- function(tri) {
 }
 
 
+#' Cross-section of a closed triangle mesh by a plane
+#'
+#' Each triangle with vertices on both sides of the plane contributes the
+#' segment where the plane cuts it. Segments meet at the points where the
+#' plane cuts the mesh's edges, which are identified by the edges' vertices,
+#' so that neighbouring triangles share them exactly, and are joined into
+#' closed loops. Chains that don't close, which can only arise where the mesh
+#' isn't closed, are dropped.
+#'
+#' @param coords Vertex coordinate matrix (n x 3), columns named `x`, `y`, `z`.
+#' @param tri Triangle index matrix (m x 3).
+#' @param plane Plane, as from `coord_limit_planes()`.
+#' @return List of loops, each a matrix of coordinates along the two axes
+#'   other than the plane's, with columns `u` and `v`.
+#' @keywords internal
+#' @noRd
+mesh_cross_section <- function(coords, tri, plane) {
+      d <- plane$sign * (coords[, plane$axis] - plane$bound)
+      out <- d > 0
+      crossing <- out[tri[, 1]] != out[tri[, 2]] | out[tri[, 2]] != out[tri[, 3]]
+      if (!any(crossing)) return(list())
+      tri <- tri[crossing, , drop = FALSE]
+
+      # The two crossing edges of each triangle, keyed by their sorted vertices
+      n <- nrow(coords)
+      edge_key <- function(a, b) (pmin(a, b) - 1) * n + pmax(a, b)
+      keys <- matrix(NA_real_, nrow(tri), 2)
+      for (k in 1:3) {
+            a <- tri[, k]
+            b <- tri[, c(2, 3, 1)[k]]
+            hit <- out[a] != out[b]
+            slot <- ifelse(is.na(keys[, 1]), 1, 2)
+            keys[cbind(which(hit), slot[hit])] <- edge_key(a, b)[hit]
+      }
+
+      # Where the plane cuts each edge
+      all_keys <- unique(as.vector(keys))
+      lo <- (all_keys - 1) %/% n + 1
+      hi <- (all_keys - 1) %% n + 1
+      t <- d[lo] / (d[lo] - d[hi])
+      other <- setdiff(c("x", "y", "z"), plane$axis)
+      pts <- coords[lo, other, drop = FALSE] * (1 - t) + coords[hi, other, drop = FALSE] * t
+      colnames(pts) <- c("u", "v")
+
+      # Join segments into loops, walking from each unused segment around to
+      # where it started
+      a <- match(keys[, 1], all_keys)
+      b <- match(keys[, 2], all_keys)
+      by_point <- split(c(seq_along(a), seq_along(b)), c(a, b))
+      used <- rep(FALSE, length(a))
+      loops <- list()
+      for (s0 in seq_along(a)) {
+            if (used[s0]) next
+            used[s0] <- TRUE
+            start <- a[s0]
+            path <- start
+            cur <- b[s0]
+            closed <- FALSE
+            repeat {
+                  if (cur == start) {
+                        closed <- TRUE
+                        break
+                  }
+                  path <- c(path, cur)
+                  nxt <- by_point[[as.character(cur)]]
+                  nxt <- nxt[!used[nxt]]
+                  if (length(nxt) == 0) break
+                  s <- nxt[1]
+                  used[s] <- TRUE
+                  cur <- if (a[s] == cur) b[s] else a[s]
+            }
+            if (closed && length(path) >= 3) loops[[length(loops) + 1]] <- pts[path, , drop = FALSE]
+      }
+      loops
+}
+
+#' Caps closing a hull where planes cut it open
+#'
+#' The cap on each plane is the hull's cross-section there, trimmed to the
+#' other planes, and split into pieces without holes, as depth sorting needs
+#' (see `split_band()`). Pieces are wound counterclockwise as seen from
+#' beyond the plane, so that they face outward like the hull's faces.
+#'
+#' @param coords,tri The hull's vertices and outward-wound triangles.
+#' @param planes List of planes, as from `coord_limit_planes()`.
+#' @return Data frame of cap polygon vertices with `x`, `y`, `z`, `piece`
+#'   (one per polygon), and unit outward normals; or `NULL` if there are none.
+#' @keywords internal
+#' @noRd
+hull_caps <- function(coords, tri, planes) {
+      caps <- list()
+      for (i in seq_along(planes)) {
+            plane <- planes[[i]]
+            loops <- mesh_cross_section(coords, tri, plane)
+            if (length(loops) == 0) next
+            other <- setdiff(c("x", "y", "z"), plane$axis)
+
+            # The window of the plane within the other planes
+            window <- list(u = c(-Inf, Inf), v = c(-Inf, Inf))
+            for (q in planes[-i]) {
+                  if (q$axis == plane$axis) next
+                  w <- c("u", "v")[match(q$axis, other)]
+                  if (q$sign < 0) window[[w]][1] <- max(window[[w]][1], q$bound)
+                  else window[[w]][2] <- min(window[[w]][2], q$bound)
+            }
+            all_pts <- do.call(rbind, loops)
+            u <- range(all_pts[, "u"])
+            v <- range(all_pts[, "v"])
+            u <- c(max(u[1], window$u[1]), min(u[2], window$u[2]))
+            v <- c(max(v[1], window$v[1]), min(v[2], window$v[2]))
+            if (u[1] >= u[2] || v[1] >= v[2]) next
+
+            rings <- lapply(loops, function(l) list(x = l[, "u"], y = l[, "v"]))
+            box <- list(list(x = u[c(1, 2, 2, 1)], y = v[c(1, 1, 2, 2)]))
+            region <- polyclip::polyclip(rings, box, op = "intersection",
+                                         fillA = "evenodd", fillB = "nonzero")
+            if (length(region) == 0) next
+            pieces <- split_band(region, seq(u[1], u[2], length.out = 33),
+                                 seq(v[1], v[2], length.out = 33))
+
+            normal <- stats::setNames(c(0, 0, 0), c("x", "y", "z"))
+            normal[plane$axis] <- plane$sign
+            for (piece in pieces) {
+                  if (length(piece$x) < 3) next
+                  p <- matrix(0, length(piece$x), 3, dimnames = list(NULL, c("x", "y", "z")))
+                  p[, plane$axis] <- plane$bound
+                  p[, other[1]] <- piece$x
+                  p[, other[2]] <- piece$y
+                  if (sum(newell_normal(p) * normal) < 0) p <- p[rev(seq_len(nrow(p))), , drop = FALSE]
+                  caps[[length(caps) + 1]] <- data.frame(
+                        x = p[, "x"], y = p[, "y"], z = p[, "z"],
+                        piece = length(caps) + 1,
+                        normal_x = normal[["x"]], normal_y = normal[["y"]], normal_z = normal[["z"]]
+                  )
+            }
+      }
+      if (length(caps) == 0) return(NULL)
+      do.call(rbind, caps)
+}
+
+
 StatHull3D <- ggproto("StatHull3D", Stat,
                       required_aes = c("x", "y", "z"),
                       setup_data = function(data, params) {
@@ -338,10 +479,12 @@ StatHull3D <- ggproto("StatHull3D", Stat,
 
                       compute_group = function(data, scales,
                                                method = "convex", radius = NULL,
-                                               singular = FALSE,
+                                               singular = FALSE, cap = FALSE,
                                                cull_backfaces = NULL,
                                                light = NULL) {
+                            check_cap(cap)
                             coords <- as.matrix(data[, c("x", "y", "z")])
+                            planes <- coord_limit_planes(scales)
 
                             reference_points <- NULL
                             singular_faces <- NULL
@@ -417,6 +560,19 @@ StatHull3D <- ggproto("StatHull3D", Stat,
                             tri <- oriented$tri
                             normals <- oriented$normals
 
+                            # Where coord limits cut the hull open (see
+                            # coord_3d()), caps can close it. Without caps, its
+                            # inside shows through the cut, so isn't culled
+                            # unless asked
+                            cut <- length(planes) > 0 && any(vapply(planes, function(p) {
+                                  any(p$sign * (coords[, p$axis] - p$bound) > 0)
+                            }, logical(1)))
+                            caps <- if (cut && cap) {
+                                  closed <- if (is.null(singular_faces)) tri else tri[!singular_faces, , drop = FALSE]
+                                  hull_caps(coords, closed, planes)
+                            }
+                            cull_backfaces <- cull_backfaces %||% !(cut && !cap)
+
                             # Merge adjacent coplanar triangles into single faces, so that
                             # e.g. the square faces of a box aren't drawn as pairs of triangles
                             if (is.null(singular_faces)) singular_faces <- rep(FALSE, nrow(tri))
@@ -435,6 +591,7 @@ StatHull3D <- ggproto("StatHull3D", Stat,
                             data$normal_x <- rep(faces$normals[, 1], n_vert)
                             data$normal_y <- rep(faces$normals[, 2], n_vert)
                             data$normal_z <- rep(faces$normals[, 3], n_vert)
+                            data$cap <- FALSE
 
                             # Singular faces have no consistent outward orientation, so culling
                             # them by winding would discard them arbitrarily
@@ -442,6 +599,20 @@ StatHull3D <- ggproto("StatHull3D", Stat,
                                   data$cull_backfaces <- rep(!faces$singular & isTRUE(cull_backfaces), n_vert)
                             } else {
                                   data$cull_backfaces <- cull_backfaces
+                            }
+
+                            # Caps take the hull's aesthetics; the faces they close are cut
+                            # where they meet them, rather than left for the coord to cut
+                            if (cut && cap) {
+                                  data <- clip_to_planes(data, planes)
+                                  if (!is.null(caps)) {
+                                        cap_rows <- data[rep(1, nrow(caps)), , drop = FALSE]
+                                        for (col in names(caps)[names(caps) != "piece"]) cap_rows[[col]] <- caps[[col]]
+                                        cap_rows$group <- paste0("sh3d__hull", group_suffix, "_cap", caps$piece)
+                                        cap_rows$cap <- TRUE
+                                        cap_rows$cull_backfaces <- isTRUE(cull_backfaces)
+                                        data <- rbind(data, cap_rows)
+                                  }
                             }
 
                             # add computed variables and lighting info
@@ -478,6 +649,14 @@ StatHull3D <- ggproto("StatHull3D", Stat,
 #'   slightly too small. Because they enclose nothing, they have no well-defined
 #'   outward direction: their lighting is arbitrary and they are never culled.
 #'   Defaults to `FALSE`.
+#' @param cap Logical indicating whether to close hulls with flat caps where
+#'   limits set on the coord (see [coord_3d()]) cut them open, so that they
+#'   show solid cross sections. Defaults to `FALSE`.
+#' @param cull_backfaces Logical indicating whether to remove faces that face
+#'   away from the viewer, which are hidden behind the hull's front faces
+#'   unless they are translucent. The default, `NULL`, removes them except
+#'   where the coord's limits cut a hull open without a cap, so that its inside
+#'   shows through the cut.
 #'
 #' @inheritParams light_param
 #' @inheritParams polygon_params
@@ -491,6 +670,14 @@ StatHull3D <- ggproto("StatHull3D", Stat,
 #' volume, having fewer than four points or all their points in one plane, are
 #' dropped with a warning; this can happen when limits on the plot's scales
 #' remove most of a group's points.
+#'
+#' @section Limits:
+#' As in ggplot2, limits set on the plot's scales, e.g. with [ggplot2::xlim()]
+#' or [zlim()], remove the points beyond them, and hulls are built from the
+#' points that remain. To instead cut hulls of all the points where they
+#' cross given limits, set the limits on the coord, with
+#' `coord_3d(xlim = , ylim = , zlim = )`, and use `cap = TRUE` to close the
+#' cuts.
 #'
 #' @section Alpha scale sensitivity:
 #' Alpha shape method is highly sensitive to coordinate scales. `radius` is expressed
@@ -512,6 +699,8 @@ StatHull3D <- ggproto("StatHull3D", Stat,
 #'
 #' @section Computed variables:
 #' - `normal_x`, `normal_y`, `normal_z`: Surface normal components
+#' - `cap`: Whether a face is part of a cap (see `cap`), e.g. for
+#'   `aes(fill = after_stat(cap))`
 #'
 #' @examplesIf requireNamespace("geometry", quietly = TRUE)
 #' # A solid torus: a shape whose hole a convex hull cannot represent
@@ -536,6 +725,13 @@ StatHull3D <- ggproto("StatHull3D", Stat,
 #' ggplot(torus, aes(x, y, z)) +
 #'   geom_hull_3d(method = "alpha", radius = 0.6, fill = "gray40") +
 #'   coord_3d(scales = "fixed")
+#' }
+#'
+#' # Use coord limits to cut a hull open, and `cap` to close the cut
+#' \donttest{
+#' ggplot(torus, aes(x, y, z)) +
+#'   geom_hull_3d(method = "alpha", radius = 0.6, cap = TRUE, fill = "gray40") +
+#'   coord_3d(scales = "fixed", zlim = c(NA, 0))
 #' }
 #'
 #' # Use `cull_backfaces = FALSE` to render far side of hull
@@ -568,14 +764,14 @@ geom_hull_3d <- function(mapping = NULL, data = NULL,
                          position = "identity",
                          ...,
                          annotate = deprecated(),
-                         method = "convex", radius = NULL, singular = FALSE, light = NULL,
-                         cull_backfaces = TRUE, sort_method = deprecated(), scale_depth = TRUE,
+                         method = "convex", radius = NULL, singular = FALSE, cap = FALSE, light = NULL,
+                         cull_backfaces = NULL, sort_method = deprecated(), scale_depth = TRUE,
                          inherit.aes = TRUE, show.legend = TRUE) {
       check_sort_method(sort_method, "geom_hull_3d")
 
       out <- layer(data = data, mapping = mapping, stat = get_proto(stat, "stat"), geom = GeomPolygon3D,
                    position = position, inherit.aes = inherit.aes, show.legend = show.legend,
-                   params = list(method = method, radius = radius, singular = singular, light = light,
+                   params = list(method = method, radius = radius, singular = singular, cap = cap, light = light,
                                  cull_backfaces = cull_backfaces, scale_depth = scale_depth,
                                  ...)
       )
@@ -588,14 +784,14 @@ stat_hull_3d <- function(mapping = NULL, data = NULL,
                          geom = GeomPolygon3D,
                          position = "identity",
                          ...,
-                         method = "convex", radius = NULL, singular = FALSE, light = NULL,
-                         cull_backfaces = TRUE, sort_method = deprecated(), scale_depth = TRUE,
+                         method = "convex", radius = NULL, singular = FALSE, cap = FALSE, light = NULL,
+                         cull_backfaces = NULL, sort_method = deprecated(), scale_depth = TRUE,
                          inherit.aes = TRUE, show.legend = TRUE) {
       check_sort_method(sort_method, "stat_hull_3d")
 
       layer(data = data, mapping = mapping, stat = StatHull3D, geom = get_proto(geom, "geom"),
             position = position, inherit.aes = inherit.aes, show.legend = show.legend,
-            params = list(method = method, radius = radius, singular = singular, light = light,
+            params = list(method = method, radius = radius, singular = singular, cap = cap, light = light,
                           cull_backfaces = cull_backfaces, scale_depth = scale_depth,
                           ...)
       )

@@ -11,6 +11,9 @@ coord_3d(
   direction = NULL,
   persp = TRUE,
   dist = 2,
+  xlim = NULL,
+  ylim = NULL,
+  zlim = NULL,
   expand = TRUE,
   clip = "off",
   panels = "background",
@@ -51,10 +54,19 @@ lines that are parallel in 3D space render as parallel in the plot.}
 Larger values create less perspective distortion. Default is 2.
 Values less than 1 are allowed but can be problematic for rendering.}
 
+\item{xlim, ylim, zlim}{Limits of the cube along each axis, as length-2
+numeric vectors in data units, or \code{NULL} (the default) to fit the data.
+Like the limits of \code{\link[ggplot2:coord_cartesian]{ggplot2::coord_cartesian()}}, these zoom the view
+without changing the data: layers are computed from all of their data, and
+their geometry is then cut at the limits (see "Limits" below). Use \code{NA} to
+leave one end fitted to the data.}
+
 \item{expand}{Logical indicating whether to expand axis ranges beyond the data range,
 similar to standard ggplot2 behavior. If \code{TRUE} (the default), expansion behavior
 can be controlled using standard axis scaling functions, e.g.
-\code{... + scale_x_continuous(expand = expansion(.5))}.}
+\code{... + scale_x_continuous(expand = expansion(.5))}. Expansion applies to
+\code{xlim}, \code{ylim}, and \code{zlim} too, so use \code{expand = FALSE} for the cube to end
+exactly at them, where geometry is cut.}
 
 \item{clip}{Character string indicating clipping behavior. Use \code{"off"} (the default, recommended
 for some 3D plots) to allow drawing outside the plot panel. Axis labels and titles are kept
@@ -199,6 +211,28 @@ This is the essential core component of any plot made with \code{ggcube}.
 It supports rotation, perspective projection, and options for controlling plot
 aspect ratios, panel selection, axis label placement, and lighting.
 }
+\section{Limits}{
+
+
+As in ggplot2, limits can be set in two places, with different effects:
+\itemize{
+\item Limits on a \strong{scale}, e.g. with \code{\link[ggplot2:xlim]{ggplot2::xlim()}}, \code{\link[=zlim]{zlim()}}, or
+\code{scale_x_continuous(limits = )}, remove data beyond them before layers
+are computed, so that e.g. a hull or density surface is computed from the
+remaining data only.
+\item Limits on the \strong{coord}, with \code{xlim}, \code{ylim}, and \code{zlim} here, change only
+the extent of the cube. Layers are computed from all of their data, and
+their geometry is cut at the limits: polygons, lines, columns, and voxels
+end where they cross them, and points and text beyond them are dropped.
+Solids are left open where they're cut, showing where, unless their
+layer's \code{cap} argument closes them, as for \code{\link[=geom_hull_3d]{geom_hull_3d()}},
+\code{\link[=geom_col_3d]{geom_col_3d()}}, and \code{\link[=geom_isosurface_3d]{geom_isosurface_3d()}}.
+}
+
+The cube extends beyond coord limits by the scale's expansion, as the panel
+does in ggplot2; use \code{expand = FALSE} for its faces to lie at the cuts.
+}
+
 \section{Collapsed axes}{
 
 
@@ -268,6 +302,11 @@ p + coord_3d(scales = "free", ratio = c(1, 2, 1))
 
 # Combine behaviors: fix scales and make y twice as long
 p + coord_3d(scales = "fixed", ratio = c(1, 2, 1))
+
+
+# Use `xlim`, `ylim`, and `zlim` to zoom in, cutting geometry at the cube --
+
+p + coord_3d(xlim = c(-pi, 0), zlim = c(NA, 0.5))
 
 
 # Use `panels` to select which cube faces to render ------------------------

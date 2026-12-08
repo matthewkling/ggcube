@@ -84,8 +84,9 @@ range divided by 1.34. Weights are ignored in estimating bandwidths.}
 axis, e.g. \code{adjust = 2} for a smoother estimate.}
 
 \item{cap}{Logical indicating whether to close surfaces with flat caps where
-they're cut by limits set on the plot's scales, so that they show solid
-cross sections rather than being left open there. Defaults to \code{FALSE}.}
+they're cut by limits set on the plot's scales or on the coord, so that
+they show solid cross sections rather than being left open there.
+Defaults to \code{FALSE}.}
 
 \item{light}{A lighting specification object created by \code{\link[=light]{light()}}, \code{light("none")}
 or the string \code{"none"} to disable lighting, or \code{NULL} to inherit plot-level
@@ -134,9 +135,10 @@ extends beyond the data far enough for surfaces to close, and surfaces are
 triangulated with the marching cubes algorithm. Where limits are set on the
 plot's scales, e.g. with \code{\link[ggplot2:xlim]{ggplot2::xlim()}} or \code{\link[=zlim]{zlim()}}, points outside them
 are removed before the density is estimated, as elsewhere in ggplot2, and
-surfaces are cut at them, leaving them open there unless \code{cap = TRUE}. Cutting
-doesn't change the fractions of mass the surfaces enclose, which refer to the
-whole estimate.
+surfaces are cut at them, leaving them open there unless \code{cap = TRUE}. To
+estimate the density from all the points and cut the surfaces at given
+limits, set the limits on the coord instead, with \code{coord_3d(xlim = , ylim = , zlim = )}. Cutting doesn't change the fractions of mass the surfaces
+enclose, which refer to the whole estimate.
 }
 \section{Aesthetics}{
 

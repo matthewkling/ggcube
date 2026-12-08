@@ -71,9 +71,9 @@ which triangles \code{cull_backfaces} removes, and the direction of the
 computed normals.}
 
 \item{cap}{Logical indicating whether to close surfaces with flat caps
-where they meet the edges of the grid, or limits set on the plot's scales,
-so that they show solid cross sections rather than being left open there.
-Defaults to \code{FALSE}.}
+where they meet the edges of the grid, or limits set on the plot's scales
+or on the coord, so that they show solid cross sections rather than being
+left open there. Defaults to \code{FALSE}.}
 
 \item{light}{A lighting specification object created by \code{\link[=light]{light()}}, \code{light("none")}
 or the string \code{"none"} to disable lighting, or \code{NULL} to inherit plot-level
@@ -118,7 +118,9 @@ triangulated with the marching cubes algorithm.
 \details{
 Where limits are set on the plot's scales, e.g. with \code{\link[ggplot2:xlim]{ggplot2::xlim()}} or \code{\link[=zlim]{zlim()}},
 surfaces are cut at the last grid points within the limits, leaving them open
-there unless \code{cap = TRUE}.
+there unless \code{cap = TRUE}. Where limits are set on the coord, with
+\code{coord_3d(xlim = , ylim = , zlim = )}, surfaces are cut exactly at them,
+with the field interpolated between grid points.
 }
 \section{Aesthetics}{
 

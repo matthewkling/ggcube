@@ -137,8 +137,8 @@ isofunction_grid <- function(fun, lims, n) {
 #'   removes, and the direction of the computed normals.
 #' @param cap Logical indicating whether to close surfaces with flat caps
 #'   where they meet the edges of the domain, or limits set on the plot's
-#'   scales, so that they show solid cross sections rather than being left
-#'   open there. Defaults to `FALSE`.
+#'   scales or on the coord, so that they show solid cross sections rather
+#'   than being left open there. Defaults to `FALSE`.
 #' @param data Not needed, as the layer draws a function rather than data.
 #' @param stat The statistical transformation to use on the data. Defaults to
 #'   `StatIsofunction3D`.

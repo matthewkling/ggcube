@@ -18,6 +18,15 @@ Valid face names: "xmin", "xmax", "ymin", "ymax", "zmin", "zmax".
 Note that this setting acts jointly with backface culling, which removes faces whose
 interior faces the viewer -- e.g., when \code{cull_backfaces = TRUE} and \code{faces = "all"}
 (the default), only front faces are rendered.}
+
+\item{cap}{Logical indicating whether to close boxes with flat lids where
+limits set on the coord (see \code{\link[=coord_3d]{coord_3d()}}) cut them, rather than leaving
+them open there, which shows where they were cut. Defaults to \code{FALSE}.}
+
+\item{cull_backfaces}{Logical indicating whether to remove faces that face
+away from the viewer, which are hidden behind boxes' front faces unless
+they are translucent. The default, \code{NULL}, removes them except in boxes
+cut open by the coord's limits, so that their insides show.}
 }
 \description{
 Shared column and voxel params

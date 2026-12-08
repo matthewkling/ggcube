@@ -11,7 +11,9 @@ StatVoxel3D <- ggproto("StatVoxel3D", Stat,
                      compute_panel = function(data, scales, na.rm = FALSE,
                                               width = 1.0, faces = "all",
                                               light = NULL,
-                                              cull_backfaces = NULL) {
+                                              cap = FALSE, cull_backfaces = NULL) {
+                           check_cap(cap)
+
 
                            # Remove missing values if requested
                            if (na.rm) {
@@ -38,7 +40,11 @@ StatVoxel3D <- ggproto("StatVoxel3D", Stat,
                            voxel_faces <- create_voxels(data, x_spacing, y_spacing, z_spacing, width, selected_faces)
 
                            voxel_faces <- average_aesthetics(voxel_faces)
-                           voxel_faces$cull_backfaces <- rep(cull_backfaces, length.out = nrow(voxel_faces))
+                           # Back faces are culled unless the coord's limits cut a box
+                           # open (see cut_boxes())
+                           voxel_faces$cull_backfaces <- rep(cull_backfaces %||% NA, length.out = nrow(voxel_faces))
+                           voxel_faces$.cap_cut <- rep(cap, length.out = nrow(voxel_faces))
+                           voxel_faces$cap <- box_cap_flags(voxel_faces, coord_limit_planes(scales), cap, "voxel_id")
                            attach_light(voxel_faces, light)
                      }
 )
@@ -188,6 +194,8 @@ convert_to_numeric <- function(data) {
 #' - `normal_x`, `normal_y`, `normal_z`: Face normal components
 #' - `voxel_id`: Sequential voxel number
 #' - `face_type`: Face name ("zmax", "xmin", etc.)
+#' - `cap`: Whether a face is a lid closing a cut at the coord's limits (see
+#'   `cap`), e.g. for `aes(fill = after_stat(cap))`
 #'
 #' @examples
 #' # Sparse 3D voxel data
@@ -223,7 +231,7 @@ geom_voxel_3d <- function(mapping = NULL, data = NULL,
                           annotate = deprecated(),
                           width = 1.0, faces = "all",
                           light = NULL,
-                          cull_backfaces = TRUE, sort_method = deprecated(),
+                          cap = FALSE, cull_backfaces = NULL, sort_method = deprecated(),
                           scale_depth = TRUE, force_convex = FALSE,
                           na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "geom_voxel_3d")
@@ -231,7 +239,7 @@ geom_voxel_3d <- function(mapping = NULL, data = NULL,
       out <- layer(data = data, mapping = mapping, stat = get_proto(stat, "stat"), geom = GeomPolygon3D,
                    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
                    params = list(na.rm = na.rm, width = width, faces = faces, light = light,
-                                 force_convex = force_convex, cull_backfaces = cull_backfaces,
+                                 force_convex = force_convex, cap = cap, cull_backfaces = cull_backfaces,
                                  scale_depth = scale_depth,
                                  ...)
       )
@@ -246,7 +254,7 @@ stat_voxel_3d <- function(mapping = NULL, data = NULL,
                           ...,
                           width = 1.0, faces = "all",
                           light = NULL,
-                          cull_backfaces = TRUE, sort_method = deprecated(),
+                          cap = FALSE, cull_backfaces = NULL, sort_method = deprecated(),
                           scale_depth = TRUE, force_convex = FALSE,
                           na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "stat_voxel_3d")
@@ -254,7 +262,7 @@ stat_voxel_3d <- function(mapping = NULL, data = NULL,
       layer(data = data, mapping = mapping, stat = StatVoxel3D, geom = get_proto(geom, "geom"),
             position = position, show.legend = show.legend, inherit.aes = inherit.aes,
             params = list(na.rm = na.rm, width = width, faces = faces, light = light,
-                          force_convex = force_convex, cull_backfaces = cull_backfaces,
+                          force_convex = force_convex, cap = cap, cull_backfaces = cull_backfaces,
                           scale_depth = scale_depth,
                           ...)
       )

@@ -15,7 +15,8 @@ geom_voxel_3d(
   width = 1,
   faces = "all",
   light = NULL,
-  cull_backfaces = TRUE,
+  cap = FALSE,
+  cull_backfaces = NULL,
   sort_method = deprecated(),
   scale_depth = TRUE,
   force_convex = FALSE,
@@ -33,7 +34,8 @@ stat_voxel_3d(
   width = 1,
   faces = "all",
   light = NULL,
-  cull_backfaces = TRUE,
+  cap = FALSE,
+  cull_backfaces = NULL,
   sort_method = deprecated(),
   scale_depth = TRUE,
   force_convex = FALSE,
@@ -85,13 +87,14 @@ lighting. Set plot-level lighting by adding \code{\link[=light]{light()}} to the
 layer-specific lighting via the \code{light} argument of \verb{geom_*_3d()} functions,
 which takes precedence.}
 
-\item{cull_backfaces}{Logical indicating whether to remove back-facing polygons
-from rendering. This is primarily for performance optimization but may be useful
-for aesthetic reasons in some situations. Backfaces are determined using
-screen-space winding order after 3D transformation. Defaults vary by geometry
-type: FALSE for open surface-type geometries, TRUE for solid objects (hulls,
-voxels, etc. where backfaces are generally hidden unless frontfaces are transparent
-or explicitly disabled).}
+\item{cap}{Logical indicating whether to close boxes with flat lids where
+limits set on the coord (see \code{\link[=coord_3d]{coord_3d()}}) cut them, rather than leaving
+them open there, which shows where they were cut. Defaults to \code{FALSE}.}
+
+\item{cull_backfaces}{Logical indicating whether to remove faces that face
+away from the viewer, which are hidden behind boxes' front faces unless
+they are translucent. The default, \code{NULL}, removes them except in boxes
+cut open by the coord's limits, so that their insides show.}
 
 \item{sort_method}{Deprecated. All 3D layers in a
 panel are now depth-sorted together, pairwise, so this has no effect. See
@@ -142,6 +145,8 @@ Voxel 3D requires the following aesthetics:
 \item \code{normal_x}, \code{normal_y}, \code{normal_z}: Face normal components
 \item \code{voxel_id}: Sequential voxel number
 \item \code{face_type}: Face name ("zmax", "xmin", etc.)
+\item \code{cap}: Whether a face is a lid closing a cut at the coord's limits (see
+\code{cap}), e.g. for \code{aes(fill = after_stat(cap))}
 }
 }
 

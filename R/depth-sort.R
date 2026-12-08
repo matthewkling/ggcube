@@ -602,7 +602,10 @@ split_intersecting_polygons <- function(data, proj, plot_bounds, tol = 1e-6) {
       new_rows$.z3d <- pc$z3
       orig_group <- data$group[poly_rows[poly_off[pc$poly + 1L] + 1L]]
       new_rows$group <- paste0(orig_group, "__cut", pc$piece)
-      new_rows$.cut_edge <- pc$cut_edge
+      # Edges along an edge of the original polygon keep its flag, so that
+      # edges cut earlier, e.g. at the limits, stay unstroked
+      prior <- new_rows$.cut_edge
+      new_rows$.cut_edge <- pc$cut_edge | (!is.na(prior) & prior)
       new_rows$.new_vertex <- pc$is_new
       rows_to_drop <- unlist(grp_idx[poly_ids[unique(pc$poly) + 1L]], use.names = FALSE)
 

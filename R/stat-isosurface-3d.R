@@ -84,8 +84,9 @@ isosurface_grid <- function(data) {
 
 #' Isosurfaces of a gridded field, as layer data
 #'
-#' Shared by the isosurface stats: crops the grid to the scale limits,
-#' triangulates a surface at each level, and adds caps if requested.
+#' Shared by the isosurface stats: crops the grid to the scale limits, cuts it
+#' at the coord limits, triangulates a surface at each level, and adds caps if
+#' requested.
 #'
 #' @param grid List from `isosurface_grid()`.
 #' @param levels Values at which to draw surfaces.
@@ -112,6 +113,7 @@ isosurface_layer <- function(grid, levels, inside, scales, cap, id, field, cull_
       # ggplot2 to drop the triangles that cross them
       full_range <- vapply(grid[c("x", "y", "z")], function(v) diff(range(v)), numeric(1))
       grid <- crop_grid(grid, scale_limits_3d(scales))
+      if (!is.null(grid)) grid <- cut_grid(grid, coord_limit_planes(scales))
       cropped <- is.null(grid) ||
             any(vapply(grid[c("x", "y", "z")], function(v) diff(range(v)), numeric(1)) < full_range)
 
@@ -200,6 +202,65 @@ crop_grid <- function(grid, limits) {
       if (any(vapply(keep, sum, numeric(1)) < 2)) return(NULL)
       list(x = grid$x[keep$x], y = grid$y[keep$y], z = grid$z[keep$z],
            values = grid$values[keep$x, keep$y, keep$z, drop = FALSE])
+}
+
+
+#' Cut a grid at planes
+#'
+#' Where a plane passes between grid points, the grid ends with a slice
+#' exactly on it, its values interpolated linearly between the slices either
+#' side, as marching cubes interpolates along cell edges. Surfaces then end
+#' on the plane, where caps can close them.
+#'
+#' @param grid List with grid coordinates `x`, `y`, `z` (each increasing) and
+#'   a `values` array.
+#' @param planes List of planes, as from `coord_limit_planes()`.
+#' @return The grid, cut at the planes, or `NULL` if fewer than two slices
+#'   along an axis remain.
+#' @keywords internal
+#' @noRd
+cut_grid <- function(grid, planes) {
+      for (plane in planes) {
+            a <- plane$axis
+            k <- match(a, c("x", "y", "z"))
+            g <- grid[[a]]
+            inside <- plane$sign * (g - plane$bound) <= 0
+            if (all(inside)) next
+            if (sum(inside) < 1) return(NULL)
+            keep <- which(inside)
+            # The last slice within the plane, and the first beyond it
+            last <- if (plane$sign > 0) max(keep) else min(keep)
+            beyond <- last + plane$sign
+            slice <- function(i) {
+                  idx <- list(TRUE, TRUE, TRUE)
+                  idx[[k]] <- i
+                  do.call(`[`, c(list(grid$values), idx, list(drop = FALSE)))
+            }
+            values <- slice(keep)
+            coords <- g[keep]
+            if (g[last] != plane$bound && beyond >= 1 && beyond <= length(g)) {
+                  t <- (plane$bound - g[last]) / (g[beyond] - g[last])
+                  edge <- slice(last) * (1 - t) + slice(beyond) * t
+                  values <- if (plane$sign > 0) abind3(values, edge, k) else abind3(edge, values, k)
+                  coords <- if (plane$sign > 0) c(coords, plane$bound) else c(plane$bound, coords)
+            }
+            if (length(coords) < 2) return(NULL)
+            grid[[a]] <- coords
+            grid$values <- values
+      }
+      grid
+}
+
+#' Join two arrays along one of three dimensions
+#' @keywords internal
+#' @noRd
+abind3 <- function(a, b, k) {
+      da <- dim(a)
+      db <- dim(b)
+      perm <- c(setdiff(1:3, k), k)
+      out <- c(aperm(a, perm), aperm(b, perm))
+      dims <- c(da[setdiff(1:3, k)], da[k] + db[k])
+      aperm(array(out, dims), order(perm))
 }
 
 
@@ -484,7 +545,9 @@ check_cap <- function(cap) {
 #'
 #' Where limits are set on the plot's scales, e.g. with [ggplot2::xlim()] or [zlim()],
 #' surfaces are cut at the last grid points within the limits, leaving them open
-#' there unless `cap = TRUE`.
+#' there unless `cap = TRUE`. Where limits are set on the coord, with
+#' `coord_3d(xlim = , ylim = , zlim = )`, surfaces are cut exactly at them,
+#' with the field interpolated between grid points.
 #'
 #' @param mapping Set of aesthetic mappings created by [aes()].
 #' @param data The data to be displayed in this layer: a grid of points, with
@@ -504,9 +567,9 @@ check_cap <- function(cap) {
 #'   which triangles `cull_backfaces` removes, and the direction of the
 #'   computed normals.
 #' @param cap Logical indicating whether to close surfaces with flat caps
-#'   where they meet the edges of the grid, or limits set on the plot's scales,
-#'   so that they show solid cross sections rather than being left open there.
-#'   Defaults to `FALSE`.
+#'   where they meet the edges of the grid, or limits set on the plot's scales
+#'   or on the coord, so that they show solid cross sections rather than being
+#'   left open there. Defaults to `FALSE`.
 #' @param cull_backfaces Logical indicating whether to remove triangles that
 #'   face away from the viewer. Surfaces face outward from the regions they
 #'   enclose, so for opaque surfaces that close on themselves, `TRUE` removes

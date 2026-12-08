@@ -35,11 +35,19 @@ StatIsodensity3D <- ggproto("StatIsodensity3D", Stat,
                                   grid <- isodensity_grid(data$x, data$y, data$z, weight, h, n, ranges)
                                   levels <- isodensity_levels(grid$values, probs)
 
-                                  # Cut surfaces where they cross the scale limits, by evaluating
-                                  # the density over just the range within them. Levels come from
-                                  # the full grid, so that limits don't change the surfaces' shape.
+                                  # Cut surfaces where they cross the scale or coord limits, by
+                                  # evaluating the density over just the range within them.
+                                  # Levels come from the full grid, so that limits don't change
+                                  # the surfaces' shape.
+                                  limits <- scale_limits_3d(scales)
+                                  for (plane in coord_limit_planes(scales)) {
+                                        lim <- limits[[plane$axis]]
+                                        if (plane$sign < 0) lim[1] <- max(lim[1], plane$bound)
+                                        else lim[2] <- min(lim[2], plane$bound)
+                                        limits[[plane$axis]] <- lim
+                                  }
                                   limited <- Map(function(r, lim) c(max(r[1], lim[1]), min(r[2], lim[2])),
-                                                 ranges, scale_limits_3d(scales))
+                                                 ranges, limits)
                                   if (any(vapply(limited, diff, numeric(1)) <= 0)) return(data.frame())
                                   if (!identical(limited, ranges)) {
                                         grid <- isodensity_grid(data$x, data$y, data$z, weight, h, n, limited)
@@ -190,9 +198,11 @@ isodensity_levels <- function(values, probs) {
 #' triangulated with the marching cubes algorithm. Where limits are set on the
 #' plot's scales, e.g. with [ggplot2::xlim()] or [zlim()], points outside them
 #' are removed before the density is estimated, as elsewhere in ggplot2, and
-#' surfaces are cut at them, leaving them open there unless `cap = TRUE`. Cutting
-#' doesn't change the fractions of mass the surfaces enclose, which refer to the
-#' whole estimate.
+#' surfaces are cut at them, leaving them open there unless `cap = TRUE`. To
+#' estimate the density from all the points and cut the surfaces at given
+#' limits, set the limits on the coord instead, with `coord_3d(xlim = , ylim = ,
+#' zlim = )`. Cutting doesn't change the fractions of mass the surfaces
+#' enclose, which refer to the whole estimate.
 #'
 #' @param probs Numeric vector of fractions of probability mass, between 0 and
 #'   1, for each surface to enclose. Defaults to `0.5`, a single surface around
@@ -211,8 +221,9 @@ isodensity_levels <- function(values, probs) {
 #' @param adjust Multiplier for the bandwidths, a single number or one per
 #'   axis, e.g. `adjust = 2` for a smoother estimate.
 #' @param cap Logical indicating whether to close surfaces with flat caps where
-#'   they're cut by limits set on the plot's scales, so that they show solid
-#'   cross sections rather than being left open there. Defaults to `FALSE`.
+#'   they're cut by limits set on the plot's scales or on the coord, so that
+#'   they show solid cross sections rather than being left open there.
+#'   Defaults to `FALSE`.
 #' @inheritParams geom_isosurface_3d
 #'
 #' @section Aesthetics:

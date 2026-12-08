@@ -10,7 +10,9 @@ StatCol3D <- ggproto("StatCol3D", Stat,
                      compute_panel = function(data, scales, na.rm = FALSE,
                                               width = 1.0, faces = "all",
                                               light = NULL, zmin = NULL,
-                                              cull_backfaces = NULL) {
+                                              cap = FALSE, cull_backfaces = NULL) {
+                           check_cap(cap)
+
 
                            # Remove missing values if requested
                            if (na.rm) {
@@ -76,7 +78,11 @@ StatCol3D <- ggproto("StatCol3D", Stat,
                            }
 
                            col_faces <- average_aesthetics(col_faces)
-                           col_faces$cull_backfaces <- rep(cull_backfaces, length.out = nrow(col_faces))
+                           # Back faces are culled unless the coord's limits cut a box
+                           # open (see cut_boxes())
+                           col_faces$cull_backfaces <- rep(cull_backfaces %||% NA, length.out = nrow(col_faces))
+                           col_faces$.cap_cut <- rep(cap, length.out = nrow(col_faces))
+                           col_faces$cap <- box_cap_flags(col_faces, coord_limit_planes(scales), cap, "col_id")
                            attach_light(col_faces, light)
                      }
 )
@@ -180,6 +186,8 @@ create_cols <- function(data, x_spacing, y_spacing, width, selected_faces) {
 #' - `normal_x`, `normal_y`, `normal_z`: Face normal components
 #' - `col_id`: Sequential column number
 #' - `face_type`: Face name ("zmax", "xmin", etc.)
+#' - `cap`: Whether a face is a lid closing a cut at the coord's limits (see
+#'   `cap`), e.g. for `aes(fill = after_stat(cap))`
 #'
 #' @examples
 #' # Basic 3D bar chart from regular grid
@@ -227,7 +235,7 @@ geom_col_3d <- function(mapping = NULL, data = NULL,
                         annotate = deprecated(),
                         width = 1.0, faces = "all", zmin = NULL,
                         light = NULL,
-                        cull_backfaces = TRUE, sort_method = deprecated(),
+                        cap = FALSE, cull_backfaces = NULL, sort_method = deprecated(),
                         scale_depth = TRUE, force_convex = FALSE,
                         na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "geom_col_3d")
@@ -235,7 +243,7 @@ geom_col_3d <- function(mapping = NULL, data = NULL,
       out <- layer(data = data, mapping = mapping, stat = get_proto(stat, "stat"), geom = GeomPolygon3D,
                    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
                    params = list(na.rm = na.rm, width = width, faces = faces, light = light, zmin = zmin,
-                                 force_convex = force_convex, cull_backfaces = cull_backfaces,
+                                 force_convex = force_convex, cap = cap, cull_backfaces = cull_backfaces,
                                  scale_depth = scale_depth,
                                  ...)
       )
@@ -251,7 +259,7 @@ stat_col_3d <- function(mapping = NULL, data = NULL,
                         ...,
                         width = 1.0, faces = "all", zmin = NULL,
                         light = NULL,
-                        cull_backfaces = TRUE, sort_method = deprecated(),
+                        cap = FALSE, cull_backfaces = NULL, sort_method = deprecated(),
                         scale_depth = TRUE, force_convex = FALSE,
                         na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "stat_col_3d")
@@ -259,7 +267,7 @@ stat_col_3d <- function(mapping = NULL, data = NULL,
       layer(data = data, mapping = mapping, stat = StatCol3D, geom = get_proto(geom, "geom"),
             position = position, show.legend = show.legend, inherit.aes = inherit.aes,
             params = list(na.rm = na.rm, width = width, faces = faces, light = light, zmin = zmin,
-                          force_convex = force_convex, cull_backfaces = cull_backfaces,
+                          force_convex = force_convex, cap = cap, cull_backfaces = cull_backfaces,
                           scale_depth = scale_depth,
                           ...)
       )

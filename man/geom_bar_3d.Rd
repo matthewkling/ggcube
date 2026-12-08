@@ -18,7 +18,8 @@ geom_bar_3d(
   width = 1,
   faces = "all",
   light = NULL,
-  cull_backfaces = TRUE,
+  cap = FALSE,
+  cull_backfaces = NULL,
   sort_method = deprecated(),
   scale_depth = TRUE,
   force_convex = FALSE,
@@ -39,7 +40,8 @@ stat_bar_3d(
   width = 1,
   faces = "all",
   light = NULL,
-  cull_backfaces = TRUE,
+  cap = FALSE,
+  cull_backfaces = NULL,
   sort_method = deprecated(),
   scale_depth = TRUE,
   force_convex = FALSE,
@@ -102,13 +104,14 @@ lighting. Set plot-level lighting by adding \code{\link[=light]{light()}} to the
 layer-specific lighting via the \code{light} argument of \verb{geom_*_3d()} functions,
 which takes precedence.}
 
-\item{cull_backfaces}{Logical indicating whether to remove back-facing polygons
-from rendering. This is primarily for performance optimization but may be useful
-for aesthetic reasons in some situations. Backfaces are determined using
-screen-space winding order after 3D transformation. Defaults vary by geometry
-type: FALSE for open surface-type geometries, TRUE for solid objects (hulls,
-voxels, etc. where backfaces are generally hidden unless frontfaces are transparent
-or explicitly disabled).}
+\item{cap}{Logical indicating whether to close boxes with flat lids where
+limits set on the coord (see \code{\link[=coord_3d]{coord_3d()}}) cut them, rather than leaving
+them open there, which shows where they were cut. Defaults to \code{FALSE}.}
+
+\item{cull_backfaces}{Logical indicating whether to remove faces that face
+away from the viewer, which are hidden behind boxes' front faces unless
+they are translucent. The default, \code{NULL}, removes them except in boxes
+cut open by the coord's limits, so that their insides show.}
 
 \item{sort_method}{Deprecated. All 3D layers in a
 panel are now depth-sorted together, pairwise, so this has no effect. See
@@ -176,6 +179,10 @@ These variables can be used with \code{after_stat()} to map to aesthetics:
 \item \code{density}: Count divided by (total count × bin area); integrates to 1 for continuous data
 \item \code{ndensity}: Density scaled to maximum of 1
 }
+
+Bars' heights are set by these variables only after the stat is computed,
+so unlike \code{\link[=geom_col_3d]{geom_col_3d()}}, bars have no \code{cap} variable for telling apart
+the lids that \code{cap = TRUE} adds where the coord's limits cut them.
 }
 
 \examples{
