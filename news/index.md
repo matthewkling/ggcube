@@ -213,10 +213,11 @@ plots relative to the prior version:
   they start or end on the faces. `position_drape(light)` sets the
   lighting of layers whose geom has no `light` argument of its own.
   Layers with `z` are draped as their shadows, such as the footprints of
-  columns. Where draped layers overlap, they’re stacked in layer order,
-  as in ggplot2. By default a draped layer shows on both sides of the
-  faces it lies on; `side = "top"` or `"bottom"` shows it only on one
-  side, like paint on top of a sheet.
+  columns. Draped text supports `parse = TRUE`, and draped lines use
+  their layer’s `lineend` and `linejoin`. Where draped layers overlap,
+  they’re stacked in layer order, as in ggplot2. By default a draped
+  layer shows on both sides of the faces it lies on; `side = "top"` or
+  `"bottom"` shows it only on one side, like paint on top of a sheet.
 
 ### Contour lines
 
@@ -387,6 +388,29 @@ plots relative to the prior version:
 
 ### Bug fixes
 
+- ggplot2’s points, lines, paths, segments, polygons, text, and labels
+  given a `z` are now drawn in the depth-sorted 3D scene, so they hide
+  and are hidden by other layers, rather than being drawn over or under
+  all other layers by layer order. They look as before: not scaled by
+  depth, and unlit, with text still parsed by `parse = TRUE` and lines
+  drawn with their `lineend` and `linejoin`. But
+  `geom_text(check_overlap = TRUE)` now gives an error, since labels in
+  the scene are drawn one by one among its other primitives. Use the
+  `_3d` versions, such as
+  [`geom_point_3d()`](https://matthewkling.github.io/ggcube/reference/geom_point_3d.md),
+  for depth cues and 3D controls.
+- ggplot2’s 2D layers placed on a face with `position_on_face(axes = )`
+  (points, text, labels, paths, segments, polygons, tiles, and
+  rectangles) are now part of the depth-sorted 3D scene, so 3D layers in
+  front of the face hide them, rather than being drawn over or under all
+  3D layers by layer order. Tiles and rectangles on faces are now
+  projected onto them, rather than drawn as flat screen rectangles, and
+  their `alpha` applies to their fill only, as in ggplot2 (as it now
+  does for draped ones too). Like draped layers, they support
+  `parse = TRUE` and use their `lineend` and `linejoin`, but not
+  `check_overlap = TRUE`.
+- Translucent lines in the 3D scene no longer darken where their
+  segments meet.
 - 2D layers placed on a face with `position_on_face(axes = )` or draped
   with
   [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)

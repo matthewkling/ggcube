@@ -125,9 +125,12 @@ reference lines from
 and
 [`geom_abline()`](https://ggplot2.tidyverse.org/reference/geom_abline.html)).
 Where draped layers overlap, later layers are drawn on top, as in
-ggplot2, and within a layer, later rows. Draped lines are drawn with
-round ends. Their arrows are drawn where paths start or end on the
-faces, not where they run off them.
+ggplot2, and within a layer, later rows. Draped lines use their layer's
+`lineend` and `linejoin`; with `lineend = "butt"`, thick lines can show
+small notches where they break between differently shaded pieces, which
+`lineend = "round"` hides. Their arrows are drawn where paths start or
+end on the faces, not where they run off them. Text layers support
+`parse = TRUE`, but not `check_overlap = TRUE`.
 
 ## See also
 

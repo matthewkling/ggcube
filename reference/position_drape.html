@@ -7,7 +7,7 @@ hide it."><meta property="og:description" content="Places a 2D layer, such as pa
 faces of another layer in the plot, by dropping it along one axis onto the
 first face it meets. Draped geometry follows the drawn faces exactly, tile
 by tile, and is depth-sorted with them, so hills in front of a draped trail
-hide it."><meta property="og:image" content="https://matthewkling.github.io/ggcube/logo.png"></head><body>
+hide it."><meta property="og:image" content="https://matthewkling.github.io/ggcube/logo.png"><script data-goatcounter="https://ggcube.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -140,9 +140,12 @@ in boxes facing the viewer, as <code><a href="https://ggplot2.tidyverse.org/refe
 point, path, segment, polygon, and text layers, and reference lines from
 <code><a href="geom_refline_3d.html">geom_refline_3d()</a></code> (in place of <code><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_hline()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_vline()</a></code>, and
 <code><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_abline()</a></code>). Where draped layers overlap, later layers are drawn on
-top, as in ggplot2, and within a layer, later rows. Draped lines are drawn
-with round ends. Their arrows are drawn where paths start or end on the
-faces, not where they run off them.</p>
+top, as in ggplot2, and within a layer, later rows. Draped lines use their
+layer's <code>lineend</code> and <code>linejoin</code>; with <code>lineend = "butt"</code>, thick lines can
+show small notches where they break between differently shaded pieces,
+which <code>lineend = "round"</code> hides. Their arrows are drawn where paths start
+or end on the faces, not where they run off them. Text layers support
+<code>parse = TRUE</code>, but not <code>check_overlap = TRUE</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

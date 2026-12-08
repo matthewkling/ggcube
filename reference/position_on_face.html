@@ -5,7 +5,7 @@ visualizing them in 2D, or to add certain natively 2D ggplot2 layers like
 geom_density_2d() or geom_smooth() to a cube face."><meta property="og:description" content="Enables layers to be projected onto 2D faces of the 3D coordinate cube.
 It can be used to flatten 3D ggcube layers onto a single cube face as a way of
 visualizing them in 2D, or to add certain natively 2D ggplot2 layers like
-geom_density_2d() or geom_smooth() to a cube face."><meta property="og:image" content="https://matthewkling.github.io/ggcube/logo.png"></head><body>
+geom_density_2d() or geom_smooth() to a cube face."><meta property="og:image" content="https://matthewkling.github.io/ggcube/logo.png"><script data-goatcounter="https://ggcube.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -92,11 +92,20 @@ to layer functions.</p>
 <li><p>Multiple faces are supported - the layer will be duplicated on each specified face.
 All specified faces inherit aesthetics from the layer function; if you want different
 parameters for different faces and on the primary 3D layer, add each as a separate layer call.</p></li>
-</ul><p><strong>For 2D layers</strong> (<code>axes = c("dim1", "dim2")</code>):</p><ul><li><p>Renames the layer's x,y columns to match the specified 3D axes</p></li>
+</ul><p><strong>For 2D layers</strong> (<code>axes = c("dim1", "dim2")</code>):</p><ul><li><p>Renames the layer's x,y columns (and their ends, minima, and maxima) to
+match the specified 3D axes</p></li>
 <li><p>Adds the missing third dimension</p></li>
 <li><p>Adds projection metadata for coord_3d</p></li>
 <li><p>Only single faces are supported for 2D layers</p></li>
 </ul><p>The actual projection happens during coordinate transformation in coord_3d.</p>
+<p>ggplot2's points, text and labels, paths, lines, steps, segments,
+rectangles, tiles, rasters, and polygons are laid on the face as part of
+the plot's 3D scene, as <code><a href="position_drape.html">position_drape()</a></code> lays layers on other layers, so
+they're hidden behind 3D layers in front of the face, and stacked in layer
+order with other layers on it. They're unlit and not scaled by depth. Text
+layers support <code>parse = TRUE</code>, but not <code>check_overlap = TRUE</code>. Other
+2D layers, such as <code><a href="https://ggplot2.tidyverse.org/reference/geom_smooth.html" class="external-link">geom_smooth()</a></code>, are drawn by their own geoms, over or
+under the 3D scene by layer order.</p>
 <p><strong>Compatibility Note:</strong> This position adjustment is not compatible with all 2D stats.
 It works well with <code><a href="https://ggplot2.tidyverse.org/reference/geom_density_2d.html" class="external-link">stat_density_2d()</a></code> and other
 stats that don't depend heavily on scale ranges during computation, but may cause

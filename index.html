@@ -18,6 +18,7 @@
 <meta name="description" content="A ggplot2 extension for creating 3D figures. Provides 3D geoms, stats, and a coord_3d() coordinate system supporting rotation, perspective, and lighting.">
 <meta property="og:description" content="A ggplot2 extension for creating 3D figures. Provides 3D geoms, stats, and a coord_3d() coordinate system supporting rotation, perspective, and lighting.">
 <meta property="og:image" content="https://matthewkling.github.io/ggcube/logo.png">
+<script data-goatcounter="https://ggcube.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -220,7 +221,7 @@
 <div class="section level2">
 <h2 id="id_3d-points">3D points<a class="anchor" aria-label="anchor" href="#id_3d-points"></a>
 </h2>
-<p>While <code><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">ggplot2::geom_point()</a></code> works with ggcube as demonstrated above, <code><a href="reference/geom_point_3d.html">geom_point_3d()</a></code> creates 3D-aware scatter plots with proper point ordering and depth-scaled point sizes. <code><a href="reference/geom_dropline_3d.html">geom_dropline_3d()</a></code> and <code><a href="reference/position_on_face.html">position_on_face()</a></code> add drop lines and reference points projecting 3D points onto 2D face panels:</p>
+<p>While <code><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">ggplot2::geom_point()</a></code> works with ggcube as demonstrated above, <code><a href="reference/geom_point_3d.html">geom_point_3d()</a></code> creates 3D-aware scatter plots with depth-scaled point sizes and 3D controls such as markers lying flat on faces. <code><a href="reference/geom_dropline_3d.html">geom_dropline_3d()</a></code> and <code><a href="reference/position_on_face.html">position_on_face()</a></code> add drop lines and reference points projecting 3D points onto 2D face panels:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">mpg</span>, <span class="fu"><a href="reference/aes.html">aes</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">displ</span>, y <span class="op">=</span> <span class="va">hwy</span>, z <span class="op">=</span> <span class="va">drv</span>, fill <span class="op">=</span> <span class="va">class</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>      <span class="fu"><a href="reference/geom_dropline_3d.html">geom_dropline_3d</a></span><span class="op">(</span>faces <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ymax"</span>, <span class="st">"xmax"</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>

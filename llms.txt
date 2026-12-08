@@ -229,8 +229,8 @@ While
 [`ggplot2::geom_point()`](https://ggplot2.tidyverse.org/reference/geom_point.html)
 works with ggcube as demonstrated above,
 [`geom_point_3d()`](https://matthewkling.github.io/ggcube/reference/geom_point_3d.md)
-creates 3D-aware scatter plots with proper point ordering and
-depth-scaled point sizes.
+creates 3D-aware scatter plots with depth-scaled point sizes and 3D
+controls such as markers lying flat on faces.
 [`geom_dropline_3d()`](https://matthewkling.github.io/ggcube/reference/geom_dropline_3d.md)
 and
 [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)

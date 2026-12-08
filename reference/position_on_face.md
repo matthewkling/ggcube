@@ -59,7 +59,8 @@ This position adjustment supports both 2D and 3D layers:
 
 **For 2D layers** (`axes = c("dim1", "dim2")`):
 
-- Renames the layer's x,y columns to match the specified 3D axes
+- Renames the layer's x,y columns (and their ends, minima, and maxima)
+  to match the specified 3D axes
 
 - Adds the missing third dimension
 
@@ -69,6 +70,17 @@ This position adjustment supports both 2D and 3D layers:
 
 The actual projection happens during coordinate transformation in
 coord_3d.
+
+ggplot2's points, text and labels, paths, lines, steps, segments,
+rectangles, tiles, rasters, and polygons are laid on the face as part of
+the plot's 3D scene, as
+[`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+lays layers on other layers, so they're hidden behind 3D layers in front
+of the face, and stacked in layer order with other layers on it. They're
+unlit and not scaled by depth. Text layers support `parse = TRUE`, but
+not `check_overlap = TRUE`. Other 2D layers, such as
+[`geom_smooth()`](https://ggplot2.tidyverse.org/reference/geom_smooth.html),
+are drawn by their own geoms, over or under the 3D scene by layer order.
 
 **Compatibility Note:** This position adjustment is not compatible with
 all 2D stats. It works well with
