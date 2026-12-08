@@ -237,3 +237,35 @@ test_that("outline strips run over a piece's original edges, as wide as its outl
       expect_equal(range(xs[[2]]), c(10, 20))
       expect_equal(range(xs[[3]]), 10 + c(-half, half))
 })
+
+test_that("ggcube's paths and segments draw joins as their layers set", {
+      zig <- data.frame(x = c(0.1, 0.4, 0.6, 0.9), y = c(0.1, 0.9, 0.1, 0.9), z = 1)
+      square <- data.frame(x = c(0, 1, 1, 0), y = c(0, 0, 1, 1), z = 0)
+      host <- ggplot(square, aes(x, y, z)) + geom_polygon_3d(fill = "grey")
+      red_lines <- function(p) {
+            g <- drawn_grob(p + coord_3d())
+            lines <- c(find_grobs(g, "polyline"), find_grobs(g, "segments"))
+            Filter(function(l) any(l$gp$col %in% c("red", "#FF0000FF")), lines)
+      }
+      layers <- list(
+            geom_path_3d(data = zig, colour = "red", linejoin = "mitre", linemitre = 3, scale_depth = FALSE),
+            stat_path_3d(data = zig, colour = "red", linejoin = "mitre", linemitre = 3, scale_depth = FALSE),
+            geom_path_3d(aes(x, y), data = zig, colour = "red", linejoin = "mitre", linemitre = 3,
+                         inherit.aes = FALSE, position = position_drape(light = "none"))
+      )
+      for (layer in layers) {
+            lines <- red_lines(host + layer)
+            expect_gt(length(lines), 0)
+            for (l in lines) {
+                  expect_equal(l$gp$linejoin, "mitre")
+                  expect_equal(l$gp$linemitre, 3)
+            }
+      }
+      # Round joins by default, as in ggplot2
+      lines <- red_lines(host + geom_path_3d(data = zig, colour = "red"))
+      expect_equal(unique(vapply(lines, function(l) l$gp$linejoin, "")), "round")
+      # Segments' arrowheads
+      lines <- red_lines(host + geom_segment_3d(aes(xend = 0.9, yend = 0.9, zend = 1), data = zig[1, ],
+                                                colour = "red", arrow = arrow(), linejoin = "mitre"))
+      expect_equal(lines[[1]]$gp$linejoin, "mitre")
+})

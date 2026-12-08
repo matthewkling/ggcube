@@ -101,22 +101,27 @@ scene_layer_grob <- function(data, kind, geom, params, panel_params, coord) {
              },
              text = {
                    data <- text_columns(data, geom, params)
-                   GeomText3DBillboard$draw_panel(data, panel_params, coord, scale_depth = FALSE)
+                   GeomText3DBillboard$draw_panel(data, panel_params, coord, scale_depth = FALSE,
+                                                  parse = isTRUE(params$parse))
              },
              path = {
                    segs <- path_segment_rows(data)
                    if (is.null(segs)) return(zeroGrob())
-                   line_joins(GeomSegment3D$draw_panel(segs, panel_params, coord, scale_depth = FALSE,
-                                                       arrow = params$arrow, arrow.fill = params$arrow.fill,
-                                                       lineend = params$lineend %||% "butt"), params)
+                   GeomSegment3D$draw_panel(segs, panel_params, coord, scale_depth = FALSE,
+                                            arrow = params$arrow, arrow.fill = params$arrow.fill,
+                                            lineend = params$lineend %||% "butt",
+                                            linejoin = params$linejoin %||% "round",
+                                            linemitre = params$linemitre %||% 10)
              },
              segment = {
                    if (!"zend" %in% names(data)) data$zend <- data$z
                    data$group <- paste0(data$group, "__seg", seq_len(nrow(data)))
                    segs <- GeomSegment3D$setup_data(data, params)
-                   line_joins(GeomSegment3D$draw_panel(segs, panel_params, coord, scale_depth = FALSE,
-                                                       arrow = params$arrow, arrow.fill = params$arrow.fill,
-                                                       lineend = params$lineend %||% "butt"), params)
+                   GeomSegment3D$draw_panel(segs, panel_params, coord, scale_depth = FALSE,
+                                            arrow = params$arrow, arrow.fill = params$arrow.fill,
+                                            lineend = params$lineend %||% "butt",
+                                            linejoin = params$linejoin %||% "round",
+                                            linemitre = params$linemitre %||% 10)
              },
              polygon = {
                    data <- attach_light(fill_alpha(data, geom), "none")
@@ -194,18 +199,4 @@ check_text_params <- function(params, call = rlang::caller_env()) {
                          call = call)
       }
       invisible()
-}
-
-#' A line layer's grob, with the layer's line joins
-#'
-#' @param grob A layer grob from `layer_scene_grob()`.
-#' @param params The layer's parameters (`linejoin`, `linemitre`).
-#' @return `grob`, drawing joins as the layer sets them.
-#' @keywords internal
-#' @noRd
-line_joins <- function(grob, params) {
-      if (!inherits(grob, "ggcube_layer")) return(grob)
-      grob$render$linejoin <- params$linejoin %||% "round"
-      grob$render$linemitre <- params$linemitre %||% 10
-      grob
 }

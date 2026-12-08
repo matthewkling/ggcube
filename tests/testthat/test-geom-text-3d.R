@@ -202,3 +202,32 @@ test_that("process_backfaces handles mixed front/back groups", {
       expect_equal(nrow(result), 4)
       expect_true(all(result$group == "front"))
 })
+
+test_that("billboard text and labels parse their labels with parse = TRUE", {
+      d <- data.frame(x = 0.5, y = 0.5, z = 1, l = "alpha^2")
+      square <- data.frame(x = c(0, 1, 1, 0), y = c(0, 0, 1, 1), z = 0)
+      host <- ggplot(square, aes(x, y, z)) + geom_polygon_3d(fill = "grey")
+      blue_text <- function(p) {
+            texts <- find_grobs(drawn_grob(p + coord_3d()), "text")
+            Filter(function(g) identical(g$gp$col, "#0000FFFF") || identical(g$gp$col, "blue"), texts)
+      }
+      layers <- list(
+            geom_text_3d(aes(label = l), data = d, parse = TRUE, colour = "blue"),
+            geom_label_3d(aes(label = l), data = d, parse = TRUE, colour = "blue"),
+            geom_text_3d(aes(x, y, label = l), data = d, parse = TRUE, colour = "blue",
+                         inherit.aes = FALSE, position = position_drape()),
+            stat_text_3d(aes(label = l), data = d, parse = TRUE, colour = "blue")
+      )
+      for (layer in layers) {
+            texts <- blue_text(host + layer)
+            expect_length(texts, 1)
+            expect_identical(texts[[1]]$label[[1]], quote(alpha^2))
+      }
+      texts <- blue_text(host + geom_text_3d(aes(label = l), data = d, colour = "blue"))
+      expect_identical(texts[[1]]$label, "alpha^2")
+})
+
+test_that("polygon text can't parse its labels", {
+      expect_error(geom_text_3d(method = "polygon", parse = TRUE), "polygon")
+      expect_error(stat_text_3d(method = "polygon", parse = TRUE), "polygon")
+})

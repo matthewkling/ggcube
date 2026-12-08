@@ -18,6 +18,7 @@ geom_segment_3d(
   arrow = NULL,
   arrow.fill = NULL,
   lineend = "butt",
+  linejoin = "round",
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE
@@ -34,6 +35,7 @@ stat_segment_3d(
   arrow = NULL,
   arrow.fill = NULL,
   lineend = "butt",
+  linejoin = "round",
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE
@@ -82,6 +84,10 @@ are depth-sorted among themselves. Default \code{FALSE}.}
 to the segment color.}
 
 \item{lineend}{Line end style, one of "round", "butt", "square".}
+
+\item{linejoin}{Line join style, one of "round", "mitre", "bevel", used at
+arrowheads, and where segments meeting end to start in the same style are
+drawn as one line.}
 
 \item{na.rm}{If \code{FALSE}, missing values are removed with a warning.}
 

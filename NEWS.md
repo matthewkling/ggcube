@@ -99,6 +99,8 @@ Changes to default behaviors, which alter the rendering of most lit plots relati
 * New `coord_3d(internal_labels)` places the text and titles of internal axes (#22). `title_position` is deprecated in favor of `internal_labels`.
 * Axis titles in `coord_3d()` now sit straight out from the middle of their axis, as in ggplot2.
 * `geom_segment_3d()` and `geom_path_3d()` gain an `arrow.fill` argument. Closed arrowheads are now filled with the line color by default, as in ggplot2.
+* `geom_path_3d()` gains `linejoin` and `linemitre` arguments, and `geom_segment_3d()` a `linejoin` argument, as in ggplot2.
+* `geom_text_3d()` (billboard method) and `geom_label_3d()` gain a `parse` argument, which displays labels as plotmath expressions, as in `ggplot2::geom_text()`.
 * New `ggarrow_3d()` draws arrows with the heads and fins of the ggarrow package, projected as 3D geometry (#24).
 * Arrowheads from `grid::arrow()` are now drawn as projected 3D geometry, foreshortened and depth-scaled with the plot.
 * `coord_3d()` now draws axis lines from the `axis.line` theme elements, plus a new `axis.line.z`.

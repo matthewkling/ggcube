@@ -27,6 +27,9 @@
 #' @param arrow.fill Fill color for closed arrowheads from [arrow()]. Defaults
 #'   to the segment color.
 #' @param lineend Line end style, one of "round", "butt", "square".
+#' @param linejoin Line join style, one of "round", "mitre", "bevel", used at
+#'   arrowheads, and where segments meeting end to start in the same style are
+#'   drawn as one line.
 #'
 #' @section Aesthetics:
 #' `geom_segment_3d()` understands the following aesthetics:
@@ -76,7 +79,7 @@ geom_segment_3d <- function(mapping = NULL, data = NULL,
                             annotate = deprecated(),
                             sort_method = deprecated(),
                             scale_depth = TRUE, on_top = FALSE, arrow = NULL, arrow.fill = NULL,
-                            lineend = "butt",
+                            lineend = "butt", linejoin = "round",
                             na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "geom_segment_3d")
       check_on_top(on_top)
@@ -91,6 +94,7 @@ geom_segment_3d <- function(mapping = NULL, data = NULL,
                          arrow = arrow,
                          arrow.fill = arrow.fill,
                          lineend = lineend,
+                         linejoin = linejoin,
                          ...
                    )
       )
@@ -104,7 +108,7 @@ stat_segment_3d <- function(mapping = NULL, data = NULL,
                             ...,
                             sort_method = deprecated(),
                             scale_depth = TRUE, arrow = NULL, arrow.fill = NULL,
-                            lineend = "butt",
+                            lineend = "butt", linejoin = "round",
                             na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "stat_segment_3d")
       check_arrow(arrow, arrow.fill)
@@ -118,6 +122,7 @@ stat_segment_3d <- function(mapping = NULL, data = NULL,
                   arrow = arrow,
                   arrow.fill = arrow.fill,
                   lineend = lineend,
+                  linejoin = linejoin,
                   ...
             )
       )
@@ -253,7 +258,8 @@ GeomSegment3D <- ggproto("GeomSegment3D", Geom,
                          draw_panel = function(data, panel_params, coord,
                                                scale_depth = TRUE, on_top = FALSE,
                                                arrow = NULL, arrow.fill = NULL,
-                                               lineend = "butt", na.rm = FALSE) {
+                                               lineend = "butt", linejoin = "round", linemitre = 10,
+                                               na.rm = FALSE) {
 
                                validate_coord3d(coord)
 
@@ -265,7 +271,8 @@ GeomSegment3D <- ggproto("GeomSegment3D", Geom,
                                finish <- function(coords) apply_depth_scaling(coords, scale_depth)
 
                                layer_scene_grob(coords, panel_params, finish,
-                                                list(arrow = arrow, arrow.fill = arrow.fill, lineend = lineend),
+                                                list(arrow = arrow, arrow.fill = arrow.fill, lineend = lineend,
+                                                     linejoin = linejoin, linemitre = linemitre),
                                                 on_top = on_top)
                          },
 

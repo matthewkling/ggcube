@@ -18,6 +18,7 @@ geom_label_3d(
   border.color = NULL,
   text.colour = NULL,
   text.color = NULL,
+  parse = FALSE,
   scale_depth = TRUE,
   on_top = FALSE,
   na.rm = FALSE,
@@ -49,6 +50,9 @@ Defaults to 0.15 lines.}
 the text's color (\code{colour}).}
 
 \item{text.colour, text.color}{Color of the text; by default, \code{colour}.}
+
+\item{parse}{If \code{TRUE}, labels are parsed into expressions and displayed
+as described in \link[grDevices:plotmath]{grDevices::plotmath}, as \code{\link[ggplot2:geom_label]{ggplot2::geom_label()}} does.}
 
 \item{scale_depth}{Controls depth-based scaling, drawing closer elements
 larger or thicker and farther ones smaller or thinner. \code{TRUE} (the default)

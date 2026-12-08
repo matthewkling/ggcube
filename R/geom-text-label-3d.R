@@ -18,7 +18,7 @@ GeomLabel3D <- ggproto("GeomLabel3D", GeomText3DBillboard,
                        ),
 
                        draw_panel = function(self, data, panel_params, coord,
-                                             scale_depth = TRUE, on_top = FALSE, na.rm = FALSE,
+                                             scale_depth = TRUE, on_top = FALSE, parse = FALSE, na.rm = FALSE,
                                              label.padding = grid::unit(0.25, "lines"),
                                              label.r = grid::unit(0.15, "lines"),
                                              border.colour = NULL, text.colour = NULL) {
@@ -27,7 +27,7 @@ GeomLabel3D <- ggproto("GeomLabel3D", GeomText3DBillboard,
                                                               text.colour = text.colour))
                              ggproto_parent(GeomText3DBillboard, self)$draw_panel(
                                    data, panel_params, coord, scale_depth = scale_depth, on_top = on_top,
-                                   na.rm = na.rm)
+                                   parse = parse, na.rm = na.rm)
                        },
 
                        draw_key = ggplot2::draw_key_label
@@ -54,6 +54,8 @@ GeomLabel3D <- ggproto("GeomLabel3D", GeomText3DBillboard,
 #' @param border.colour,border.color Color of the box's border; by default,
 #'   the text's color (`colour`).
 #' @param text.colour,text.color Color of the text; by default, `colour`.
+#' @param parse If `TRUE`, labels are parsed into expressions and displayed
+#'   as described in [grDevices::plotmath], as [ggplot2::geom_label()] does.
 #' @param position Position adjustment, defaults to `"identity"`. Use
 #'   [position_on_face()] to place the labels on faces of the panel, or
 #'   [position_drape()] to lay them over another layer's faces, such as a
@@ -98,6 +100,7 @@ geom_label_3d <- function(mapping = NULL, data = NULL,
                           border.color = NULL,
                           text.colour = NULL,
                           text.color = NULL,
+                          parse = FALSE,
                           scale_depth = TRUE,
                           on_top = FALSE,
                           na.rm = FALSE,
@@ -123,6 +126,7 @@ geom_label_3d <- function(mapping = NULL, data = NULL,
                   label.r = label.r,
                   border.colour = border.colour %||% border.color,
                   text.colour = text.colour %||% text.color,
+                  parse = parse,
                   scale_depth = scale_depth,
                   on_top = on_top,
                   na.rm = na.rm,

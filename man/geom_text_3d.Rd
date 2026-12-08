@@ -32,6 +32,7 @@ geom_text_3d(
   fontface = "plain",
   spacing = 0,
   tolerance = 0.01,
+  parse = FALSE,
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE
@@ -63,6 +64,7 @@ stat_text_3d(
   fontface = "plain",
   spacing = 0,
   tolerance = 0.01,
+  parse = FALSE,
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE
@@ -147,6 +149,10 @@ or "bold.italic".}
 
 \item{tolerance}{(Polygon method only) Bezier curve tolerance for text
 outlines. Lower values give smoother curves but more vertices.}
+
+\item{parse}{(Billboard method only) If \code{TRUE}, labels are parsed into
+expressions and displayed as described in \link[grDevices:plotmath]{grDevices::plotmath}, as
+\code{\link[ggplot2:geom_text]{ggplot2::geom_text()}} does.}
 
 \item{na.rm}{If TRUE, silently remove missing values.}
 

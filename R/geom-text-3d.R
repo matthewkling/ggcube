@@ -933,7 +933,7 @@ GeomText3DBillboard <- ggproto("GeomText3DBillboard", Geom,
 
                                draw_panel = function(data, panel_params, coord,
                                                      scale_depth = TRUE, on_top = FALSE,
-                                                     na.rm = FALSE) {
+                                                     parse = FALSE, na.rm = FALSE) {
 
                                      # Validate coord
                                      validate_coord3d(coord)
@@ -946,6 +946,7 @@ GeomText3DBillboard <- ggproto("GeomText3DBillboard", Geom,
                                      # so that depth ties keep their original order
                                      data$.prim <- "text"
                                      data$group <- sprintf("text__%08d", seq_len(nrow(data)))
+                                     data$.parse <- rep(isTRUE(parse), nrow(data))
 
                                      coords <- coord$transform(data, panel_params, sort = FALSE)
                                      finish <- function(coords) apply_depth_scaling(coords, scale_depth)
@@ -1081,6 +1082,9 @@ GeomText3DBillboard <- ggproto("GeomText3DBillboard", Geom,
 #' @param spacing (Polygon method only) Additional letter spacing in em units.
 #' @param tolerance (Polygon method only) Bezier curve tolerance for text
 #'   outlines. Lower values give smoother curves but more vertices.
+#' @param parse (Billboard method only) If `TRUE`, labels are parsed into
+#'   expressions and displayed as described in [grDevices::plotmath], as
+#'   [ggplot2::geom_text()] does.
 #' @inheritParams depth_params
 #' @inheritParams on_top_param
 #' @inheritParams annotate_params
@@ -1178,6 +1182,7 @@ geom_text_3d <- function(mapping = NULL, data = NULL,
                          fontface = "plain",
                          spacing = 0,
                          tolerance = 0.01,
+                         parse = FALSE,
                          # Common layer parameters
                          na.rm = FALSE,
                          show.legend = NA,
@@ -1226,6 +1231,7 @@ geom_text_3d <- function(mapping = NULL, data = NULL,
                         lineheight = lineheight,
                         family = family,
                         fontface = fontface_num,
+                        parse = parse,
                         scale_depth = scale_depth,
                         on_top = on_top,
                         na.rm = na.rm,
@@ -1234,7 +1240,7 @@ geom_text_3d <- function(mapping = NULL, data = NULL,
             )
             with_annotations(out, annotate, "geom_text_3d")
       } else {
-            # Polygon method
+            check_polygon_parse(parse)
             out <- layer(
                   data = data,
                   mapping = mapping,
@@ -1302,6 +1308,7 @@ stat_text_3d <- function(mapping = NULL, data = NULL,
                          fontface = "plain",
                          spacing = 0,
                          tolerance = 0.01,
+                         parse = FALSE,
                          # Common layer parameters
                          na.rm = FALSE,
                          show.legend = NA,
@@ -1350,12 +1357,14 @@ stat_text_3d <- function(mapping = NULL, data = NULL,
                         lineheight = lineheight,
                         family = family,
                         fontface = fontface_num,
+                        parse = parse,
                         scale_depth = scale_depth,
                         na.rm = na.rm,
                         ...
                   )
             )
       } else {
+            check_polygon_parse(parse)
             geom <- geom %||% GeomText3DPolygon
 
             layer(
@@ -1391,4 +1400,20 @@ stat_text_3d <- function(mapping = NULL, data = NULL,
                   )
             )
       }
+}
+
+
+#' Check that polygon text isn't asked to parse its labels
+#'
+#' Polygon text is drawn from the outlines of its characters, which
+#' expressions don't have.
+#' @keywords internal
+#' @noRd
+check_polygon_parse <- function(parse, call = rlang::caller_env()) {
+      if (isTRUE(parse)) {
+            rlang::abort(c("`parse = TRUE` isn't supported for `method = \"polygon\"`.",
+                           i = "Use `method = \"billboard\"` for labels parsed into expressions."),
+                         call = call)
+      }
+      invisible()
 }

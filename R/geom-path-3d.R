@@ -28,6 +28,10 @@
 #' @param arrow.fill Fill color for closed arrowheads from [arrow()]. Defaults
 #'   to the path color.
 #' @param lineend Line end style, one of "round", "butt", "square".
+#' @param linejoin Line join style, one of "round", "mitre", "bevel", where
+#'   consecutive segments of a path are drawn as one line, and at arrowheads.
+#' @param linemitre Line mitre limit, a number greater than 1, for
+#'   `linejoin = "mitre"`.
 #'
 #' @section Aesthetics:
 #' `geom_path_3d()` understands the following aesthetics:
@@ -83,7 +87,7 @@ geom_path_3d <- function(mapping = NULL, data = NULL,
                          annotate = deprecated(),
                          sort_method = deprecated(),
                          scale_depth = TRUE, on_top = FALSE, arrow = NULL, arrow.fill = NULL,
-                         lineend = "butt",
+                         lineend = "butt", linejoin = "round", linemitre = 10,
                          na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "geom_path_3d")
       check_on_top(on_top)
@@ -98,6 +102,8 @@ geom_path_3d <- function(mapping = NULL, data = NULL,
                          arrow = arrow,
                          arrow.fill = arrow.fill,
                          lineend = lineend,
+                         linejoin = linejoin,
+                         linemitre = linemitre,
                          ...
                    )
       )
@@ -111,7 +117,7 @@ stat_path_3d <- function(mapping = NULL, data = NULL,
                          ...,
                          sort_method = deprecated(),
                          scale_depth = TRUE, arrow = NULL, arrow.fill = NULL,
-                         lineend = "butt",
+                         lineend = "butt", linejoin = "round", linemitre = 10,
                          na.rm = FALSE, show.legend = NA, inherit.aes = TRUE) {
       check_sort_method(sort_method, "stat_path_3d")
       check_arrow(arrow, arrow.fill)
@@ -125,6 +131,8 @@ stat_path_3d <- function(mapping = NULL, data = NULL,
                   arrow = arrow,
                   arrow.fill = arrow.fill,
                   lineend = lineend,
+                  linejoin = linejoin,
+                  linemitre = linemitre,
                   ...
             )
       )
