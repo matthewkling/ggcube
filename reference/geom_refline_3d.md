@@ -11,6 +11,7 @@ line passes through the point `x`, `y`, `z` in the direction `dx`, `dy`,
 geom_refline_3d(
   mapping = NULL,
   data = NULL,
+  position = "identity",
   ...,
   x = 0,
   y = 0,
@@ -38,6 +39,15 @@ geom_refline_3d(
 - data:
 
   The data to be displayed in this layer.
+
+- position:
+
+  Position adjustment, defaults to `"identity"`. Use
+  [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+  to lay the lines over another layer's faces, such as a surface, as a
+  transect. A draped line is the shadow of the line seen from the
+  draping direction, so its point's coordinate along that axis matters
+  only if the line also runs along it.
 
 - ...:
 
@@ -131,5 +141,13 @@ ggplot() +
   geom_refline_3d(x = 0.5, y = 0.5, z = 0, dx = 1, dy = 1, dz = -2,
                   linewidth = 1) +
   lims(x = c(-1, 1), y = c(-1, 1)) + zlim(-1, 1) +
+  coord_3d()
+
+
+# Transects draped over terrain
+ggplot(mountain, aes(x, y, z)) +
+  geom_surface_3d(fill = "grey85", colour = NA) +
+  geom_refline_3d(y = c(0.3, 0.6), dx = 1, colour = "firebrick",
+                  linewidth = 1, position = position_drape()) +
   coord_3d()
 ```

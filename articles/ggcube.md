@@ -419,9 +419,8 @@ ggplot(iris, aes(Sepal.Length, Sepal.Width, Petal.Length,
 
 [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
 drapes 2D layers like paths, points, text, and tiles over a surface (or
-any other layer of polygons), following its faces. Here, density
-contours and flat markers for a set of sightings lie on a terrain
-surface:
+any other polygon-based layer). Here, density contours and flat markers
+for a set of sightings lie on a terrain surface:
 
 ``` r
 
@@ -429,13 +428,13 @@ set.seed(1)
 sightings <- data.frame(x = rnorm(40, .35, .1), y = rnorm(40, .35, .08))
 
 ggplot(mountain, aes(x, y, z)) +
-      geom_surface_3d(fill = "grey85",
-                      color = "grey70", linewidth = .05) +
+      geom_surface_3d(fill = "lightblue",
+                      color = "darkblue", linewidth = .05) +
       geom_density_2d(aes(x, y), data = sightings, inherit.aes = FALSE, bins = 6,
                       color = "darkgreen", position = position_drape()) +
       geom_point_3d(aes(x, y), data = sightings, inherit.aes = FALSE, flat = TRUE,
                     size = 2, color = "darkgreen", position = position_drape()) +
-      coord_3d(pitch = 0, roll = -60, yaw = -30)
+      coord_3d(pitch = 0, roll = -60, yaw = -30, ratio = c(1.5, 2, .5))
 ```
 
 ![](ggcube_files/figure-html/drape-1.png)

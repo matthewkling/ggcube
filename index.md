@@ -457,7 +457,7 @@ ggplot(iris, aes(Sepal.Length, Sepal.Width, Petal.Length,
 [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
 drapes 2D layers like paths, points, text, and tiles over a surface (or
 any other layer of polygons), following its faces and depth-sorted with
-them. Here a trail drawn with
+them. Here, elevation contours, a trail drawn with
 [`ggplot2::geom_path()`](https://ggplot2.tidyverse.org/reference/geom_path.html),
 campsites drawn as flat markers, and their labels lie on a terrain
 surface:
@@ -466,27 +466,19 @@ surface:
 
 trail <- data.frame(x = seq(.15, .85, length.out = 60))
 trail$y <- .45 + .25 * sin(trail$x * 10)
-camps <- data.frame(x = c(.25, .4, .6), y = c(.3, .6, .15),
-                    name = c("Camp", "Lake", "Ridge"))
+camps <- data.frame(x = c(.7, .3, .65, .51), y = c(.1, .3, .61, .78),
+                    name = c("Base", "Ridge", "Rim", "Summit"))
 
 ggplot(mountain, aes(x, y, z)) +
-      geom_surface_3d(fill = "grey85", 
-                      color = "grey70", linewidth = .05) +
-      
-      # 2D path draped onto the surface
-      geom_path(aes(x, y), data = trail, inherit.aes = FALSE,
+      coord_3d(ratio = c(1.5, 2, 1), yaw = -50, zoom = 1.3, panels = "none") +
+      geom_surface_3d(fill = "darkgoldenrod2", color = "darkgoldenrod2", linewidth = .05) +
+      geom_contour(position = position_drape(), color = "orangered") +
+      geom_path(aes(x, y), data = camps, inherit.aes = FALSE,
                 color = "darkred", linewidth = 1, position = position_drape()) +
-      
-      # flat markers lying on the surface
       geom_point_3d(aes(x, y), data = camps, inherit.aes = FALSE,
-                    flat = TRUE, shape = 21, size = 4, fill = "gold",
-                    position = position_drape()) +
-      
-      # 2D labels draped onto the surface
+                    flat = TRUE, size = 4, position = position_drape()) +
       geom_text(aes(x, y, label = name), data = camps, inherit.aes = FALSE,
-                vjust = -1, fontface = "bold", position = position_drape()) +
-      
-      coord_3d(pitch = 0, roll = -60, yaw = -30)
+                vjust = -1, fontface = "bold", color = "black", position = position_drape())
 ```
 
 ![](reference/figures/README-drape-1.png)

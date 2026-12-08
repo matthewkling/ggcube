@@ -77,12 +77,12 @@ point data:
 ``` r
 
 p <- ggplot(mountain, aes(x, y, z, fill = z)) +
-  coord_3d(ratio = c(1, 1.5, .75)) +
-  scale_fill_viridis_c() +
-  theme_light()
+      coord_3d(ratio = c(1, 1.5, .75)) +
+      scale_fill_viridis_c() +
+      theme_light()
 
 p + geom_surface_3d(linewidth = .2) +
-  light(direction = c(1, 0, .5), anchor = "scene", shadow = 1, highlight = 0.9)
+      light(direction = c(1, 0, .5), anchor = "scene", shadow = 1, highlight = 0.9)
 ```
 
 ![](surfaces_files/figure-html/geom_surface-1.png)
@@ -104,17 +104,16 @@ p + geom_contour_3d(bins = 12, color = "white")
 With `filled = FALSE`,
 [`geom_contour_3d()`](https://matthewkling.github.io/ggcube/reference/geom_contour_3d.md)
 instead draws contour lines. Add them alongside a surface layer, and
-they’re draped over it, as by
-[`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md):
-they follow its faces, are hidden where it hides them, and are lit like
-it, as if painted on (use `light = "none"` on the line layer to keep
-them in their exact color). Without a surface layer, the lines are drawn
-at their levels.
+they’re draped over it, via
+[`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md),
+as if painted on (use `light = "none"` on the line layer to keep them in
+their exact color). Without a surface layer, the lines are drawn at
+their levels.
 
 ``` r
 
 p + geom_surface_3d(linewidth = .2) +
-  geom_contour_3d(filled = FALSE, binwidth = 5, color = "white", linewidth = .3)
+      geom_contour_3d(filled = FALSE, binwidth = 5, color = "white", linewidth = .3)
 ```
 
 ![](surfaces_files/figure-html/geom_contour_lines-1.png)
@@ -134,18 +133,18 @@ the floor:
 
 saddle <- function(x, y) x^3 - 3 * x * y^2
 contours <- function(position) {
-  stat_function_3d(aes(color = after_stat(z)),
-                   fun = saddle, xlim = c(-1, 1), ylim = c(-1, 1),
-                   geom = "contour_3d", filled = FALSE,
-                   breaks = seq(-2, 2, by = .25), linewidth = .5,
-                   position = position)
+      stat_function_3d(aes(color = after_stat(z)),
+                       fun = saddle, xlim = c(-1, 1), ylim = c(-1, 1),
+                       geom = "contour_3d", filled = FALSE,
+                       breaks = seq(-2, 2, by = .25), linewidth = .5,
+                       position = position)
 }
 ggplot() +
-  geom_function_3d(fun = saddle, xlim = c(-1, 1), ylim = c(-1, 1), fill = "black") +
-  contours(position_drape()) +
-  contours(position_on_face("zmin")) +
-  scale_color_viridis_c() +
-  coord_3d()
+      geom_function_3d(fun = saddle, xlim = c(-1, 1), ylim = c(-1, 1), fill = "black") +
+      contours(position_drape()) +
+      contours(position_on_face("zmin")) +
+      scale_color_viridis_c() +
+      coord_3d()
 ```
 
 ![](surfaces_files/figure-html/contour_lines_floor-1.png)
@@ -196,9 +195,9 @@ pts <- data.frame(x = runif(200, -2, 2), y = runif(200, -2, 2))
 pts$z <- with(pts, sin(x) * cos(y))
 
 ggplot(pts, aes(x, y, z = z, fill = z)) +
-  stat_surface_3d() +
-  scale_fill_viridis_c() +
-  coord_3d(light = "none")
+      stat_surface_3d() +
+      scale_fill_viridis_c() +
+      coord_3d(light = "none")
 ```
 
 ![](surfaces_files/figure-html/stat_surface-1.png)
@@ -213,10 +212,10 @@ instead be visualized with
 ``` r
 
 ggplot(mapping = aes(color = after_stat(x))) +
-  geom_function_3d(fun = function(x, y) sin(x) * cos(y),
-                   xlim = c(-pi, pi), ylim = c(-pi, pi),
-                   fill = NA) + # disable fill to make wireframe
-  coord_3d(light = "none")
+      geom_function_3d(fun = function(x, y) sin(x) * cos(y),
+                       xlim = c(-pi, pi), ylim = c(-pi, pi),
+                       fill = NA) + # disable fill to make wireframe
+      coord_3d(light = "none")
 ```
 
 ![](surfaces_files/figure-html/stat_function-1.png)
@@ -254,9 +253,9 @@ It has options for modifying bandwidth, resolution, etc.:
 ``` r
 
 ggplot(faithful, aes(eruptions, waiting)) +
-  geom_density_3d(min_ndensity = .01) +
-  coord_3d() +
-  scale_fill_viridis_c()
+      geom_density_3d(min_ndensity = .01) +
+      coord_3d() +
+      scale_fill_viridis_c()
 ```
 
 ![](surfaces_files/figure-html/stat_density-1.png)
@@ -264,67 +263,60 @@ ggplot(faithful, aes(eruptions, waiting)) +
 ## Draping layers onto surfaces
 
 [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
-lays ordinary 2D layers over a surface: paths, points, text, polygons,
-and tiles from geoms like
+lays ordinary 2D ggplot2 layers, or 3D ggcube layers, over a surface:
+paths, points, text, polygons, and tiles from geoms like
 [`geom_path()`](https://ggplot2.tidyverse.org/reference/geom_path.html),
 [`geom_point()`](https://ggplot2.tidyverse.org/reference/geom_point.html),
 or
 [`geom_tile()`](https://ggplot2.tidyverse.org/reference/geom_tile.html).
-Draped geometry follows the surface tile by tile, is shaded with the
-tiles it lies on, and is hidden where the surface hides it:
+See above for an example of draped contours. Draped geometry follows the
+surface tile by tile, is shaded with the tiles it lies on, and is hidden
+where the surface hides it:
 
 ``` r
 
 p <- ggplot(mountain, aes(x, y, z)) +
-  geom_surface_3d(fill = "grey85",
-                  colour = "grey70", linewidth = .05) +
-  coord_3d(pitch = 0, roll = -60, yaw = -30)
+      geom_surface_3d(fill = "gray",
+                      colour = "gray", linewidth = .05) +
+      coord_3d(pitch = 0, roll = -60, yaw = -30, ratio = c(1.5, 2, 1))
 
+cover <- expand.grid(x = seq(.1, .9, by = .1), y = seq(.1, .9, by = .1))
+cover$type <- ifelse(cover$x + cover$y > 1, "forest", "meadow")
 trail <- data.frame(x = seq(.05, .95, length.out = 100))
 trail$y <- .5 + .3 * sin(trail$x * 9)
 sites <- data.frame(x = c(.25, .4, .6), y = c(.3, .6, .15))
 
 p +
-  geom_path(aes(x, y), data = trail, inherit.aes = FALSE,
-            colour = "firebrick", linewidth = 1, position = position_drape()) +
-  geom_point(aes(x, y), data = sites, inherit.aes = FALSE,
-             size = 3, position = position_drape())
+      geom_tile(aes(x, y, fill = type), data = cover, inherit.aes = FALSE,
+                position = position_drape()) +
+      geom_path(aes(x, y), data = trail, inherit.aes = FALSE,
+                colour = "firebrick", linewidth = 1, position = position_drape()) +
+      geom_point(aes(x, y), data = sites, inherit.aes = FALSE,
+                 size = 3, position = position_drape()) +
+      scale_fill_manual(values = c(forest = "darkgreen", meadow = "khaki"))
 ```
 
 ![](surfaces_files/figure-html/drape_lines-1.png)
 
-Draping a tile or raster layer maps a second variable onto the surface:
-
-``` r
-
-cover <- expand.grid(x = seq(.05, .95, by = .1), y = seq(.05, .95, by = .1))
-cover$type <- ifelse(cover$x + cover$y > 1, "forest", "meadow")
-
-p +
-  geom_tile(aes(x, y, fill = type), data = cover, inherit.aes = FALSE,
-            position = position_drape()) +
-  scale_fill_manual(values = c(forest = "darkgreen", meadow = "khaki"))
-```
-
-![](surfaces_files/figure-html/drape_tiles-1.png)
-
 Points from `geom_point_3d(flat = TRUE)` are drawn as markers lying on
-the surface, like spots painted on it, stretching along steep slopes:
+the surface, like spots painted on it, stretching along steep slopes. In
+addition to surfaces, draping works polygon-based ggcube layer:
 
 ``` r
 
 set.seed(1)
-spots <- data.frame(x = runif(30, .1, .9), y = runif(30, .1, .9))
-
-p +
-  geom_point_3d(aes(x, y), data = spots, inherit.aes = FALSE, flat = TRUE,
-                shape = 21, size = 4, fill = "gold", position = position_drape())
+spots <- data.frame(x = runif(30, -.75, .75), y = runif(30, -.75, .75))
+ggplot(sphere_points, aes(x, y, z)) +
+      geom_hull_3d() +
+      geom_point_3d(aes(x, z = y), data = spots, inherit.aes = FALSE, flat = TRUE,
+                    shape = 21, size = 3, fill = "red", position = position_drape(from = "ymin")) +
+      coord_3d()
 ```
 
 ![](surfaces_files/figure-html/drape_flat-1.png)
 
-By default, layers drape down onto the first surface layer in the plot.
-`onto` selects another layer by number, which can be any layer of
+By default, layers drape down onto the first polygon-based layer in the
+plot. `onto` selects another layer by number, which can be any layer of
 polygons, such as columns or voxels, and `from` drapes from another side
 of the cube.
 
@@ -348,22 +340,22 @@ d <- expand.grid(x = -10:10, y = -10:10)
 d$z <- sqrt(d$x^2 + d$y^2) / 1.5
 d$z <- cos(d$z) - d$z
 p <- ggplot(d, aes(x, y, z)) +
-  coord_3d() +
-  light(direction = c(1, 0, 0))
+      coord_3d() +
+      light(direction = c(1, 0, 0))
 
 (p + geom_surface_3d(fill = "white", color = "darkblue",
-                      linewidth = .2) +
-    ggtitle('"rectangle" (default)')) +
-  (p + geom_surface_3d(fill = "white", color = "darkblue",
-                        linewidth = .2, grid = "right1") +
-      ggtitle('"right1"')) +
-  (p + geom_surface_3d(fill = "white", color = "darkblue",
-                        linewidth = .2, grid = "right2") +
-      ggtitle('"right2"')) +
-  (p + geom_surface_3d(fill = "white", color = "darkblue",
-                        linewidth = .2, grid = "equilateral") +
-      ggtitle('"equilateral"')) +
-  plot_layout(ncol = 2)
+                     linewidth = .2) +
+            ggtitle('"rectangle" (default)')) +
+      (p + geom_surface_3d(fill = "white", color = "darkblue",
+                           linewidth = .2, grid = "right1") +
+             ggtitle('"right1"')) +
+      (p + geom_surface_3d(fill = "white", color = "darkblue",
+                           linewidth = .2, grid = "right2") +
+             ggtitle('"right2"')) +
+      (p + geom_surface_3d(fill = "white", color = "darkblue",
+                           linewidth = .2, grid = "equilateral") +
+             ggtitle('"equilateral"')) +
+      plot_layout(ncol = 2)
 ```
 
 ![](surfaces_files/figure-html/grid_types-1.png)
@@ -379,7 +371,7 @@ direction of steepest ascent (`aspect`):
 ``` r
 
 p + geom_surface_3d(aes(fill = after_stat(slope)), grid = "right2") +
-  scale_fill_viridis_c()
+      scale_fill_viridis_c()
 ```
 
 ![](surfaces_files/figure-html/computed_vars-1.png)
@@ -397,15 +389,15 @@ article for details.
 ``` r
 
 p <- ggplot(mountain, aes(x, y, z)) +
-  coord_3d(ratio = c(1, 1.5, .75)) +
-  scale_fill_viridis_c() +
-  theme(legend.position = "none")
+      coord_3d(ratio = c(1, 1.5, .75)) +
+      scale_fill_viridis_c() +
+      theme(legend.position = "none")
 
 (p + geom_surface_3d(aes(fill = z), light = "none") +
-    ggtitle('light = "none"')) +
-  (p + geom_surface_3d(aes(fill = z)) +
-      ggtitle("default")) +
-  plot_layout(ncol = 2)
+            ggtitle('light = "none"')) +
+      (p + geom_surface_3d(aes(fill = z)) +
+             ggtitle("default")) +
+      plot_layout(ncol = 2)
 ```
 
 ![](surfaces_files/figure-html/lighting-1.png)

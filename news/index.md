@@ -47,7 +47,9 @@ relative to the prior version:
 - New
   [`geom_refline_3d()`](https://matthewkling.github.io/ggcube/reference/geom_refline_3d.md)
   draws infinite lines through a point in a given direction, clipped to
-  the panel.
+  the panel. Lines can be draped over surfaces with
+  [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md),
+  e.g. as transects.
 - New
   [`geom_axes_3d()`](https://matthewkling.github.io/ggcube/reference/geom_axes_3d.md)
   draws x, y, and z axis lines through an origin, with arrowheads and
@@ -196,12 +198,13 @@ plots relative to the prior version:
   and
   [`geom_density_2d_filled()`](https://ggplot2.tidyverse.org/reference/geom_density_2d.html),
   as well as ggcube’s point, path, segment, polygon, and text layers,
-  which can be draped as 2D layers without a `z`. Draped geometry
+  which keep their coordinates and can leave out the one along the
+  draping axis (e.g. `z`, draping down onto a surface). Draped geometry
   follows the drawn faces exactly, tile by tile, is shaded with them,
   and is depth-sorted with them, so it’s hidden where the surface hides
-  it. Layers drape onto the plot’s first surface layer by default, or
-  onto any layer of polygons chosen with `onto`, such as columns or
-  voxels, and from any side of the cube with `from`. Points from
+  it. Layers drape onto the plot’s first layer of polygons by default,
+  such as a surface, columns, or voxels, or onto another chosen with
+  `onto`, and from any side of the cube with `from`. Points from
   `geom_point_3d(flat = TRUE)` are drawn as markers lying on the faces.
   Draped markers and labels are drawn over faces that don’t cover the
   spot they mark, so they’re hidden only where that spot is. Labels from
@@ -209,6 +212,11 @@ plots relative to the prior version:
   are drawn in their boxes, and paths with arrows get arrowheads where
   they start or end on the faces. `position_drape(light)` sets the
   lighting of layers whose geom has no `light` argument of its own.
+  Layers with `z` are draped as their shadows, such as the footprints of
+  columns. Where draped layers overlap, they’re stacked in layer order,
+  as in ggplot2. By default a draped layer shows on both sides of the
+  faces it lies on; `side = "top"` or `"bottom"` shows it only on one
+  side, like paint on top of a sheet.
 
 ### Contour lines
 
@@ -217,16 +225,16 @@ plots relative to the prior version:
   [`stat_contour_3d()`](https://matthewkling.github.io/ggcube/reference/geom_contour_3d.md)
   gain `filled = FALSE`, which draws contour lines instead of filled
   bands. Lines are computed from the layer’s grid, as ggplot2 contours a
-  grid, and by default are draped over the plot’s first surface layer
-  with
+  grid, and by default are draped over the plot’s first layer of
+  polygons, such as a surface, with
   [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md),
   so they follow its faces, are depth-sorted with them, and are lit like
   them, as if painted on (use `light = "none"` for lines in their exact
-  color). Without a surface layer they’re drawn at their levels. Filled
-  bands can be draped too, with `position = position_drape()`, coloring
-  a surface by its levels. Contours can also be drawn from other surface
-  stats, e.g. `stat_function_3d(geom = "contour_3d", filled = FALSE)`,
-  and copied onto cube faces with
+  color). Without one they’re drawn at their levels. Filled bands can be
+  draped too, with `position = position_drape()`, coloring a surface by
+  its levels. Contours can also be drawn from other surface stats,
+  e.g. `stat_function_3d(geom = "contour_3d", filled = FALSE)`, and
+  copied onto cube faces with
   [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md).
 
 ### Scale limits
@@ -278,6 +286,15 @@ plots relative to the prior version:
   `yaw` that specifies the direction the scene is viewed from.
 - [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md)
   now warns about arguments it doesn’t recognize.
+- Layers without `z` under
+  [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md),
+  such as
+  [`geom_hline()`](https://ggplot2.tidyverse.org/reference/geom_abline.html),
+  now give an error that says so and suggests
+  [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md),
+  [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md),
+  or
+  [`geom_refline_3d()`](https://matthewkling.github.io/ggcube/reference/geom_refline_3d.md).
 - `print.light()` now reports a directional light’s azimuth and
   elevation.
 - [`orbit_3d()`](https://matthewkling.github.io/ggcube/reference/orbit_3d.md)
@@ -328,6 +345,14 @@ plots relative to the prior version:
 
 ### Bug fixes
 
+- 2D layers placed on a face with `position_on_face(axes = )` or draped
+  with
+  [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
+  no longer warn that their stat dropped the plot’s `z` mapping, which
+  is meant for the plot’s 3D layers.
+- `coord_3d(zoom)` now works with `panels = "none"`, which ignored it,
+  as did animations without panels, whose frames weren’t held to a
+  shared framing.
 - Surface layers with a constant fill, such as
   `geom_surface_3d(fill = "grey85")`, no longer train a fill scale on z
   (or density) that’s never drawn. It clashed with discrete fills in

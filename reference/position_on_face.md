@@ -128,11 +128,6 @@ ggplot(iris, aes(Sepal.Length, Sepal.Width, Petal.Length, color = Species)) +
   stat_density_2d(position = position_on_face(faces = "zmin", axes = c("x", "y"))) +
   geom_point_3d() +
   coord_3d()
-#> Warning: The following aesthetics were dropped during statistical transformation: z.
-#> ℹ This can happen when ggplot fails to infer the correct grouping structure in
-#>   the data.
-#> ℹ Did you forget to specify a `group` aesthetic or to convert a numerical
-#>   variable into a factor?
 
 
 # Distinct 2D layers projected to different faces

@@ -2,7 +2,7 @@
 
 Renders the contours of a surface, either as stacked horizontal bands
 (`filled = TRUE`), each a polygon placed at its z level, or as contour
-lines (`filled = FALSE`), draped over a surface layer.
+lines (`filled = FALSE`), draped over another layer, such as a surface.
 
 ## Usage
 
@@ -67,14 +67,14 @@ stat_contour_3d(
 - position:
 
   Position adjustment. By default, contour lines are draped over the
-  plot's first surface layer, as by
+  plot's first layer of polygons, such as a surface, as by
   [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md),
-  or drawn at their levels if the plot has no surface layer; filled
+  or drawn at their levels if the plot has no layer of polygons; filled
   bands are drawn at their levels. Use
   [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
   to choose the layer lines are draped onto, or to drape filled bands,
   `"identity"` to draw lines at their levels whether or not there's a
-  surface, or
+  layer to drape them onto, or
   [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
   to draw contours on cube faces.
 

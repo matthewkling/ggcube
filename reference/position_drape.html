@@ -59,7 +59,7 @@ hide it.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">position_drape</span><span class="op">(</span>onto <span class="op">=</span> <span class="cn">NULL</span>, from <span class="op">=</span> <span class="st">"zmax"</span>, light <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">position_drape</span><span class="op">(</span>onto <span class="op">=</span> <span class="cn">NULL</span>, from <span class="op">=</span> <span class="st">"zmax"</span>, light <span class="op">=</span> <span class="cn">NULL</span>, side <span class="op">=</span> <span class="st">"both"</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -67,10 +67,11 @@ hide it.</p>
 
 
 <dl><dt id="arg-onto">onto<a class="anchor" aria-label="anchor" href="#arg-onto"></a></dt>
-<dd><p>The layer to drape onto. <code>NULL</code> (the default) uses the first
-surface layer in the plot (for <code><a href="geom_smooth_3d.html">geom_smooth_3d()</a></code>, its fitted surface).
-A number selects a layer by its position in the plot, which can be any
-layer of polygons: surfaces, columns, voxels, hulls, ridgelines.</p></dd>
+<dd><p>The layer to drape onto, which can be any layer of polygons:
+surfaces, columns, voxels, hulls, ridgelines, and so on (for
+<code><a href="geom_smooth_3d.html">geom_smooth_3d()</a></code>, its fitted surface). <code>NULL</code> (the default) uses the
+first layer of polygons in the plot, other than draped layers; a number
+selects a layer by its position in the plot.</p></dd>
 
 
 <dt id="arg-from">from<a class="anchor" aria-label="anchor" href="#arg-from"></a></dt>
@@ -89,6 +90,16 @@ specification. Layers with a <code>light</code> argument, such as
 polygons, and flat markers are shaded with the faces they lie on; points
 facing the viewer and text aren't shaded.</p></dd>
 
+
+<dt id="arg-side">side<a class="anchor" aria-label="anchor" href="#arg-side"></a></dt>
+<dd><p>Which side of the faces the layer shows on: <code>"both"</code> (the
+default), like paint soaked through, <code>"top"</code>, the side facing <code>from</code>, like
+paint on top, or <code>"bottom"</code>, the side facing away from it. With <code>"top"</code>,
+parts of the layer on faces seen from beneath (such as under an overhang,
+or on a surface viewed from below) aren't drawn. "Top" and "bottom" are
+relative to <code>from</code>: with <code>from = "xmin"</code>, the top of a face is the side
+facing xmin.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -96,11 +107,19 @@ facing the viewer and text aren't shaded.</p></dd>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>A layer without <code>z</code> (such as <code><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_path()</a></code> or <code><a href="https://ggplot2.tidyverse.org/reference/geom_tile.html" class="external-link">geom_tile()</a></code>) has its <code>x</code>
-and <code>y</code> placed on the two axes other than the one it's draped along, in
+    <p>ggcube's layers keep their coordinates: <code>x</code> is x, <code>y</code> is y, and <code>z</code> is z.
+The coordinate along the draping axis is found by draping, so it can be
+left out (<code>z</code> when draped from <code>"zmax"</code>, as usual, or <code>y</code> from <code>"ymin"</code>, as
+in <code>aes(x, z = y)</code>), and is ignored if given. A layer with all three is
+draped as its shadow seen from <code>from</code>: the footprints of columns, the
+silhouette of a hull, or text from <code>geom_text_3d(method = "polygon")</code> lying
+in the plane across the draping axis. Parts seen edge-on, such as the walls
+of columns, cast no shadow.</p>
+<p>ggplot2's 2D layers (such as <code><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_path()</a></code> or <code><a href="https://ggplot2.tidyverse.org/reference/geom_tile.html" class="external-link">geom_tile()</a></code>) have their <code>x</code>
+and <code>y</code> placed on the two axes other than the one they're draped along, in
 order: on <code>x</code> and <code>y</code> when draped along <code>z</code>, on <code>x</code> and <code>z</code> along <code>y</code>, and
-on <code>y</code> and <code>z</code> along <code>x</code>. Swap the aesthetics to swap the axes. A layer
-with <code>z</code> keeps its coordinates, except along the draping axis.</p>
+on <code>y</code> and <code>z</code> along <code>x</code>. Swap the aesthetics to swap the axes. Like
+ggcube's layers, they keep their coordinates if they have a <code>z</code>.</p>
 <p>Lines are split where they cross the edges of faces, and polygons are cut
 into a piece for each face they cover. Parts of the layer that fall off the
 faces, or into holes between them, aren't drawn (with a warning for points,
@@ -113,13 +132,17 @@ facing the viewer. Like other draped polygons they follow the faces across
 tile edges, so on steep slopes they stretch along the slope. They match the
 size of ordinary markers at the center of the panel.</p>
 <p>Supported layers are <code><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_text.html" class="external-link">geom_text()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_text.html" class="external-link">geom_label()</a></code> (drawn
-in boxes facing the viewer, as <code><a href="https://ggplot2.tidyverse.org/reference/geom_text.html" class="external-link">geom_label()</a></code> draws them), paths and lines (<code><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_path()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_step()</a></code>,
-<code><a href="https://ggplot2.tidyverse.org/reference/geom_segment.html" class="external-link">geom_segment()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_contour.html" class="external-link">geom_contour()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_density_2d.html" class="external-link">geom_density_2d()</a></code>), and polygons and
-tiles (<code><a href="https://ggplot2.tidyverse.org/reference/geom_polygon.html" class="external-link">geom_polygon()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_tile.html" class="external-link">geom_rect()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_tile.html" class="external-link">geom_tile()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_tile.html" class="external-link">geom_raster()</a></code>,
+in boxes facing the viewer, as <code><a href="https://ggplot2.tidyverse.org/reference/geom_text.html" class="external-link">geom_label()</a></code> draws them), paths and lines
+(<code><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_path()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_step()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_segment.html" class="external-link">geom_segment()</a></code>,
+<code><a href="https://ggplot2.tidyverse.org/reference/geom_contour.html" class="external-link">geom_contour()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_density_2d.html" class="external-link">geom_density_2d()</a></code>), and polygons and tiles
+(<code><a href="https://ggplot2.tidyverse.org/reference/geom_polygon.html" class="external-link">geom_polygon()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_tile.html" class="external-link">geom_rect()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_tile.html" class="external-link">geom_tile()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_tile.html" class="external-link">geom_raster()</a></code>,
 <code><a href="https://ggplot2.tidyverse.org/reference/geom_contour.html" class="external-link">geom_contour_filled()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_density_2d.html" class="external-link">geom_density_2d_filled()</a></code>), along with ggcube's
-point, segment, polygon, and text layers. Draped lines are drawn with round
-ends. Their arrows are drawn where paths start or end on the faces, not
-where they run off them.</p>
+point, path, segment, polygon, and text layers, and reference lines from
+<code><a href="geom_refline_3d.html">geom_refline_3d()</a></code> (in place of <code><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_hline()</a></code>, <code><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_vline()</a></code>, and
+<code><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_abline()</a></code>). Where draped layers overlap, later layers are drawn on
+top, as in ggplot2, and within a layer, later rows. Draped lines are drawn
+with round ends. Their arrows are drawn where paths start or end on the
+faces, not where they run off them.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

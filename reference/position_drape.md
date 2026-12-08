@@ -9,19 +9,19 @@ of a draped trail hide it.
 ## Usage
 
 ``` r
-position_drape(onto = NULL, from = "zmax", light = NULL)
+position_drape(onto = NULL, from = "zmax", light = NULL, side = "both")
 ```
 
 ## Arguments
 
 - onto:
 
-  The layer to drape onto. `NULL` (the default) uses the first surface
-  layer in the plot (for
+  The layer to drape onto, which can be any layer of polygons: surfaces,
+  columns, voxels, hulls, ridgelines, and so on (for
   [`geom_smooth_3d()`](https://matthewkling.github.io/ggcube/reference/geom_smooth_3d.md),
-  its fitted surface). A number selects a layer by its position in the
-  plot, which can be any layer of polygons: surfaces, columns, voxels,
-  hulls, ridgelines.
+  its fitted surface). `NULL` (the default) uses the first layer of
+  polygons in the plot, other than draped layers; a number selects a
+  layer by its position in the plot.
 
 - from:
 
@@ -46,21 +46,40 @@ position_drape(onto = NULL, from = "zmax", light = NULL)
   are shaded with the faces they lie on; points facing the viewer and
   text aren't shaded.
 
+- side:
+
+  Which side of the faces the layer shows on: `"both"` (the default),
+  like paint soaked through, `"top"`, the side facing `from`, like paint
+  on top, or `"bottom"`, the side facing away from it. With `"top"`,
+  parts of the layer on faces seen from beneath (such as under an
+  overhang, or on a surface viewed from below) aren't drawn. "Top" and
+  "bottom" are relative to `from`: with `from = "xmin"`, the top of a
+  face is the side facing xmin.
+
 ## Value
 
 A ggplot2 position object.
 
 ## Details
 
-A layer without `z` (such as
+ggcube's layers keep their coordinates: `x` is x, `y` is y, and `z` is
+z. The coordinate along the draping axis is found by draping, so it can
+be left out (`z` when draped from `"zmax"`, as usual, or `y` from
+`"ymin"`, as in `aes(x, z = y)`), and is ignored if given. A layer with
+all three is draped as its shadow seen from `from`: the footprints of
+columns, the silhouette of a hull, or text from
+`geom_text_3d(method = "polygon")` lying in the plane across the draping
+axis. Parts seen edge-on, such as the walls of columns, cast no shadow.
+
+ggplot2's 2D layers (such as
 [`geom_path()`](https://ggplot2.tidyverse.org/reference/geom_path.html)
 or
 [`geom_tile()`](https://ggplot2.tidyverse.org/reference/geom_tile.html))
-has its `x` and `y` placed on the two axes other than the one it's
+have their `x` and `y` placed on the two axes other than the one they're
 draped along, in order: on `x` and `y` when draped along `z`, on `x` and
 `z` along `y`, and on `y` and `z` along `x`. Swap the aesthetics to swap
-the axes. A layer with `z` keeps its coordinates, except along the
-draping axis.
+the axes. Like ggcube's layers, they keep their coordinates if they have
+a `z`.
 
 Lines are split where they cross the edges of faces, and polygons are
 cut into a piece for each face they cover. Parts of the layer that fall
@@ -97,9 +116,18 @@ and polygons and tiles
 [`geom_raster()`](https://ggplot2.tidyverse.org/reference/geom_tile.html),
 [`geom_contour_filled()`](https://ggplot2.tidyverse.org/reference/geom_contour.html),
 [`geom_density_2d_filled()`](https://ggplot2.tidyverse.org/reference/geom_density_2d.html)),
-along with ggcube's point, segment, polygon, and text layers. Draped
-lines are drawn with round ends. Their arrows are drawn where paths
-start or end on the faces, not where they run off them.
+along with ggcube's point, path, segment, polygon, and text layers, and
+reference lines from
+[`geom_refline_3d()`](https://matthewkling.github.io/ggcube/reference/geom_refline_3d.md)
+(in place of
+[`geom_hline()`](https://ggplot2.tidyverse.org/reference/geom_abline.html),
+[`geom_vline()`](https://ggplot2.tidyverse.org/reference/geom_abline.html),
+and
+[`geom_abline()`](https://ggplot2.tidyverse.org/reference/geom_abline.html)).
+Where draped layers overlap, later layers are drawn on top, as in
+ggplot2, and within a layer, later rows. Draped lines are drawn with
+round ends. Their arrows are drawn where paths start or end on the
+faces, not where they run off them.
 
 ## See also
 
