@@ -1,6 +1,9 @@
 url: https://matthewkling.github.io/ggcube/
 template:
   bootstrap: 5
+  includes:
+    in_header: |
+      <script data-goatcounter="https://ggcube.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 
 reference:
 - title: 3D coordinates
