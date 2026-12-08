@@ -240,12 +240,12 @@ Points from `geom_point_3d(flat = TRUE)` are drawn as markers lying on the
 surface, like spots painted on it, stretching along steep slopes. In addition to
 surfaces, draping works polygon-based ggcube layer:
 
-```{r drape_flat}
+```{r drape_flat, warning = FALSE}
 set.seed(1)
 spots <- data.frame(x = runif(30, -.75, .75), y = runif(30, -.75, .75))
 ggplot(sphere_points, aes(x, y, z)) +
       geom_hull_3d() +
-      geom_point_3d(aes(x, y), data = spots, inherit.aes = FALSE, flat = TRUE,
+      geom_point_3d(aes(x, z = y), data = spots, inherit.aes = FALSE, flat = TRUE,
                     shape = 21, size = 3, fill = "red", position = position_drape(from = "ymin")) +
       coord_3d()
 ```
