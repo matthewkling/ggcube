@@ -341,7 +341,7 @@
 <div class="section level2">
 <h2 id="mixing-2d-and-3d">Mixing 2D and 3D<a class="anchor" aria-label="anchor" href="#mixing-2d-and-3d"></a>
 </h2>
-<p>Two position adjustments bring 2D content into a 3D plot: <code><a href="reference/position_on_face.html">position_on_face()</a></code> projects layers onto the faces of the cube, and <code><a href="reference/position_drape.html">position_drape()</a></code> lays them over the faces of another layer.</p>
+<p>Two position adjustments bring 2D content into a 3D plot: <code><a href="reference/position_on_face.html">position_on_face()</a></code> projects layers onto the faces of the cube, and <code><a href="reference/position_drape.html">position_drape()</a></code> projets them onto another layer.</p>
 <div class="section level3">
 <h3 id="onto-the-cubes-faces">Onto the cube’s faces<a class="anchor" aria-label="anchor" href="#onto-the-cubes-faces"></a>
 </h3>
@@ -370,7 +370,7 @@
 <div class="section level3">
 <h3 id="onto-other-layers">Onto other layers<a class="anchor" aria-label="anchor" href="#onto-other-layers"></a>
 </h3>
-<p><code><a href="reference/position_drape.html">position_drape()</a></code> drapes 2D layers like paths, points, text, and tiles over a surface (or any other layer of polygons), following its faces and depth-sorted with them. Here, elevation contours, a trail drawn with <code><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">ggplot2::geom_path()</a></code>, campsites drawn as flat markers, and their labels lie on a terrain surface:</p>
+<p><code><a href="reference/position_drape.html">position_drape()</a></code> drapes 2D or flattened 3D layers over a surface (or any other layer of polygons). Here, elevation contours, a trail drawn with <code><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">ggplot2::geom_path()</a></code>, campsites drawn as flat markers, and their labels are draped on a terrain surface:</p>
 <div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">trail</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">.15</span>, <span class="fl">.85</span>, length.out <span class="op">=</span> <span class="fl">60</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">trail</span><span class="op">$</span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fl">.45</span> <span class="op">+</span> <span class="fl">.25</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">sin</a></span><span class="op">(</span><span class="va">trail</span><span class="op">$</span><span class="va">x</span> <span class="op">*</span> <span class="fl">10</span><span class="op">)</span></span>

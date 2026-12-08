@@ -26,3 +26,18 @@ Shared column and voxel params
   faces whose interior faces the viewer – e.g., when
   `cull_backfaces = TRUE` and `faces = "all"` (the default), only front
   faces are rendered.
+
+- cap:
+
+  Logical indicating whether to close boxes with flat lids where limits
+  set on the coord (see
+  [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md))
+  cut them, rather than leaving them open there, which shows where they
+  were cut. Defaults to `FALSE`.
+
+- cull_backfaces:
+
+  Logical indicating whether to remove faces that face away from the
+  viewer, which are hidden behind boxes' front faces unless they are
+  translucent. The default, `NULL`, removes them except in boxes cut
+  open by the coord's limits, so that their insides show.

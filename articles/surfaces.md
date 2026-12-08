@@ -263,8 +263,8 @@ ggplot(faithful, aes(eruptions, waiting)) +
 ## Draping layers onto surfaces
 
 [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
-lays ordinary 2D ggplot2 layers, or 3D ggcube layers, over a surface:
-paths, points, text, polygons, and tiles from geoms like
+lays ordinary 2D ggplot2 layers, or flattened 3D ggcube layers, over a
+surface: paths, points, text, polygons, and tiles from geoms like
 [`geom_path()`](https://ggplot2.tidyverse.org/reference/geom_path.html),
 [`geom_point()`](https://ggplot2.tidyverse.org/reference/geom_point.html),
 or

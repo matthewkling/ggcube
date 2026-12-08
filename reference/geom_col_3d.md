@@ -19,7 +19,8 @@ geom_col_3d(
   faces = "all",
   zmin = NULL,
   light = NULL,
-  cull_backfaces = TRUE,
+  cap = FALSE,
+  cull_backfaces = NULL,
   sort_method = deprecated(),
   scale_depth = TRUE,
   force_convex = FALSE,
@@ -38,7 +39,8 @@ stat_col_3d(
   faces = "all",
   zmin = NULL,
   light = NULL,
-  cull_backfaces = TRUE,
+  cap = FALSE,
+  cull_backfaces = NULL,
   sort_method = deprecated(),
   scale_depth = TRUE,
   force_convex = FALSE,
@@ -126,16 +128,20 @@ stat_col_3d(
   to the plot, and layer-specific lighting via the `light` argument of
   `geom_*_3d()` functions, which takes precedence.
 
+- cap:
+
+  Logical indicating whether to close boxes with flat lids where limits
+  set on the coord (see
+  [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md))
+  cut them, rather than leaving them open there, which shows where they
+  were cut. Defaults to `FALSE`.
+
 - cull_backfaces:
 
-  Logical indicating whether to remove back-facing polygons from
-  rendering. This is primarily for performance optimization but may be
-  useful for aesthetic reasons in some situations. Backfaces are
-  determined using screen-space winding order after 3D transformation.
-  Defaults vary by geometry type: FALSE for open surface-type
-  geometries, TRUE for solid objects (hulls, voxels, etc. where
-  backfaces are generally hidden unless frontfaces are transparent or
-  explicitly disabled).
+  Logical indicating whether to remove faces that face away from the
+  viewer, which are hidden behind boxes' front faces unless they are
+  translucent. The default, `NULL`, removes them except in boxes cut
+  open by the coord's limits, so that their insides show.
 
 - sort_method:
 
@@ -212,6 +218,9 @@ And optionally understands:
 - `col_id`: Sequential column number
 
 - `face_type`: Face name ("zmax", "xmin", etc.)
+
+- `cap`: Whether a face is a lid closing a cut at the coord's limits
+  (see `cap`), e.g. for `aes(fill = after_stat(cap))`
 
 ## See also
 

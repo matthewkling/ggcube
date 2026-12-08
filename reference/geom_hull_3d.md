@@ -19,8 +19,9 @@ geom_hull_3d(
   method = "convex",
   radius = NULL,
   singular = FALSE,
+  cap = FALSE,
   light = NULL,
-  cull_backfaces = TRUE,
+  cull_backfaces = NULL,
   sort_method = deprecated(),
   scale_depth = TRUE,
   inherit.aes = TRUE,
@@ -36,8 +37,9 @@ stat_hull_3d(
   method = "convex",
   radius = NULL,
   singular = FALSE,
+  cap = FALSE,
   light = NULL,
-  cull_backfaces = TRUE,
+  cull_backfaces = NULL,
   sort_method = deprecated(),
   scale_depth = TRUE,
   inherit.aes = TRUE,
@@ -115,6 +117,14 @@ stat_hull_3d(
   well-defined outward direction: their lighting is arbitrary and they
   are never culled. Defaults to `FALSE`.
 
+- cap:
+
+  Logical indicating whether to close hulls with flat caps where limits
+  set on the coord (see
+  [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md))
+  cut them open, so that they show solid cross sections. Defaults to
+  `FALSE`.
+
 - light:
 
   A lighting specification object created by
@@ -127,14 +137,11 @@ stat_hull_3d(
 
 - cull_backfaces:
 
-  Logical indicating whether to remove back-facing polygons from
-  rendering. This is primarily for performance optimization but may be
-  useful for aesthetic reasons in some situations. Backfaces are
-  determined using screen-space winding order after 3D transformation.
-  Defaults vary by geometry type: FALSE for open surface-type
-  geometries, TRUE for solid objects (hulls, voxels, etc. where
-  backfaces are generally hidden unless frontfaces are transparent or
-  explicitly disabled).
+  Logical indicating whether to remove faces that face away from the
+  viewer, which are hidden behind the hull's front faces unless they are
+  translucent. The default, `NULL`, removes them except where the
+  coord's limits cut a hull open without a cap, so that its inside shows
+  through the cut.
 
 - sort_method:
 
@@ -179,6 +186,17 @@ hull. Groups that can't enclose a volume, having fewer than four points
 or all their points in one plane, are dropped with a warning; this can
 happen when limits on the plot's scales remove most of a group's points.
 
+## Limits
+
+As in ggplot2, limits set on the plot's scales, e.g. with
+[`ggplot2::xlim()`](https://ggplot2.tidyverse.org/reference/lims.html)
+or [`zlim()`](https://matthewkling.github.io/ggcube/reference/zlim.md),
+remove the points beyond them, and hulls are built from the points that
+remain. To instead cut hulls of all the points where they cross given
+limits, set the limits on the coord, with
+`coord_3d(xlim = , ylim = , zlim = )`, and use `cap = TRUE` to close the
+cuts.
+
 ## Alpha scale sensitivity
 
 Alpha shape method is highly sensitive to coordinate scales. `radius` is
@@ -212,6 +230,9 @@ likely fail for data scaled 0-1000. Guidelines for choosing radius:
 ## Computed variables
 
 - `normal_x`, `normal_y`, `normal_z`: Surface normal components
+
+- `cap`: Whether a face is part of a cap (see `cap`), e.g. for
+  `aes(fill = after_stat(cap))`
 
 ## See also
 
@@ -253,6 +274,14 @@ ggplot(torus, aes(x, y, z)) +
 #> Warning: RGL: unable to open X11 display
 #> Warning: 'rgl.init' failed, will use the null device.
 #> See '?rgl.useNULL' for ways to avoid this warning.
+
+# }
+
+# Use coord limits to cut a hull open, and `cap` to close the cut
+# \donttest{
+ggplot(torus, aes(x, y, z)) +
+  geom_hull_3d(method = "alpha", radius = 0.6, cap = TRUE, fill = "gray40") +
+  coord_3d(scales = "fixed", zlim = c(NA, 0))
 
 # }
 

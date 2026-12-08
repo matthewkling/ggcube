@@ -22,7 +22,8 @@ geom_bar_3d(
   width = 1,
   faces = "all",
   light = NULL,
-  cull_backfaces = TRUE,
+  cap = FALSE,
+  cull_backfaces = NULL,
   sort_method = deprecated(),
   scale_depth = TRUE,
   force_convex = FALSE,
@@ -43,7 +44,8 @@ stat_bar_3d(
   width = 1,
   faces = "all",
   light = NULL,
-  cull_backfaces = TRUE,
+  cap = FALSE,
+  cull_backfaces = NULL,
   sort_method = deprecated(),
   scale_depth = TRUE,
   force_convex = FALSE,
@@ -141,16 +143,20 @@ stat_bar_3d(
   to the plot, and layer-specific lighting via the `light` argument of
   `geom_*_3d()` functions, which takes precedence.
 
+- cap:
+
+  Logical indicating whether to close boxes with flat lids where limits
+  set on the coord (see
+  [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md))
+  cut them, rather than leaving them open there, which shows where they
+  were cut. Defaults to `FALSE`.
+
 - cull_backfaces:
 
-  Logical indicating whether to remove back-facing polygons from
-  rendering. This is primarily for performance optimization but may be
-  useful for aesthetic reasons in some situations. Backfaces are
-  determined using screen-space winding order after 3D transformation.
-  Defaults vary by geometry type: FALSE for open surface-type
-  geometries, TRUE for solid objects (hulls, voxels, etc. where
-  backfaces are generally hidden unless frontfaces are transparent or
-  explicitly disabled).
+  Logical indicating whether to remove faces that face away from the
+  viewer, which are hidden behind boxes' front faces unless they are
+  translucent. The default, `NULL`, removes them except in boxes cut
+  open by the coord's limits, so that their insides show.
 
 - sort_method:
 
@@ -241,6 +247,12 @@ to map to aesthetics:
   for continuous data
 
 - `ndensity`: Density scaled to maximum of 1
+
+Bars' heights are set by these variables only after the stat is
+computed, so unlike
+[`geom_col_3d()`](https://matthewkling.github.io/ggcube/reference/geom_col_3d.md),
+bars have no `cap` variable for telling apart the lids that `cap = TRUE`
+adds where the coord's limits cut them.
 
 ## See also
 

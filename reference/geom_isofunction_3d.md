@@ -134,9 +134,9 @@ stat_isofunction_3d(
 - cap:
 
   Logical indicating whether to close surfaces with flat caps where they
-  meet the edges of the domain, or limits set on the plot's scales, so
-  that they show solid cross sections rather than being left open there.
-  Defaults to `FALSE`.
+  meet the edges of the domain, or limits set on the plot's scales or on
+  the coord, so that they show solid cross sections rather than being
+  left open there. Defaults to `FALSE`.
 
 - light:
 

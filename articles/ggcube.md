@@ -396,7 +396,7 @@ Two position adjustments bring 2D content into a 3D plot:
 [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
 places layers on the faces of the cube, and
 [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
-lays them over the faces of another layer.
+lays them onto the surface of another layer.
 
 [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
 lets you flatten a 3D layer onto a face, or place a natively 2D layer
@@ -418,9 +418,9 @@ ggplot(iris, aes(Sepal.Length, Sepal.Width, Petal.Length,
 ![](ggcube_files/figure-html/face_projection-1.png)
 
 [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
-drapes 2D layers like paths, points, text, and tiles over a surface (or
-any other polygon-based layer). Here, density contours and flat markers
-for a set of sightings lie on a terrain surface:
+drapes 2D ggplot2 layers or flattened 3D ggcube layers onto a surface
+(or any other polygon-based layer). Here, density contours and flat
+markers for a set of sightings lie on a terrain surface:
 
 ``` r
 

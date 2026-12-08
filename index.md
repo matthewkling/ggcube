@@ -416,7 +416,7 @@ Two position adjustments bring 2D content into a 3D plot:
 [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
 projects layers onto the faces of the cube, and
 [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
-lays them over the faces of another layer.
+projets them onto another layer.
 
 ### Onto the cube’s faces
 
@@ -455,12 +455,11 @@ ggplot(iris, aes(Sepal.Length, Sepal.Width, Petal.Length,
 ### Onto other layers
 
 [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
-drapes 2D layers like paths, points, text, and tiles over a surface (or
-any other layer of polygons), following its faces and depth-sorted with
-them. Here, elevation contours, a trail drawn with
+drapes 2D or flattened 3D layers over a surface (or any other layer of
+polygons). Here, elevation contours, a trail drawn with
 [`ggplot2::geom_path()`](https://ggplot2.tidyverse.org/reference/geom_path.html),
-campsites drawn as flat markers, and their labels lie on a terrain
-surface:
+campsites drawn as flat markers, and their labels are draped on a
+terrain surface:
 
 ``` r
 

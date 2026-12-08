@@ -144,9 +144,9 @@ computed normals.</p></dd>
 
 <dt id="arg-cap">cap<a class="anchor" aria-label="anchor" href="#arg-cap"></a></dt>
 <dd><p>Logical indicating whether to close surfaces with flat caps
-where they meet the edges of the grid, or limits set on the plot's scales,
-so that they show solid cross sections rather than being left open there.
-Defaults to <code>FALSE</code>.</p></dd>
+where they meet the edges of the grid, or limits set on the plot's scales
+or on the coord, so that they show solid cross sections rather than being
+left open there. Defaults to <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-light">light<a class="anchor" aria-label="anchor" href="#arg-light"></a></dt>
@@ -201,7 +201,9 @@ and axis text.</p></dd>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Where limits are set on the plot's scales, e.g. with <code><a href="https://ggplot2.tidyverse.org/reference/lims.html" class="external-link">ggplot2::xlim()</a></code> or <code><a href="zlim.html">zlim()</a></code>,
 surfaces are cut at the last grid points within the limits, leaving them open
-there unless <code>cap = TRUE</code>.</p>
+there unless <code>cap = TRUE</code>. Where limits are set on the coord, with
+<code>coord_3d(xlim = , ylim = , zlim = )</code>, surfaces are cut exactly at them,
+with the field interpolated between grid points.</p>
     </div>
     <div class="section level2">
     <h2 id="aesthetics">Aesthetics<a class="anchor" aria-label="anchor" href="#aesthetics"></a></h2>

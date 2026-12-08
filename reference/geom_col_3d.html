@@ -64,7 +64,8 @@ a rectangular 3D column extending from a base level to the data value.</p>
 <span>  faces <span class="op">=</span> <span class="st">"all"</span>,</span>
 <span>  zmin <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  light <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  cull_backfaces <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  cap <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  cull_backfaces <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  sort_method <span class="op">=</span> <span class="fu">deprecated</span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  scale_depth <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  force_convex <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -83,7 +84,8 @@ a rectangular 3D column extending from a base level to the data value.</p>
 <span>  faces <span class="op">=</span> <span class="st">"all"</span>,</span>
 <span>  zmin <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  light <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  cull_backfaces <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  cap <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  cull_backfaces <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  sort_method <span class="op">=</span> <span class="fu">deprecated</span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  scale_depth <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  force_convex <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -160,14 +162,17 @@ layer-specific lighting via the <code>light</code> argument of <code>geom_*_3d()
 which takes precedence.</p></dd>
 
 
+<dt id="arg-cap">cap<a class="anchor" aria-label="anchor" href="#arg-cap"></a></dt>
+<dd><p>Logical indicating whether to close boxes with flat lids where
+limits set on the coord (see <code><a href="coord_3d.html">coord_3d()</a></code>) cut them, rather than leaving
+them open there, which shows where they were cut. Defaults to <code>FALSE</code>.</p></dd>
+
+
 <dt id="arg-cull-backfaces">cull_backfaces<a class="anchor" aria-label="anchor" href="#arg-cull-backfaces"></a></dt>
-<dd><p>Logical indicating whether to remove back-facing polygons
-from rendering. This is primarily for performance optimization but may be useful
-for aesthetic reasons in some situations. Backfaces are determined using
-screen-space winding order after 3D transformation. Defaults vary by geometry
-type: FALSE for open surface-type geometries, TRUE for solid objects (hulls,
-voxels, etc. where backfaces are generally hidden unless frontfaces are transparent
-or explicitly disabled).</p></dd>
+<dd><p>Logical indicating whether to remove faces that face
+away from the viewer, which are hidden behind boxes' front faces unless
+they are translucent. The default, <code>NULL</code>, removes them except in boxes
+cut open by the coord's limits, so that their insides show.</p></dd>
 
 
 <dt id="arg-sort-method">sort_method<a class="anchor" aria-label="anchor" href="#arg-sort-method"></a></dt>
@@ -234,6 +239,8 @@ binning, see <code><a href="geom_bar_3d.html">geom_bar_3d()</a></code>.</p>
 <ul><li><p><code>normal_x</code>, <code>normal_y</code>, <code>normal_z</code>: Face normal components</p></li>
 <li><p><code>col_id</code>: Sequential column number</p></li>
 <li><p><code>face_type</code>: Face name ("zmax", "xmin", etc.)</p></li>
+<li><p><code>cap</code>: Whether a face is a lid closing a cut at the coord's limits (see
+<code>cap</code>), e.g. for <code>aes(fill = after_stat(cap))</code></p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

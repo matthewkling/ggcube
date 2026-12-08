@@ -14,9 +14,9 @@
 ## Positions
 
 - [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md)
-  : Position for projecting 2D and 3D layers onto cube faces
+  : Project 2D and 3D layers onto cube faces
 - [`position_drape()`](https://matthewkling.github.io/ggcube/reference/position_drape.md)
-  : Drape a layer onto the faces of another layer
+  : Drape 2D and 3D layers onto other surface layers
 
 ## 3D layers
 

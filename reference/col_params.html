@@ -65,6 +65,19 @@ Note that this setting acts jointly with backface culling, which removes faces w
 interior faces the viewer – e.g., when <code>cull_backfaces = TRUE</code> and <code>faces = "all"</code>
 (the default), only front faces are rendered.</p></dd>
 
+
+<dt id="arg-cap">cap<a class="anchor" aria-label="anchor" href="#arg-cap"></a></dt>
+<dd><p>Logical indicating whether to close boxes with flat lids where
+limits set on the coord (see <code><a href="coord_3d.html">coord_3d()</a></code>) cut them, rather than leaving
+them open there, which shows where they were cut. Defaults to <code>FALSE</code>.</p></dd>
+
+
+<dt id="arg-cull-backfaces">cull_backfaces<a class="anchor" aria-label="anchor" href="#arg-cull-backfaces"></a></dt>
+<dd><p>Logical indicating whether to remove faces that face
+away from the viewer, which are hidden behind boxes' front faces unless
+they are translucent. The default, <code>NULL</code>, removes them except in boxes
+cut open by the coord's limits, so that their insides show.</p></dd>
+
 </dl></div>
 
   </main></div>

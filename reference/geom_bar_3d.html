@@ -63,7 +63,8 @@ This is the 3D analogue of <code><a href="https://ggplot2.tidyverse.org/referenc
 <span>  width <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  faces <span class="op">=</span> <span class="st">"all"</span>,</span>
 <span>  light <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  cull_backfaces <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  cap <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  cull_backfaces <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  sort_method <span class="op">=</span> <span class="fu">deprecated</span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  scale_depth <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  force_convex <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -84,7 +85,8 @@ This is the 3D analogue of <code><a href="https://ggplot2.tidyverse.org/referenc
 <span>  width <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  faces <span class="op">=</span> <span class="st">"all"</span>,</span>
 <span>  light <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  cull_backfaces <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  cap <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  cull_backfaces <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  sort_method <span class="op">=</span> <span class="fu">deprecated</span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  scale_depth <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  force_convex <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -172,14 +174,17 @@ layer-specific lighting via the <code>light</code> argument of <code>geom_*_3d()
 which takes precedence.</p></dd>
 
 
+<dt id="arg-cap">cap<a class="anchor" aria-label="anchor" href="#arg-cap"></a></dt>
+<dd><p>Logical indicating whether to close boxes with flat lids where
+limits set on the coord (see <code><a href="coord_3d.html">coord_3d()</a></code>) cut them, rather than leaving
+them open there, which shows where they were cut. Defaults to <code>FALSE</code>.</p></dd>
+
+
 <dt id="arg-cull-backfaces">cull_backfaces<a class="anchor" aria-label="anchor" href="#arg-cull-backfaces"></a></dt>
-<dd><p>Logical indicating whether to remove back-facing polygons
-from rendering. This is primarily for performance optimization but may be useful
-for aesthetic reasons in some situations. Backfaces are determined using
-screen-space winding order after 3D transformation. Defaults vary by geometry
-type: FALSE for open surface-type geometries, TRUE for solid objects (hulls,
-voxels, etc. where backfaces are generally hidden unless frontfaces are transparent
-or explicitly disabled).</p></dd>
+<dd><p>Logical indicating whether to remove faces that face
+away from the viewer, which are hidden behind boxes' front faces unless
+they are translucent. The default, <code>NULL</code>, removes them except in boxes
+cut open by the coord's limits, so that their insides show.</p></dd>
 
 
 <dt id="arg-sort-method">sort_method<a class="anchor" aria-label="anchor" href="#arg-sort-method"></a></dt>
@@ -249,7 +254,10 @@ voxels, FALSE is safe because polygons fill always be convex.</p></dd>
 <li><p><code>ncount</code>: Count scaled to maximum of 1</p></li>
 <li><p><code>density</code>: Count divided by (total count × bin area); integrates to 1 for continuous data</p></li>
 <li><p><code>ndensity</code>: Density scaled to maximum of 1</p></li>
-</ul></div>
+</ul><p>Bars' heights are set by these variables only after the stat is computed,
+so unlike <code><a href="geom_col_3d.html">geom_col_3d()</a></code>, bars have no <code>cap</code> variable for telling apart
+the lids that <code>cap = TRUE</code> adds where the coord's limits cut them.</p>
+    </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="geom_col_3d.html">geom_col_3d()</a></code> for pre-computed heights, <code><a href="coord_3d.html">coord_3d()</a></code> for 3D coordinate systems,

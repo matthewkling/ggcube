@@ -63,6 +63,9 @@ aspect ratios, panel selection, axis label placement, and lighting.</p>
 <span>  direction <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  persp <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  dist <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>  xlim <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  ylim <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  zlim <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  expand <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  clip <span class="op">=</span> <span class="st">"off"</span>,</span>
 <span>  panels <span class="op">=</span> <span class="st">"background"</span>,</span>
@@ -115,11 +118,22 @@ Larger values create less perspective distortion. Default is 2.
 Values less than 1 are allowed but can be problematic for rendering.</p></dd>
 
 
+<dt id="arg-xlim-ylim-zlim">xlim, ylim, zlim<a class="anchor" aria-label="anchor" href="#arg-xlim-ylim-zlim"></a></dt>
+<dd><p>Limits of the cube along each axis, as length-2
+numeric vectors in data units, or <code>NULL</code> (the default) to fit the data.
+Like the limits of <code><a href="https://ggplot2.tidyverse.org/reference/coord_cartesian.html" class="external-link">ggplot2::coord_cartesian()</a></code>, these zoom the view
+without changing the data: layers are computed from all of their data, and
+their geometry is then cut at the limits (see "Limits" below). Use <code>NA</code> to
+leave one end fitted to the data.</p></dd>
+
+
 <dt id="arg-expand">expand<a class="anchor" aria-label="anchor" href="#arg-expand"></a></dt>
 <dd><p>Logical indicating whether to expand axis ranges beyond the data range,
 similar to standard ggplot2 behavior. If <code>TRUE</code> (the default), expansion behavior
 can be controlled using standard axis scaling functions, e.g.
-<code>... + scale_x_continuous(expand = expansion(.5))</code>.</p></dd>
+<code>... + scale_x_continuous(expand = expansion(.5))</code>. Expansion applies to
+<code>xlim</code>, <code>ylim</code>, and <code>zlim</code> too, so use <code>expand = FALSE</code> for the cube to end
+exactly at them, where geometry is cut.</p></dd>
 
 
 <dt id="arg-clip">clip<a class="anchor" aria-label="anchor" href="#arg-clip"></a></dt>
@@ -268,6 +282,25 @@ warning.</p></dd>
     <p>A <code>Coord</code> object that can be added to a ggplot.</p>
     </div>
     <div class="section level2">
+    <h2 id="limits">Limits<a class="anchor" aria-label="anchor" href="#limits"></a></h2>
+
+
+
+<p>As in ggplot2, limits can be set in two places, with different effects:</p><ul><li><p>Limits on a <strong>scale</strong>, e.g. with <code><a href="https://ggplot2.tidyverse.org/reference/lims.html" class="external-link">ggplot2::xlim()</a></code>, <code><a href="zlim.html">zlim()</a></code>, or
+<code>scale_x_continuous(limits = )</code>, remove data beyond them before layers
+are computed, so that e.g. a hull or density surface is computed from the
+remaining data only.</p></li>
+<li><p>Limits on the <strong>coord</strong>, with <code>xlim</code>, <code>ylim</code>, and <code>zlim</code> here, change only
+the extent of the cube. Layers are computed from all of their data, and
+their geometry is cut at the limits: polygons, lines, columns, and voxels
+end where they cross them, and points and text beyond them are dropped.
+Solids are left open where they're cut, showing where, unless their
+layer's <code>cap</code> argument closes them, as for <code><a href="geom_hull_3d.html">geom_hull_3d()</a></code>,
+<code><a href="geom_col_3d.html">geom_col_3d()</a></code>, and <code><a href="geom_isosurface_3d.html">geom_isosurface_3d()</a></code>.</p></li>
+</ul><p>The cube extends beyond coord limits by the scale's expansion, as the panel
+does in ggplot2; use <code>expand = FALSE</code> for its faces to lie at the cuts.</p>
+    </div>
+    <div class="section level2">
     <h2 id="collapsed-axes">Collapsed axes<a class="anchor" aria-label="anchor" href="#collapsed-axes"></a></h2>
 
 
@@ -358,24 +391,30 @@ text styling, <a href="polygon_params.html">polygon_params</a> for 3D-related pa
 <span class="r-plt img"><img src="coord_3d-12.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Use `xlim`, `ylim`, and `zlim` to zoom in, cutting geometry at the cube --</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="va">p</span> <span class="op">+</span> <span class="fu">coord_3d</span><span class="op">(</span>xlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="va">pi</span>, <span class="fl">0</span><span class="op">)</span>, zlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">NA</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="coord_3d-13.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Use `panels` to select which cube faces to render ------------------------</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">p</span> <span class="op">+</span> <span class="fu">coord_3d</span><span class="op">(</span>panels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"xmin"</span>, <span class="st">"xmax"</span>, <span class="st">"zmax"</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="coord_3d-13.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="coord_3d-14.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># foreground panels default to 20% opaque (can be styled using `theme()`)</span></span></span>
 <span class="r-in"><span><span class="va">p</span> <span class="op">+</span> <span class="fu">coord_3d</span><span class="op">(</span>panels <span class="op">=</span> <span class="st">"all"</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="coord_3d-14.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="coord_3d-15.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Use label params to control axis text placement and rotation -------------</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">p</span> <span class="op">+</span> <span class="fu">coord_3d</span><span class="op">(</span>xlabels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ymax"</span>, <span class="st">"zmax"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>             zlabels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"xmax"</span>, <span class="st">"ymin"</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="coord_3d-15.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="coord_3d-16.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">p</span> <span class="op">+</span> <span class="fu">coord_3d</span><span class="op">(</span>rotate_labels <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="coord_3d-16.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="coord_3d-17.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>

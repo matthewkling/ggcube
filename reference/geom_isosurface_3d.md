@@ -98,9 +98,9 @@ stat_isosurface_3d(
 - cap:
 
   Logical indicating whether to close surfaces with flat caps where they
-  meet the edges of the grid, or limits set on the plot's scales, so
-  that they show solid cross sections rather than being left open there.
-  Defaults to `FALSE`.
+  meet the edges of the grid, or limits set on the plot's scales or on
+  the coord, so that they show solid cross sections rather than being
+  left open there. Defaults to `FALSE`.
 
 - light:
 
@@ -160,7 +160,9 @@ Where limits are set on the plot's scales, e.g. with
 [`ggplot2::xlim()`](https://ggplot2.tidyverse.org/reference/lims.html)
 or [`zlim()`](https://matthewkling.github.io/ggcube/reference/zlim.md),
 surfaces are cut at the last grid points within the limits, leaving them
-open there unless `cap = TRUE`.
+open there unless `cap = TRUE`. Where limits are set on the coord, with
+`coord_3d(xlim = , ylim = , zlim = )`, surfaces are cut exactly at them,
+with the field interpolated between grid points.
 
 ## Aesthetics
 

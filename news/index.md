@@ -237,8 +237,50 @@ plots relative to the prior version:
   copied onto cube faces with
   [`position_on_face()`](https://matthewkling.github.io/ggcube/reference/position_on_face.md).
 
-### Scale limits
+### Limits
 
+- [`coord_3d()`](https://matthewkling.github.io/ggcube/reference/coord_3d.md)
+  gains `xlim`, `ylim`, and `zlim`, which zoom in on part of the data,
+  like the limits of
+  [`coord_cartesian()`](https://ggplot2.tidyverse.org/reference/coord_cartesian.html):
+  they set the extent of the cube without removing any data, so layers
+  are computed from all of their data, and their geometry is then cut at
+  the limits. Polygons, lines, columns, bars, and voxels end where they
+  cross the limits, and points and text beyond them are dropped. The
+  cube extends beyond the limits by the scales’ expansion, unless
+  `expand = FALSE`. Limits on scales, e.g. from
+  [`xlim()`](https://ggplot2.tidyverse.org/reference/lims.html) or
+  [`zlim()`](https://matthewkling.github.io/ggcube/reference/zlim.md),
+  still remove data before layers are computed, as in ggplot2.
+- [`geom_hull_3d()`](https://matthewkling.github.io/ggcube/reference/geom_hull_3d.md)
+  and
+  [`stat_hull_3d()`](https://matthewkling.github.io/ggcube/reference/geom_hull_3d.md)
+  gain `cap`, which closes hulls with flat caps where coord limits cut
+  them open. `cull_backfaces` now defaults to `NULL`, which culls back
+  faces except in hulls cut open without a cap, whose insides show
+  through the cut.
+- The isosurface layers cut their surfaces exactly at coord limits,
+  interpolating the field between grid points, and `cap = TRUE` closes
+  them there.
+- [`geom_col_3d()`](https://matthewkling.github.io/ggcube/reference/geom_col_3d.md),
+  [`geom_bar_3d()`](https://matthewkling.github.io/ggcube/reference/geom_bar_3d.md),
+  [`geom_voxel_3d()`](https://matthewkling.github.io/ggcube/reference/geom_voxel_3d.md),
+  and their stats gain `cap`, which closes boxes with lids where coord
+  limits cut them. By default they’re left open, showing where they were
+  cut, as ggplot2 leaves bars cut by
+  [`coord_cartesian()`](https://ggplot2.tidyverse.org/reference/coord_cartesian.html)
+  without an outline at the cut. `cull_backfaces` now defaults to
+  `NULL`, which culls back faces except in boxes cut open. Columns and
+  voxels gain a computed `cap` variable, and hulls get one too, for
+  styling caps with e.g. `aes(fill = after_stat(cap))`.
+- Where polygons are cut at limits, on the coord or on scales, their
+  outlines aren’t drawn along the cut, as ggplot2’s clipping leaves none
+  along the edge of the panel. Caps and lids keep their outlines.
+- Polygons split by depth sorting, e.g. where they pass through a plane,
+  now keep edges that were already cut unoutlined.
+- `cull_backfaces` given per row, as for the singular faces of alpha
+  hulls, which are never culled, is now respected; previously the first
+  row’s value applied to the whole layer.
 - Limits on the z scale, e.g. from
   [`zlim()`](https://matthewkling.github.io/ggcube/reference/zlim.md),
   now apply before a layer’s stat is computed, as ggplot2 applies limits

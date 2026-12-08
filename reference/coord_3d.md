@@ -15,6 +15,9 @@ coord_3d(
   direction = NULL,
   persp = TRUE,
   dist = 2,
+  xlim = NULL,
+  ylim = NULL,
+  zlim = NULL,
   expand = TRUE,
   clip = "off",
   panels = "background",
@@ -69,12 +72,25 @@ coord_3d(
   Default is 2. Values less than 1 are allowed but can be problematic
   for rendering.
 
+- xlim, ylim, zlim:
+
+  Limits of the cube along each axis, as length-2 numeric vectors in
+  data units, or `NULL` (the default) to fit the data. Like the limits
+  of
+  [`ggplot2::coord_cartesian()`](https://ggplot2.tidyverse.org/reference/coord_cartesian.html),
+  these zoom the view without changing the data: layers are computed
+  from all of their data, and their geometry is then cut at the limits
+  (see "Limits" below). Use `NA` to leave one end fitted to the data.
+
 - expand:
 
   Logical indicating whether to expand axis ranges beyond the data
   range, similar to standard ggplot2 behavior. If `TRUE` (the default),
   expansion behavior can be controlled using standard axis scaling
   functions, e.g. `... + scale_x_continuous(expand = expansion(.5))`.
+  Expansion applies to `xlim`, `ylim`, and `zlim` too, so use
+  `expand = FALSE` for the cube to end exactly at them, where geometry
+  is cut.
 
 - clip:
 
@@ -263,6 +279,32 @@ coord_3d(
 
 A `Coord` object that can be added to a ggplot.
 
+## Limits
+
+As in ggplot2, limits can be set in two places, with different effects:
+
+- Limits on a **scale**, e.g. with
+  [`ggplot2::xlim()`](https://ggplot2.tidyverse.org/reference/lims.html),
+  [`zlim()`](https://matthewkling.github.io/ggcube/reference/zlim.md),
+  or `scale_x_continuous(limits = )`, remove data beyond them before
+  layers are computed, so that e.g. a hull or density surface is
+  computed from the remaining data only.
+
+- Limits on the **coord**, with `xlim`, `ylim`, and `zlim` here, change
+  only the extent of the cube. Layers are computed from all of their
+  data, and their geometry is cut at the limits: polygons, lines,
+  columns, and voxels end where they cross them, and points and text
+  beyond them are dropped. Solids are left open where they're cut,
+  showing where, unless their layer's `cap` argument closes them, as for
+  [`geom_hull_3d()`](https://matthewkling.github.io/ggcube/reference/geom_hull_3d.md),
+  [`geom_col_3d()`](https://matthewkling.github.io/ggcube/reference/geom_col_3d.md),
+  and
+  [`geom_isosurface_3d()`](https://matthewkling.github.io/ggcube/reference/geom_isosurface_3d.md).
+
+The cube extends beyond coord limits by the scale's expansion, as the
+panel does in ggplot2; use `expand = FALSE` for its faces to lie at the
+cuts.
+
 ## Collapsed axes
 
 An axis parallel to the viewing direction projects to a single point
@@ -352,6 +394,12 @@ p + coord_3d(scales = "free", ratio = c(1, 2, 1))
 
 # Combine behaviors: fix scales and make y twice as long
 p + coord_3d(scales = "fixed", ratio = c(1, 2, 1))
+
+
+
+# Use `xlim`, `ylim`, and `zlim` to zoom in, cutting geometry at the cube --
+
+p + coord_3d(xlim = c(-pi, 0), zlim = c(NA, 0.5))
 
 
 

@@ -119,9 +119,9 @@ stat_isodensity_3d(
 - cap:
 
   Logical indicating whether to close surfaces with flat caps where
-  they're cut by limits set on the plot's scales, so that they show
-  solid cross sections rather than being left open there. Defaults to
-  `FALSE`.
+  they're cut by limits set on the plot's scales or on the coord, so
+  that they show solid cross sections rather than being left open there.
+  Defaults to `FALSE`.
 
 - light:
 
@@ -185,8 +185,11 @@ limits are set on the plot's scales, e.g. with
 or [`zlim()`](https://matthewkling.github.io/ggcube/reference/zlim.md),
 points outside them are removed before the density is estimated, as
 elsewhere in ggplot2, and surfaces are cut at them, leaving them open
-there unless `cap = TRUE`. Cutting doesn't change the fractions of mass
-the surfaces enclose, which refer to the whole estimate.
+there unless `cap = TRUE`. To estimate the density from all the points
+and cut the surfaces at given limits, set the limits on the coord
+instead, with `coord_3d(xlim = , ylim = , zlim = )`. Cutting doesn't
+change the fractions of mass the surfaces enclose, which refer to the
+whole estimate.
 
 ## Aesthetics
 
