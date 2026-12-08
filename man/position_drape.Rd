@@ -2,7 +2,7 @@
 % Please edit documentation in R/position-drape.R
 \name{position_drape}
 \alias{position_drape}
-\title{Drape a layer onto the faces of another layer}
+\title{Drape 2D and 3D layers onto other surface layers}
 \usage{
 position_drape(onto = NULL, from = "zmax", light = NULL, side = "both")
 }

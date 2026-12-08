@@ -367,7 +367,7 @@ animate_3d(p, yaw = c(0, 360), nframes = 72, fps = 8, width = 700, cores = 8)
 
 Two position adjustments bring 2D content into a 3D plot:
 `position_on_face()` projects layers onto the faces of the cube, and
-`position_drape()` lays them over the faces of another layer.
+`position_drape()` projets them onto another layer.
 
 ### Onto the cube’s faces
 
@@ -400,11 +400,10 @@ ggplot(iris, aes(Sepal.Length, Sepal.Width, Petal.Length,
 
 ### Onto other layers
 
-`position_drape()` drapes 2D layers like paths, points, text, and tiles
-over a surface (or any other layer of polygons), following its faces and
-depth-sorted with them. Here, elevation contours, a trail drawn with
-`ggplot2::geom_path()`, campsites drawn as flat markers, and their
-labels lie on a terrain surface:
+`position_drape()` drapes 2D or flattened 3D layers over a surface (or
+any other layer of polygons). Here, elevation contours, a trail drawn
+with `ggplot2::geom_path()`, campsites drawn as flat markers, and their
+labels are draped on a terrain surface:
 
 ``` r
 trail <- data.frame(x = seq(.15, .85, length.out = 60))

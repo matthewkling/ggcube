@@ -2,7 +2,7 @@
 % Please edit documentation in R/position-on-face.R
 \name{position_on_face}
 \alias{position_on_face}
-\title{Position for projecting 2D and 3D layers onto cube faces}
+\title{Project 2D and 3D layers onto cube faces}
 \usage{
 position_on_face(faces = "zmin", axes = NULL)
 }

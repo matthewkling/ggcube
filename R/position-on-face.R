@@ -1,4 +1,4 @@
-#' Position for projecting 2D and 3D layers onto cube faces
+#' Project 2D and 3D layers onto cube faces
 #'
 #' Enables layers to be projected onto 2D faces of the 3D coordinate cube.
 #' It can be used to flatten 3D ggcube layers onto a single cube face as a way of

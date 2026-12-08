@@ -1,4 +1,4 @@
-#' Drape a layer onto the faces of another layer
+#' Drape 2D and 3D layers onto other surface layers
 #'
 #' Places a 2D layer, such as paths, points, text, polygons, or tiles, onto the
 #' faces of another layer in the plot, by dropping it along one axis onto the
