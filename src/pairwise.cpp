@@ -340,15 +340,37 @@ bool on_boundary(const std::vector<Vec3>& ring, const Vec3& p, double tol) {
       return false;
 }
 
-// Where a line ending on the edge of a polygon its centerline doesn't enter,
-// as a contour line ending at the edge of a tile, reaches over it by its drawn
-// width: the point of the line closest to the polygon, if within the line's
-// half width. Lines that merely pass near a polygon aren't ordered against it.
+// Whether a polygon neighbors the face a draped line lies on: another face of
+// the same layer, touching it in cube space (along an edge or at a corner),
+// and facing the same way on screen, so that the two don't fold over one
+// another. Faces of a fold in front of a line are never its neighbors.
+bool draped_next_to(const Scene& s, const Group& seg, const Group& poly) {
+      if (seg.host < 0 || seg.host == poly.key || seg.host >= (int) s.key_group.size()) return false;
+      int h = s.key_group[seg.host];
+      if (h < 0) return false;
+      const Group& face = s.g[h];
+      if (face.layer != poly.layer || !face.has3d || !poly.has3d) return false;
+      if (face.pts.size() < 3 || poly.pts.size() < 3) return false;
+      double fa = ring_area(s.x + face.start, s.y + face.start, face.n);
+      double pa = ring_area(s.x + poly.start, s.y + poly.start, poly.n);
+      if (fa * pa <= 0) return false;
+      for (const Vec3& p : poly.pts) if (on_boundary(face.pts, p, 1e-6)) return true;
+      for (const Vec3& p : face.pts) if (on_boundary(poly.pts, p, 1e-6)) return true;
+      return false;
+}
+
+// Where a line reaches over a polygon its centerline doesn't enter by its
+// drawn width: the point of the line closest to the polygon, if within the
+// line's half width. Only lines ending on the polygon's edge, as a contour
+// line ending at the edge of a tile, and lines draped on a neighboring face
+// (see draped_next_to()) are ordered against it this way;
+// other lines that merely pass near a polygon aren't.
 bool segment_width_overlap(const Scene& s, const Group& poly, const Group& seg,
                            double& mx, double& my) {
       if (!s.sized || seg.halfwidth <= 0) return false;
       if (seg.pts.size() != 2 || poly.pts.size() < 3) return false;
-      if (!on_boundary(poly.pts, seg.pts[0], 1e-6) && !on_boundary(poly.pts, seg.pts[1], 1e-6)) return false;
+      if (!on_boundary(poly.pts, seg.pts[0], 1e-6) && !on_boundary(poly.pts, seg.pts[1], 1e-6) &&
+          !draped_next_to(s, seg, poly)) return false;
       int r = seg.start;
       double best = INFINITY, cx, cy;
       for (int k = 0; k < poly.n; k++) {
@@ -707,6 +729,22 @@ int draped_marker_order(const Scene& s, const Group& gi, const Group& gj) {
       return i_poly ? 1 : -1;
 }
 
+// A draped line reaching over a neighbor of the faces it lies on by its width
+// alone, its centerline not entering it on screen, is drawn over it, as a
+// draped marker is: it's hidden only where its centerline is. 1 if i is the
+// polygon (drawn first), -1 if j is, 0 otherwise.
+int draped_line_order(const Scene& s, const Group& gi, const Group& gj) {
+      bool i_poly = gi.type == POLYGON && gj.type == SEGMENT;
+      bool j_poly = gj.type == POLYGON && gi.type == SEGMENT;
+      if (!i_poly && !j_poly) return 0;
+      const Group& poly = i_poly ? gi : gj;
+      const Group& seg = i_poly ? gj : gi;
+      if (!draped_next_to(s, seg, poly)) return 0;
+      double mx, my;
+      if (segment_overlap_midpoint(s, poly, seg, mx, my)) return 0;
+      return i_poly ? 1 : -1;
+}
+
 // Stacking order of two draped primitives, as ggplot2 stacks layers: the
 // later layer on top, and within a layer, the later row. Positive if i is
 // drawn first.
@@ -734,14 +772,23 @@ bool resolve_pair_core(const Scene& s, int i, int j, const double* given_xy,
             // are stacked as their layers are, the later on top
             int stacked = (gi.host >= 0 && gj.host >= 0) ? layer_order(gi, gj, i, j) : 0;
             // A line ending on the edge of a polygon its centerline doesn't
-            // enter (e.g. a contour line at the edge of the next tile) overlaps
-            // it only by its width, so it's drawn over it
+            // enter (e.g. a contour line at the edge of the next tile)
+            // overlaps it only by its width, so it's drawn over it
             int touch = touching_order(s, gi, gj);
             if (touch == 0) touch = draped_marker_order(s, gi, gj);
             if (touch != 0 && stacked != 0) touch = stacked;
             if (touch != 0) {
                   strength = touch * std::max(std::fabs(dlt), COPLANAR_TOL);
                   locked = true;
+                  return true;
+            }
+            // A draped line reaching over a neighbor of its faces by its width
+            // is drawn over it, but this is the first constraint given up to
+            // break a cycle, as where the surface folds over in front of the
+            // line, so that the line stays hidden where it's behind the fold
+            touch = draped_line_order(s, gi, gj);
+            if (touch != 0) {
+                  strength = touch * COPLANAR_TOL;
                   return true;
             }
             int exact = plane_side_order(gi, gj, s.eye);

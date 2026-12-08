@@ -543,3 +543,88 @@ test_that("ggcube layers keep their coordinates when draped sideways; ggplot2's 
                                                         position = from_ymin))
       expect_gt(sum(rows$.prim %in% "segment"), 0)
 })
+
+# Thick draped lines and the faces around them, as drawn on screen (points)
+line_tile_scene <- function(p) {
+      sc <- ggcube:::validation_scene(p, width = 5, height = 5, res = 100)
+      rows <- sc$panels[[1]]$rows
+      rows$i <- seq_len(nrow(rows))
+      rows$px <- rows$x * sc$panel_pt[1]
+      rows$py <- rows$y * sc$panel_pt[2]
+      list(rows = rows,
+           segs = split(rows$i[rows$.prim %in% "segment"], rows$group[rows$.prim %in% "segment"]),
+           polys = split(rows$i[rows$.prim %in% "polygon"], rows$group[rows$.prim %in% "polygon"]))
+}
+dist_to_seg <- function(px, py, ax, ay, bx, by) {
+      t <- pmax(0, pmin(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax)^2 + (by - ay)^2)))
+      sqrt((px - ax - t * (bx - ax))^2 + (py - ay - t * (by - ay))^2)
+}
+in_ring <- function(px, py, vx, vy) {
+      inside <- FALSE
+      j <- length(vx)
+      for (k in seq_along(vx)) {
+            if ((vy[k] > py) != (vy[j] > py) && px < (vx[j] - vx[k]) * (py - vy[k]) / (vy[j] - vy[k]) + vx[k]) {
+                  inside <- !inside
+            }
+            j <- k
+      }
+      inside
+}
+
+test_that("thick draped lines aren't cut into by neighboring faces drawn after them", {
+      # A flat surface seen from above: neighboring tiles don't overlap on
+      # screen, so a line on one tile is never hidden by another, but its
+      # width reaches over them
+      zig <- data.frame(x = c(-1, -0.5, 0, 0.5, 1), y = c(-0.8, 0.8, -0.8, 0.8, -0.8))
+      d <- expand.grid(x = seq(-1.2, 1.2, length.out = 12), y = seq(-1.2, 1.2, length.out = 12))
+      d$z <- 0.1 * d$x
+      p <- ggplot() + geom_surface_3d(aes(x, y, z), data = d, light = "none") +
+            geom_path(aes(x, y), data = zig, linewidth = 4, position = position_drape(light = "none")) +
+            coord_3d(pitch = 0, roll = 0, yaw = 0)
+      sc <- line_tile_scene(p)
+      r <- sc$rows
+      halfwidth <- 4 * .pt * (72.27 / 96) / 2
+      covered <- 0
+      for (s in sc$segs) {
+            a <- s[1]; b <- s[2]
+            for (q in sc$polys) {
+                  if (min(q) < a) next
+                  n <- length(q)
+                  near <- min(vapply(seq_len(n), function(k) {
+                        k2 <- k %% n + 1
+                        min(dist_to_seg(r$px[q[k]], r$py[q[k]], r$px[a], r$py[a], r$px[b], r$py[b]),
+                            dist_to_seg(r$px[a], r$py[a], r$px[q[k]], r$py[q[k]], r$px[q[k2]], r$py[q[k2]]),
+                            dist_to_seg(r$px[b], r$py[b], r$px[q[k]], r$py[q[k]], r$px[q[k2]], r$py[q[k2]]))
+                  }, numeric(1)))
+                  if (near < halfwidth - 0.3) covered <- covered + 1
+            }
+      }
+      expect_equal(covered, 0)
+})
+
+test_that("draped lines behind a fold of the surface stay hidden by it", {
+      trail <- data.frame(x = seq(-1, 1, length.out = 60), y = sin(seq(0, 6, length.out = 60)) * 0.8)
+      d <- expand.grid(x = seq(-1.2, 1.2, length.out = 30), y = seq(-1.2, 1.2, length.out = 30))
+      d$z <- d$x^2 - d$y^2
+      p <- ggplot() + geom_surface_3d(aes(x, y, z), data = d) +
+            geom_path(aes(x, y), data = trail, linewidth = 3, position = position_drape()) +
+            coord_3d()
+      sc <- line_tile_scene(p)
+      r <- sc$rows
+      depth <- r$depth
+      # Pieces whose middle is behind a face covering it on screen are drawn
+      # before that face
+      hidden <- shown <- 0
+      for (s in sc$segs) {
+            mx <- mean(r$px[s]); my <- mean(r$py[s]); md <- mean(depth[s])
+            for (q in sc$polys) {
+                  if (!in_ring(mx, my, r$px[q], r$py[q])) next
+                  fit <- stats::lm(depth[q] ~ r$px[q] + r$py[q])
+                  if (sum(stats::coef(fit) * c(1, mx, my)) >= md - 0.02) next
+                  hidden <- hidden + 1
+                  if (min(q) < min(s)) shown <- shown + 1
+            }
+      }
+      expect_gt(hidden, 20)
+      expect_equal(shown, 0)
+})
