@@ -310,6 +310,27 @@ ggplot(mtcars, aes(mpg, wt, z = qsec)) +
       coord_3d()
 ```
 
+As with ggplot2’s
+[`xlim()`](https://ggplot2.tidyverse.org/reference/lims.html) and
+[`ylim()`](https://ggplot2.tidyverse.org/reference/lims.html), limits on
+scales remove the data beyond them before layers are computed. To zoom
+in on part of the data instead, set limits on the coord, as you would
+with
+[`coord_cartesian()`](https://ggplot2.tidyverse.org/reference/coord_cartesian.html).
+Layers are then computed from all of their data, and their geometry is
+cut where it crosses the limits:
+
+``` r
+
+ggplot(mountain, aes(x, y, z, fill = z)) +
+      geom_surface_3d() +
+      scale_fill_viridis_c() +
+      coord_3d(ylim = c(.55, NA), zlim = c(NA, 95)) +
+      theme_light()
+```
+
+![](ggcube_files/figure-html/coord_limits-1.png)
+
 ### Shaded guides
 
 When lighting is active, standard color guides don’t reflect the shading

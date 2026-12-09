@@ -192,7 +192,7 @@ coordinates:
 
 ![](coord_3d_files/figure-html/ratio-1.png)
 
-## Zooming, clipping, and expansion
+## Zooming, clipping, expansion, and limits
 
 `zoom` adjusts the overall framing without changing the rotation or
 projection. Values less than 1 zoom out (more whitespace), while values
@@ -225,6 +225,26 @@ fine-tune expansion per axis using the standard scale functions.
 ```
 
 ![](coord_3d_files/figure-html/expand-1.png)
+
+Axis limits specified in a coord via `xlim`, `ylim`, and `zlim` are
+applied after the geometry is generated on the full dataset, slicing the
+geometry where applicable. This is in contrast to scale limits
+(specified by adding scale objects like
+`scale_x_continuous(limits = c(1, 2))` or `ylim(1, 2)` to the plot),
+which simply filter the input data. For a function stat like the example
+plot in this article, the difference is visible mainly in the color
+scale’s range as seen below, but as shown
+[here](https://matthewkling.github.io/ggcube/articles/volumes.html#cutaways),
+the distinction can matter more for data-driven stats.
+
+``` r
+
+(p + coord_3d(zlim = c(-.5, .5), expand = FALSE) + ggtitle("coord limits")) +
+  (p + coord_3d(expand = FALSE) + zlim(-.5, .5) + ggtitle("scale limits")) +
+  plot_layout(ncol = 2)
+```
+
+![](coord_3d_files/figure-html/limits-1.png)
 
 ## Panel selection
 
