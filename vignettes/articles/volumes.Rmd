@@ -185,11 +185,13 @@ ggplot(quakes, aes(long, lat, -depth)) +
 
 ## Cutaways
 
-Limits on the plot's scales cut isosurfaces cleanly where they cross them, leaving
-them open there. With `cap = TRUE`, they're closed with flat caps instead, showing
-solid cross sections. `geom_isosurface_3d()` and `geom_isofunction_3d()` also cap
-surfaces where they meet the edges of their grid or domain. The computed `cap`
-variable identifies caps, e.g. to color them differently.
+To cut into volumes, set limits on the coord, with `coord_3d(xlim = , ylim = , zlim = )`.
+Like the limits of `coord_cartesian()`, these zoom in without removing any data:
+layers are computed from all of their data, and their surfaces are cut where they
+cross the limits, leaving them open there. With `cap = TRUE`, they're closed with flat
+caps instead, showing solid cross sections. `geom_isosurface_3d()` and
+`geom_isofunction_3d()` also cap surfaces where they meet the edges of their grid or
+domain. The computed `cap` variable identifies caps, e.g. to color them differently.
 
 Here's the gyroid function, shown with and without caps where it exits the cube:
 
@@ -215,14 +217,37 @@ through its lobes and ring:
 ggplot(orbital, aes(x, y, z, value = psi^2, fill = after_stat(level))) +
       geom_isosurface_3d(levels = c(0.02, 0.1, 0.4) * max(orbital$psi^2), cap = TRUE) +
       scale_fill_viridis_c(trans = "log10") +
-      coord_3d(scales = "fixed", yaw = -130) +
-      xlim(2, NA)
+      coord_3d(scales = "fixed", yaw = -130, xlim = c(2, NA))
 ```
 
-As elsewhere in ggplot2, limits remove data outside them before the layer's stat
-is computed. For point clouds, that changes the density. For gridded data like the
-orbital's, it just trims the grid, though ggplot2 warns about rows removed by x and
-y limits.
+Surfaces are cut exactly at the limits, with the field interpolated between grid
+points. The cube extends a little beyond them, by the scales' usual expansion; use
+`coord_3d(expand = FALSE)` for its faces to lie at the cuts.
+
+Limits on scales, e.g. from `xlim()` or `zlim()`, work differently. As elsewhere in
+ggplot2, they remove the data beyond them before the layer's stat is computed. For
+many stats, that changes the result. Here's a convex hull of a cloud of points,
+cut by each kind of limit. With coord limits, the cap shows the shell's true cross
+section; with scale limits, the hull is built from the remaining points only,
+giving a closed shell with different geometry near the cut point:
+
+```{r limits_compared, fig.height = 4}
+set.seed(1)
+p <- ggplot(sphere_points[sample(nrow(sphere_points), 25),], 
+            aes(x, y, z, fill = after_stat(cap))) + 
+      geom_hull_3d(cap = TRUE, color = "white") +
+      scale_fill_manual(values = c("goldenrod", "slateblue"))
+
+(p + coord_3d(scales = "fixed", ylim = c(-.5, NA)) +
+       ggtitle("coord_3d(ylim = c(-.5, NA))")) +
+      (p + coord_3d(scales = "fixed") + ylim(-.5, NA) +
+             ggtitle("ylim(-.5, NA)") + theme(legend.position = "none")) +
+      plot_layout(guides = "collect")
+```
+
+Hulls likewise shrink to the remaining points under scale limits, rather than being
+cut. For gridded data like the orbital's, scale limits just trim the grid, at the last
+grid point within them, and ggplot2 warns about the rows they remove.
 
 
 
